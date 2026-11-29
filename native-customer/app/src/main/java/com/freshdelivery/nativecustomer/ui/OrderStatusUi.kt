@@ -47,7 +47,7 @@ internal fun statusLabel(status: String): String = when (status) {
     "delivered" -> "Παραδόθηκε"
     "cancelled" -> "Ακυρώθηκε"
     "rejected" -> "Απορρίφθηκε"
-    "refunded" -> "Επιστροφή χρημάτων"
+    "refunded" -> "Επιστροφή στην κάρτα"
     else -> status
 }
 
@@ -100,4 +100,12 @@ internal fun isOrderPaid(method: String?, paymentStatus: String?, orderStatus: S
     if (ps in setOf("paid", "succeeded", "complete", "completed")) return true
     if (orderStatus != null && orderStatus !in setOf("pending", "placed")) return m == "card" || m == "stripe" || m.isEmpty()
     return false
+}
+
+
+internal fun refundStatusLabel(status: String?, method: String?, refundedAmount: Double?): String? {
+    if (status != "cancelled" && status != "refunded") return null
+    if (method != "card" && method != "stripe") return null
+    val amt = refundedAmount ?: 0.0
+    return if (amt > 0) "Επιστροφή στην κάρτα €%.2f".format(amt) else "Επιστροφή στην κάρτα σε εξέλιξη"
 }

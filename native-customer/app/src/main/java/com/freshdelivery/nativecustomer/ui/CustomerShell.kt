@@ -4028,6 +4028,21 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
                             )
                         }
                     }
+                    refundStatusLabel(order.order.status, order.order.payment_method, order.order.refunded_amount)?.let { refundLabel ->
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Surface(
+                            color = FreshRoseSoft,
+                            shape = RoundedCornerShape(999.dp),
+                        ) {
+                            Text(
+                                refundLabel,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = FreshRose,
+                            )
+                        }
+                    }
                 }
                 Spacer(Modifier.height(10.dp))
                 // ETA + headline

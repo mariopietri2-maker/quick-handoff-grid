@@ -1980,11 +1980,12 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             }.onFailure { e ->
                 // Background refresh — keep existing orders, never banner Home.
                 android.util.Log.w("CustomerVM", "refreshOrders failed", e)
-                // Only surface when user is looking at Orders and we have none.
+                // Do not show a banner on the empty Orders screen.
+                // The empty state already explains there are no orders.
                 val tab = _state.value.tab
                 if (
                     (tab == CustomerTab.Orders || tab == CustomerTab.Track) &&
-                    _state.value.orders.isEmpty()
+                    _state.value.orders.isNotEmpty()
                 ) {
                     _state.value = _state.value.copy(
                         error = "Δεν ήταν δυνατή η ανανέωση παραγγελιών. Δοκίμασε ξανά.",

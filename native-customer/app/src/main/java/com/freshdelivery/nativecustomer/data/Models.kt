@@ -110,6 +110,7 @@ data class OrderRow(
     val accepted_at: String? = null,
     val payment_method: String? = null,
     val payment_status: String? = null,
+    val refunded_amount: Double? = null,
 )
 
 @Serializable

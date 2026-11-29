@@ -248,6 +248,12 @@ export default function StoreOrderHistory({ storeId }: { storeId: string }) {
                         <div className="flex justify-between"><span className="text-muted-foreground">Μετρητά που εισπράχθηκαν</span><span className="tabular-nums font-semibold">{euro(o.cash_received)}</span></div>
                       )}
                       <div className="flex justify-between text-muted-foreground"><span>Πελάτης πλήρωσε</span><span className="tabular-nums">{euro(pnl.gross)}</span></div>
+                      {o.status === 'cancelled' && (o.payment_method || '').toLowerCase() === 'card' && (
+                        <div className="flex justify-between text-rose-600 font-medium">
+                          <span>Επιστροφή στην κάρτα</span>
+                          <span className="tabular-nums">{euro(pnl.gross)}</span>
+                        </div>
+                      )}
                     </div>
 
                     <div className="px-4 py-3 border-t border-border/60 text-sm space-y-1 text-muted-foreground">
