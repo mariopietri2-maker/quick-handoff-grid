@@ -38,11 +38,25 @@ export function StoreDayClose({
     list.reduce((s, r) => s + Number(r[key] ?? 0), 0);
   const euro = (n: number) => `${n.toFixed(2)}€`;
 
+  const exportCsv = () => {
+    const header = 'status,payment_method,total_amount,store_charge';
+    const lines = rows.map((r) => [r.status, r.payment_method, r.total_amount, r.store_charge].join(','));
+    const blob = new Blob([[header, ...lines].join('\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `fresh2go-day-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success('Το CSV κατέβηκε');
+  };
+
   return (
     <div className="mb-4 rounded-2xl border border-border bg-card p-4">
       <div className="flex items-center justify-between gap-2 mb-3">
         <p className="font-heading font-bold">Σήμερα</p>
-        <Button
+        <Button size="sm" variant="outline" onClick={exportCsv} className="mr-2">Εξαγωγή CSV</Button>
+      <Button
           type="button"
           variant="outline"
           className="h-9 text-destructive border-destructive/40"

@@ -3028,6 +3028,7 @@ store_wallets: {
               promotion_starts_at: string | null
               promotion_status: string
               status_override: string | null
+          pause_until: string | null
               store_role: string
               suspended_at: string | null
               suspension_reason: string | null
@@ -3065,6 +3066,7 @@ store_wallets: {
               promotion_starts_at?: string | null
               promotion_status?: string
               status_override?: string | null
+          pause_until?: string | null
               store_role?: string
               suspended_at?: string | null
               suspension_reason?: string | null
@@ -3102,6 +3104,7 @@ store_wallets: {
               promotion_starts_at?: string | null
               promotion_status?: string
               status_override?: string | null
+          pause_until?: string | null
               store_role?: string
               suspended_at?: string | null
               suspension_reason?: string | null

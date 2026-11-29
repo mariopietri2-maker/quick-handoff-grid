@@ -513,6 +513,21 @@ export function OrderQueue({
             </div>
           )}
 
+          {order.status === 'placed' && (() => {
+            const gross = Number(order.total_amount || 0);
+            const fee = Number((order as any).delivery_fee || 0);
+            const tip = Number((order as any).tip_amount || 0);
+            const subtotal = Math.max(0, gross - fee - tip);
+            const commission = subtotal * 0.15;
+            const cardFee = String(order.payment_method || '').toLowerCase() === 'card' ? 0.25 : 0;
+            const net = Math.max(0, subtotal - commission - cardFee);
+            return (
+              <div className="shrink-0 text-right text-[12px] leading-tight mr-1">
+                <div className="text-muted-foreground">Παίρνεις</div>
+                <div className="font-bold tabular-nums">{net.toFixed(2)}€</div>
+              </div>
+            );
+          })()}
           {nextAction && (
             <Button
               size="sm"

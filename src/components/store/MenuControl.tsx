@@ -178,6 +178,22 @@ export function MenuControl({ storeId }: MenuControlProps) {
           />
         </div>
         <Button
+          variant="outline"
+          className="font-heading flex-shrink-0"
+          onClick={() => {
+            const payload = JSON.stringify(items, null, 2);
+            const blob = new Blob([payload], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `menu-backup-${storeId}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+          }}
+        >
+          Backup
+        </Button>
+        <Button
           variant={selectMode ? 'default' : 'outline'}
           onClick={() => selectMode ? exitSelectMode() : setSelectMode(true)}
           className="font-heading flex-shrink-0"

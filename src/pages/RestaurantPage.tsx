@@ -377,7 +377,7 @@ export default function RestaurantPage() {
   );
 
   const storeOpen = store
-    ? isStoreOpenNow((store as any).opening_hours, (store as any).holiday_dates, (store as any).status_override)
+    ? isStoreOpenNow((store as any).opening_hours, (store as any).holiday_dates, (store as any).status_override, new Date(), (store as any).pause_until)
     : true;
   const closedLabel = store && !storeOpen ? nextOpeningLabel((store as any).opening_hours) : null;
   const platformDelivers =

@@ -27,8 +27,13 @@ export function isStoreOpenNow(
   holidayDates?: string[] | null,
   statusOverride?: 'open' | 'closed' | string | null,
   now: Date = new Date(),
+  pauseUntil?: string | null,
 ): boolean {
   if (statusOverride !== 'open') return false;
+  if (pauseUntil) {
+    const until = new Date(pauseUntil).getTime();
+    if (!Number.isNaN(until) && until > now.getTime()) return false;
+  }
 
   const hours = openingHours as OpeningHours;
   if (!hours || typeof hours !== 'object') return true;

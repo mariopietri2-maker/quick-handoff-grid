@@ -423,7 +423,7 @@ const displayAddress = deliveryAddress
   }, [offerItems, stores, ratings]);
 
   const freeDeliveryStores = useMemo(
-    () => stores.filter((s) => (s as any).covers_delivery_fee && isStoreOpenNow(s.opening_hours, s.holiday_dates, s.status_override)),
+    () => stores.filter((s) => (s as any).covers_delivery_fee && isStoreOpenNow(s.opening_hours, s.holiday_dates, s.status_override, new Date(), (s as any).pause_until)),
     [stores],
   );
 
@@ -516,7 +516,7 @@ const displayAddress = deliveryAddress
         }
         if (filterTopRated && (ratings[s.id]?.avg ?? 0) < 4.5) return false;
         if (filterFast && (s.prep_buffer_minutes ?? 0) > 5) return false;
-        if (filterOpenOnly && !isStoreOpenNow(s.opening_hours, s.holiday_dates, s.status_override)) return false;
+        if (filterOpenOnly && !isStoreOpenNow(s.opening_hours, s.holiday_dates, s.status_override, new Date(), (s as any).pause_until)) return false;
         if (pendingCoords && s.latitude != null && s.longitude != null) {
           const toRad = (d: number) => (d * Math.PI) / 180;
           const dLat = toRad(Number(s.latitude) - pendingCoords.lat);
@@ -546,8 +546,8 @@ const displayAddress = deliveryAddress
   const displayStores = useMemo(() => {
     const rank = new Map(recentStoreIds.map((id, i) => [id, i]));
     return [...filtered].sort((a, b) => {
-      const openA = isStoreOpenNow(a.opening_hours, a.holiday_dates, a.status_override) ? 0 : 1;
-      const openB = isStoreOpenNow(b.opening_hours, b.holiday_dates, b.status_override) ? 0 : 1;
+      const openA = isStoreOpenNow(a.opening_hours, a.holiday_dates, a.status_override, new Date(), (a as any).pause_until) ? 0 : 1;
+      const openB = isStoreOpenNow(b.opening_hours, b.holiday_dates, b.status_override, new Date(), (b as any).pause_until) ? 0 : 1;
       if (openA !== openB) return openA - openB;
 
       const ra = rank.has(a.id) ? rank.get(a.id)! : 999;
@@ -1003,7 +1003,7 @@ const displayAddress = deliveryAddress
                 <div className={`${railInner} ${isWeb ? 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-4' : ''}`}>
                   {promotedStores.map((store) => {
                     const cover = store.cover_image_url || store.image_url;
-                    const open = isStoreOpenNow(store.opening_hours, store.holiday_dates, store.status_override);
+                    const open = isStoreOpenNow(store.opening_hours, store.holiday_dates, store.status_override, new Date(), (store as any).pause_until);
                     const closedLabel = open ? null : nextOpeningLabel(store.opening_hours);
                     const se = storeEtas[store.id];
                     const etaLow = Math.min((se?.min ?? baseEta.min + (store.prep_buffer_minutes ?? 0)), etaCap);
@@ -1217,7 +1217,7 @@ const displayAddress = deliveryAddress
             ) : (
               <div className={feedGridClass}>
                 {displayStores.map((store) => {
-                  const open = isStoreOpenNow(store.opening_hours, store.holiday_dates, store.status_override);
+                  const open = isStoreOpenNow(store.opening_hours, store.holiday_dates, store.status_override, new Date(), (store as any).pause_until);
                   const closedLabel = open ? null : nextOpeningLabel(store.opening_hours);
                   const platformDelivers =
                     deliveryEnabled && (store.fulfilment_mode ?? 'platform') !== 'store';

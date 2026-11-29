@@ -3749,7 +3749,7 @@ private fun OrdersTab(
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Διάλεξε κατάστημα από την Αρχική και η παραγγελία σου θα εμφανιστεί εδώ με live tracking.",
+                        "Διάλεξε κατάστημα από την Αρχική. Τα δημοφιλή καταστήματα είναι στην πρώτη οθόνη.",
                         color = FreshMuted,
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(horizontal = 8.dp),
@@ -4012,7 +4012,25 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
                             Text(it, color = FreshMuted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                    StatusPill(order.order.status)
+                    Column(horizontalAlignment = Alignment.End) {
+                        StatusPill(order.order.status)
+                        if (order.order.status == "delivered") {
+                            Spacer(Modifier.height(6.dp))
+                            Surface(
+                                onClick = { onReorderOrder(order.order.id, order.order.store_id) },
+                                color = FreshGreenSoft,
+                                shape = RoundedCornerShape(999.dp),
+                            ) {
+                                Text(
+                                    "Ξανά",
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = FreshGreenDark,
+                                )
+                            }
+                        }
+                    }
                     paymentStatusLabel(order.order.payment_method, order.order.payment_status, order.order.status)?.let { payLabel ->
                         Spacer(modifier = Modifier.height(6.dp))
                         Surface(
