@@ -326,6 +326,8 @@ export default function CustomerAppCustomization() {
                     <Input placeholder="Κωδικός κουπονιού" value={p.code} onChange={e => { const promos = [...draft.promos]; promos[i] = { ...p, code: e.target.value }; setDraft({ ...draft, promos }); }} />
                     <Input className="col-span-2" placeholder="Τίτλος" value={p.title} onChange={e => { const promos = [...draft.promos]; promos[i] = { ...p, title: e.target.value }; setDraft({ ...draft, promos }); }} />
                     <Input className="col-span-2" placeholder="Υπότιτλος" value={p.subtitle} onChange={e => { const promos = [...draft.promos]; promos[i] = { ...p, subtitle: e.target.value }; setDraft({ ...draft, promos }); }} />
+                    <Input type="date" value={(p as any).starts_at?.slice?.(0, 10) ?? ''} onChange={e => { const promos = [...draft.promos]; promos[i] = { ...p, starts_at: e.target.value || null }; setDraft({ ...draft, promos }); }} />
+                    <Input type="date" value={(p as any).ends_at?.slice?.(0, 10) ?? ''} onChange={e => { const promos = [...draft.promos]; promos[i] = { ...p, ends_at: e.target.value || null }; setDraft({ ...draft, promos }); }} />
                     <div className="col-span-2 space-y-2" data-promo-upload>
                       <Label className="text-xs">Εικόνα banner (upload ή URL)</Label>
                       <Input

@@ -344,6 +344,8 @@ export function MenuControl({ storeId }: MenuControlProps) {
                           </Badge>
                         )}
                         {!item.is_available && (
+                          <span className="text-[10px] font-bold text-destructive">Εξαντλήθηκε σήμερα</span>
+                        )}{false && (
                           <Badge variant="destructive" className="text-xs">
                             <X className="h-3 w-3 mr-1" />
                             Εξαντλήθηκε
@@ -428,6 +430,7 @@ export function MenuControl({ storeId }: MenuControlProps) {
                       </button>
                       <Switch
                         checked={item.is_available ?? true}
+                        aria-label="Διαθέσιμο"
                         onCheckedChange={() => toggleAvailable(item.id)}
                       />
                     </div>

@@ -19,6 +19,7 @@ import { useAuth } from '@/hooks/useAuth';
 import type { Database } from '@/integrations/supabase/types';
 import PromoBannerCarousel from '@/components/PromoBannerCarousel';
 import { FavoriteButton } from '@/components/customer/FavoriteButton';
+import { useFavorites } from '@/hooks/useFavorites';
 import { ActiveOrderTracker } from '@/components/customer/ActiveOrderTracker';
 import AppSplash from '@/components/customer/AppSplash';
 import OrderAgainRow from '@/components/customer/OrderAgainRow';
@@ -168,6 +169,8 @@ export default function CustomerApp() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { user, profile, isStore } = useAuth();
+  const { favorites } = useFavorites();
+  const favoriteStoreIds = favorites.map((f) => f.store_id).filter(Boolean) as string[];
   const { itemCount } = useCart();
   const { settings: platformSettings } = usePlatformSettings();
   const deliveryEnabled = platformSettings.delivery_enabled;
@@ -545,10 +548,15 @@ const displayAddress = deliveryAddress
 
   const displayStores = useMemo(() => {
     const rank = new Map(recentStoreIds.map((id, i) => [id, i]));
+    const fav = new Set(favoriteStoreIds ?? []);
     return [...filtered].sort((a, b) => {
       const openA = isStoreOpenNow(a.opening_hours, a.holiday_dates, a.status_override, new Date(), (a as any).pause_until) ? 0 : 1;
       const openB = isStoreOpenNow(b.opening_hours, b.holiday_dates, b.status_override, new Date(), (b as any).pause_until) ? 0 : 1;
       if (openA !== openB) return openA - openB;
+
+      const fa = fav.has(a.id) ? 0 : 1;
+      const fb = fav.has(b.id) ? 0 : 1;
+      if (fa !== fb) return fa - fb;
 
       const ra = rank.has(a.id) ? rank.get(a.id)! : 999;
       const rb = rank.has(b.id) ? rank.get(b.id)! : 999;
@@ -564,7 +572,7 @@ const displayAddress = deliveryAddress
 
       return a.name.localeCompare(b.name, 'el');
     });
-  }, [filtered, recentStoreIds, ratings]);
+  }, [filtered, recentStoreIds, ratings, favoriteStoreIds]);
 
   const etaStores = useMemo(
     () =>
@@ -970,9 +978,15 @@ const displayAddress = deliveryAddress
                               <span className="font-bold text-[hsl(var(--c-text-muted))]">({rating.count})</span>
                             </span>
                           ) : (
-                            <span className="inline-flex items-center rounded-md bg-white/95 px-1.5 py-0.5 text-[10px] font-extrabold text-[hsl(var(--c-accent-dark))] shadow">
-                              Νέο
-                            </span>
+                            (() => {
+                              const created = store.created_at ? new Date(store.created_at).getTime() : 0;
+                              const isNew = created > 0 && Date.now() - created < 30 * 24 * 60 * 60 * 1000;
+                              return isNew ? (
+                                <span className="inline-flex items-center rounded-md bg-white/95 px-1.5 py-0.5 text-[10px] font-extrabold text-[hsl(var(--c-accent-dark))] shadow">
+                                  Νέο
+                                </span>
+                              ) : null;
+                            })()
                           )}
                         </div>
                       </div>

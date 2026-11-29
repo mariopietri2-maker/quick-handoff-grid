@@ -898,9 +898,23 @@ function SectionHeader({ title, sub, count, children }: { title: string; sub?: s
 
 function OrdersSection({ orders, profiles, drivers, statusColors, statusLabels, onUpdateStatus, onAssignDriver, onRefund, onForceStatus }: any) {
   const byUser = Object.fromEntries((profiles ?? []).map((p: any) => [p.user_id, p]));
+  const [q, setQ] = useState('');
+  const filtered = (orders ?? []).filter((order: any) => {
+    const term = q.trim().toLowerCase();
+    if (!term) return true;
+    const profile = byUser[order.customer_id];
+    const blob = [order.id, order.customer_phone, profile?.full_name, profile?.email, profile?.phone].join(' ').toLowerCase();
+    return blob.includes(term);
+  });
   return (
     <div className="space-y-3">
-      <SectionHeader title="Παραγγελίες" count={orders?.length ?? 0} sub="ζωντανή ροή & ανάθεση" />
+      <SectionHeader title="Παραγγελίες" count={filtered.length} sub="ζωντανή ροή & ανάθεση" />
+      <input
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        placeholder="Αναζήτηση ονόματος, τηλεφώνου ή ID"
+        className="w-full max-w-md rounded-lg border px-3 py-2 text-sm"
+      />
       <div className="admin-card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="admin-table">
@@ -911,7 +925,7 @@ function OrdersSection({ orders, profiles, drivers, statusColors, statusLabels, 
               </tr>
             </thead>
             <tbody>
-              {orders?.map((order: any) => (
+              {filtered.map((order: any) => (
                 <tr key={order.id}>
                   <td className="font-mono text-[11.5px] text-muted-foreground">#{order.id.slice(0, 8)}</td>
                   <td className="text-[12px]">

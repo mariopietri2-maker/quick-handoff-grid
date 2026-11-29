@@ -156,7 +156,13 @@ export default function CheckoutPage() {
   const [appliedPromo, setAppliedPromo] = useState<AppliedPromo | null>(null);
   const [roulettePromo, setRoulettePromo] = useState<AppliedPromo | null>(null);
   const cardEnabled = cardPaymentsAllowed && isPaymentsConfigured();
-  const [paymentMethod, setPaymentMethod] = useState<'card' | 'cash' | 'viva'>('cash');
+  const [paymentMethod, setPaymentMethod] = useState<'card' | 'cash' | 'viva'>(() => {
+    const saved = localStorage.getItem('last_payment_method');
+    return saved === 'card' || saved === 'viva' || saved === 'cash' ? saved : 'cash';
+  });
+  useEffect(() => {
+    try { localStorage.setItem('last_payment_method', paymentMethod); } catch {}
+  }, [paymentMethod]);
     const [pendingOrderId, setPendingOrderId] = useState<string | null>(null);
 
   useEffect(() => {
