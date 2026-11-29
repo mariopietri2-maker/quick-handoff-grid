@@ -38,6 +38,27 @@ export function StoreDayClose({
     list.reduce((s, r) => s + Number(r[key] ?? 0), 0);
   const euro = (n: number) => `${n.toFixed(2)}€`;
 
+  const exportMonth = async () => {
+    const start = new Date();
+    start.setDate(1);
+    start.setHours(0, 0, 0, 0);
+    const { data } = await supabase
+      .from('orders')
+      .select('status, payment_method, total_amount, store_charge, created_at')
+      .eq('store_id', storeId)
+      .gte('created_at', start.toISOString());
+    const header = 'created_at,status,payment_method,total_amount,store_charge';
+    const lines = (data ?? []).map((r: any) => [r.created_at, r.status, r.payment_method, r.total_amount, r.store_charge].join(','));
+    const blob = new Blob([[header, ...lines].join('\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `fresh2go-month-${start.toISOString().slice(0, 7)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success('Το μηνιαίο CSV κατέβηκε');
+  };
+
   const exportCsv = () => {
     const header = 'status,payment_method,total_amount,store_charge';
     const lines = rows.map((r) => [r.status, r.payment_method, r.total_amount, r.store_charge].join(','));
@@ -56,6 +77,7 @@ export function StoreDayClose({
       <div className="flex items-center justify-between gap-2 mb-3">
         <p className="font-heading font-bold">Σήμερα</p>
         <Button size="sm" variant="outline" onClick={exportCsv} className="mr-2">Εξαγωγή CSV</Button>
+      <Button size="sm" variant="outline" onClick={() => void exportMonth()} className="mr-2">Μήνας CSV</Button>
       <Button
           type="button"
           variant="outline"

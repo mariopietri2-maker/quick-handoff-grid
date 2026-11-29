@@ -273,9 +273,9 @@ export default function AdminOverview({ orders, profiles }: Props) {
         <div className="xl:col-span-8 space-y-4 order-2 xl:order-1">
           {/* Stat cards */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <StatCard label="Ενεργοί Οδηγοί" value={activeDrivers} trend={driverTrend} icon={Users} tone="info" sub="σε αποστολή" />
-            <StatCard label="Ουρά Παραγγ." value={queueOrders.length} trend={trend7} icon={ShoppingBag} tone="info" sub="προς διεκπεραίωση" />
-            <StatCard label="Καθυστερημένες" value={delayedOrders.length} trend={delayedTrend} icon={AlertTriangle} tone="danger" sub=">45 λεπτά" />
+            <StatCard label="Παραγγελίες σήμερα" value={orders.filter(o => o.created_at.slice(0, 10) === todayKey).length} trend={trend7} icon={ShoppingBag} tone="info" sub="όλες" />
+            <StatCard label="Ακυρώσεις σήμερα" value={orders.filter(o => o.created_at.slice(0, 10) === todayKey && o.status === 'cancelled').length} trend={delayedTrend} icon={AlertTriangle} tone="danger" sub="cancelled" />
+            <StatCard label="Έσοδα σήμερα" value={`€${orders.filter(o => o.created_at.slice(0, 10) === todayKey && !['cancelled','pending'].includes(o.status)).reduce((s, o) => s + Number(o.total_amount || 0), 0).toFixed(2)}`} trend={profitTrend} icon={DollarSign} tone="success" sub="χωρίς ακυρώσεις" />
             <StatCard label="Κέρδος Σήμερα" value={`€${todayProfit.toFixed(2)}`} trend={profitTrend} icon={DollarSign} tone="success" sub={`${todayDelivered.length} παραδ.`} />
           </div>
 

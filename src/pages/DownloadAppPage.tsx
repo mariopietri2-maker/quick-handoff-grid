@@ -209,12 +209,8 @@ export default function DownloadAppPage() {
         </div>
 
         <div className="grid sm:grid-cols-2 gap-5 sm:gap-6">
-          <StorePwaCard highlighted={params.get('app') === 'store'} />
-          <ApkCard flavor="driverNative" highlighted={focus === 'driverNative'} />
           <ApkCard flavor="customerNative" highlighted={focus === 'customerNative'} />
-          <ApkCard flavor="adminNative" highlighted={focus === 'adminNative' || params.get('app') === 'admin'} />
-          <ApkCard flavor="driver" highlighted={focus === 'driver'} />
-          <ApkCard flavor="customer" highlighted={focus === 'customer'} />
+          <StorePwaCard highlighted={params.get('app') === 'store'} />
         </div>
 
         <div className="mt-8 rounded-xl border border-amber-500/25 bg-amber-500/5 px-4 py-3 flex gap-3 text-left max-w-2xl mx-auto">

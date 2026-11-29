@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { formatOrderNumber } from '@/lib/order-number';
+import { PrintTicketButton } from './PrintOrderTicket';
 import { formatEuro, lineTotal, orderMoney, roundMoney } from '@/lib/money';
 import { getStoreOrderPnl } from '@/lib/store-order-economics';
 
@@ -260,6 +261,7 @@ export default function StoreOrderHistory({ storeId }: { storeId: string }) {
                       <p><span className="font-semibold text-foreground">Πελάτης:</span> {o.customer_name || '—'}{o.customer_phone ? ` · ${o.customer_phone}` : ''}</p>
                       <p><span className="font-semibold text-foreground">Διεύθυνση:</span> {o.delivery_address || '—'}</p>
                       <p><span className="font-semibold text-foreground">Πληρωμή:</span> {o.payment_method || '—'}</p>
+                      <PrintTicketButton order={o as any} storeName="Κατάστημα" />
                       {o.notes ? <p><span className="font-semibold text-foreground">Σημείωση:</span> {o.notes}</p> : null}
                     </div>
                   </div>

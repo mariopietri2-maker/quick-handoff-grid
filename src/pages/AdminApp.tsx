@@ -973,6 +973,11 @@ function OrdersSection({ orders, profiles, drivers, statusColors, statusLabels, 
                           <DropdownMenuItem onClick={() => onForceStatus(order.id, 'cancelled')} className="text-destructive focus:text-destructive">
                             <Ban className="h-3.5 w-3.5 mr-2" /> Force → Cancelled
                           </DropdownMenuItem>
+                          {order.status === 'cancelled' && (
+                            <DropdownMenuItem onClick={() => onForceStatus(order.id, 'placed')}>
+                              <RotateCcw className="h-3.5 w-3.5 mr-2" /> Επαναφορά σε placed
+                            </DropdownMenuItem>
+                          )}
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </div>

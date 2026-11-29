@@ -328,6 +328,7 @@ export default function OrderTrackingPage() {
                 <div className="flex items-center gap-2">
                   <span className="text-2xl">{headline.emoji}</span>
                   <h1 className="font-heading font-extrabold text-lg text-foreground leading-tight">{headline.title}</h1>
+                  <p className="text-sm text-muted-foreground mt-1">Παραγγελία #{String(order.id).slice(0, 8).toUpperCase()}</p>
                 </div>
                 <p className="text-sm text-muted-foreground mt-1">{headline.sub}</p>
               </div>
