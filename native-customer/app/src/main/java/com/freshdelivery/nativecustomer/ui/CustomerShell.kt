@@ -596,8 +596,11 @@ private fun HomeTab(
             base.sortedBy { storeDistanceKm(state.deliveryLat!!, state.deliveryLng!!, it) }
         } else base
         when (filter) {
-            // Open stores float to the top of the default feed
-            HomeFilter.All -> base.sortedBy { if (isStoreOpenNow(it)) 0 else 1 }
+            // Open stores first, favorites first inside that group
+            HomeFilter.All -> base.sortedWith(
+                compareBy<StoreRow> { if (isStoreOpenNow(it)) 0 else 1 }
+                    .thenBy { if (state.favoriteStoreIds.contains(it.id)) 0 else 1 }
+            )
             HomeFilter.Open -> open
             HomeFilter.Near -> near
             HomeFilter.Fav -> base.filter { state.favoriteStoreIds.contains(it.id) }
@@ -1763,6 +1766,15 @@ private fun FreshStoreCard(
                         )
                     }
                 }
+                Surface(color = FreshChip, shape = RoundedCornerShape(8.dp)) {
+                    Text(
+                        eta,
+                        color = FreshInk,
+                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
+                }
             }
         }
     }
@@ -2788,7 +2800,7 @@ item {
                             Spacer(Modifier.width(6.dp))
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(if (state.paymentMethod == "card") "Κάρτα ✓" else "Κάρτα", fontWeight = FontWeight.Bold)
-                                Text("Πληρωμή τώρα", style = MaterialTheme.typography.labelSmall, color = if (state.paymentMethod == "card") Color.White.copy(alpha=0.9f) else FreshMuted)
+                                Text("Visa · Google Pay", style = MaterialTheme.typography.labelSmall, color = if (state.paymentMethod == "card") Color.White.copy(alpha=0.9f) else FreshMuted)
                             }
                         }
                     }
@@ -4130,7 +4142,10 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
                                         "Καλή όρεξη!"
                                     order.order.status in listOf("accepted", "confirmed", "preparing") ->
                                         if (prep != null)
-                                            "Το κατάστημα όρισε ~$prep λεπτά ετοιμασίας. Η παράδοση γίνεται από το κατάστημα."
+                                            run {
+                                                val ready = java.time.LocalTime.now().plusMinutes(prep.toLong())
+                                                "Έτοιμο περίπου στις %02d:%02d · παράδοση από το κατάστημα.".format(ready.hour, ready.minute)
+                                            }
                                         else
                                             "Το κατάστημα ετοιμάζει την παραγγελία. Η παράδοση γίνεται από το κατάστημα."
                                     order.order.status in listOf("ready", "picked_up", "on_the_way", "in_transit", "arrived") -> {
