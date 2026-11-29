@@ -4742,13 +4742,34 @@ private fun ModifierPickerDialog(
     val selected = remember {
         mutableStateMapOf<String, com.freshdelivery.nativecustomer.data.MenuModifierRow>()
     }
+    val isOffer = run {
+        val blob = "${item.category.orEmpty()} ${item.name}".lowercase()
+        blob.contains("προσφορ") || blob.contains("offer") || blob.contains("1+1") ||
+            blob.contains("έκπτ") || blob.contains("promo") || blob.contains("deal")
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(item.name, fontWeight = FontWeight.Bold) },
+        title = {
+            Column {
+                Text(item.name, fontWeight = FontWeight.Bold)
+                if (isOffer) {
+                    Text(
+                        "Διάλεξε ποια πίτσα θέλεις σε κάθε θέση — το κατάστημα θα το δει στην παραγγελία.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = FreshMuted,
+                    )
+                }
+            }
+        },
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
                 groups.forEach { (group, opts) ->
-                    Text(group, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
+                    val required = opts.any { it.is_required }
+                    Text(
+                        if (required) "$group *" else group,
+                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
                     Spacer(Modifier.height(6.dp))
                     opts.forEach { opt ->
                         val isOn = selected[opt.id] != null

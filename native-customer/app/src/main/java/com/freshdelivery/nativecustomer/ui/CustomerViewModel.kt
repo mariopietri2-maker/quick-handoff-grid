@@ -908,7 +908,14 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         }
         val mods = _state.value.menuModifiers[item.id].orEmpty()
         val offer = isOfferItem(item)
-        val usable = if (offer) mods.filterNot { isSizeGroup(it.group_name) } else mods
+        val usable = if (offer) {
+            val pizza = mods.filter { it.group_name.contains("Πίτσα", ignoreCase = true) }
+            if (pizza.isNotEmpty()) {
+                pizza + mods.filterNot { isSizeGroup(it.group_name) || it.group_name.contains("Πίτσα", ignoreCase = true) }
+            } else {
+                mods.filterNot { isSizeGroup(it.group_name) }
+            }
+        } else mods
         if (usable.isNotEmpty()) {
             _state.value = _state.value.copy(modifierPickerItem = item)
             return
@@ -947,8 +954,11 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         val switched = s.cartStoreId != null && s.cartStoreId != storeId
         val switchInfo = if (switched) "Το προηγούμενο καλάθι καθαρίστηκε — νέο κατάστημα." else null
         val extra = selected.sumOf { it.price_delta }
-        val label = selected.joinToString(", ") { it.option_name }
-        val name = if (label.isBlank()) item.name else "${item.name} ($label)"
+        val label = selected.joinToString(" · ") { sel ->
+            val g = sel.group_name.trim()
+            if (g.isNotEmpty()) "$g: ${sel.option_name}" else sel.option_name
+        }
+        val name = if (label.isBlank()) item.name else "${item.name} — $label"
         val unit = item.price + extra
         val keyIds = selected.map { it.id }.sorted()
         val existing = baseCart.indexOfFirst {
