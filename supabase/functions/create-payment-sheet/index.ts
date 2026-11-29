@@ -129,7 +129,7 @@ Deno.serve(async (req) => {
         currency: "eur",
         customer: customerId,
         setup_future_usage: "off_session",
-        automatic_payment_methods: { enabled: true },
+        automatic_payment_methods: { enabled: true, allow_redirects: "always" },
         description: `Fresh2GO order ${order.id.slice(0, 8)}`,
         statement_descriptor_suffix: "FRESH2GO",
         receipt_email: userEmail || undefined,

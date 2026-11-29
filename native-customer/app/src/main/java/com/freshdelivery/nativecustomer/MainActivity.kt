@@ -87,6 +87,10 @@ class MainActivity : ComponentActivity() {
                             ),
                         )
                     }
+                    // Apple Pay + Klarna/Link when Stripe enables them
+                    runCatching {
+                        configBuilder.allowsDelayedPaymentMethods(true)
+                    }
                     val config = configBuilder.build()
                     if (req.orderId == "setup") {
                         paymentSheet.presentWithSetupIntent(req.clientSecret, config)

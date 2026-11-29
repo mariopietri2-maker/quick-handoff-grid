@@ -161,6 +161,8 @@ Deno.serve(async (req) => {
       customer: customerId,
       customer_creation: 'always',
       ...(discounts ? { discounts } : {}),
+      // Cards, Link, Google Pay, Apple Pay, and any method enabled in Stripe.
+      automatic_payment_methods: { enabled: true },
       // Show saved cards + let the customer save this card for next time.
       payment_method_collection: 'always',
       // Stripe calculates and collects the correct VAT for the buyer's

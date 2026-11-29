@@ -2803,7 +2803,7 @@ item {
                                 Text("Αποθήκευση κάρτας", fontWeight = FontWeight.SemiBold, color = FreshInk)
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    "Στο παράθυρο πληρωμής μπορείς να αποθηκεύσεις την κάρτα για την επόμενη φορά. Visa, Mastercard ή Google Pay.",
+                                    "Στο παράθυρο πληρωμής μπορείς να αποθηκεύσεις την κάρτα για την επόμενη φορά. Visa, Mastercard, Google Pay, Apple Pay ή Link.",
                                     color = FreshMuted,
                                     style = MaterialTheme.typography.bodySmall,
                                 )

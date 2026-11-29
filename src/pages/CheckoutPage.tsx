@@ -796,6 +796,7 @@ export default function CheckoutPage() {
               >
                 <CreditCard className="h-5 w-5" />
                 <span>Κάρτα</span>
+                <span className="text-[10px] opacity-80">Visa · Mastercard · Google Pay · Apple Pay</span>
                 {!cardEnabled && (
                   <span className="text-[10px] italic opacity-80 px-1 text-center leading-tight">
                     {!cardPaymentsAllowed ? 'Ανενεργή από admin' : 'Χρειάζεται Stripe key'}
