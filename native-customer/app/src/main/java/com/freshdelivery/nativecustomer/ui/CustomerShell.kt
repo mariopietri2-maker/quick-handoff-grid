@@ -1062,6 +1062,38 @@ Row(
                 stores.sortedBy { storeDistanceKm(state.deliveryLat!!, state.deliveryLng!!, it) }
             } else stores
 
+            // Για σένα — favorites + high-rated open stores
+            val forYou = run {
+                val fav = stores.filter { state.favoriteStoreIds.contains(it.id) && isStoreOpenNow(it) }
+                val highRated = stores.filter { s ->
+                    isStoreOpenNow(s) && (state.storeRatings[s.id]?.avg ?: 0.0) >= 4.0
+                }.sortedByDescending { state.storeRatings[it.id]?.avg ?: 0.0 }
+                (fav + highRated).distinctBy { it.id }.take(8)
+            }
+            if (forYou.size >= 2) {
+                item {
+                    DiscoverSectionHeader(title = "Για σένα", action = null, onAction = {})
+                }
+                item {
+                    Row(
+                        Modifier
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        forYou.forEach { store ->
+                            StoreMiniCard(
+                                store = store,
+                                rating = state.storeRatings[store.id],
+                                deliveryLat = state.deliveryLat,
+                                deliveryLng = state.deliveryLng,
+                                onClick = { onOpenStore(store) },
+                            )
+                        }
+                    }
+                }
+            }
+
             if (withOffers.size >= 2) {
                 item {
                     DiscoverSectionHeader(title = "Προσφορές τώρα", action = "Όλες ›") {
@@ -1597,7 +1629,7 @@ private fun FreshStoreCard(
                     }
                     Text(
                         when {
-                            !active || !openNow -> nextOpenHint(store)?.let { "Κλειστό · $it" } ?: "Κλειστό"
+                            !active || !openNow -> nextOpenHint(store)?.let { "Κλειστό · Ανοίγει $it" } ?: "Κλειστό"
                             else -> "Ανοιχτό"
                         },
                         color = Color.White,
@@ -1641,30 +1673,31 @@ private fun FreshStoreCard(
                     )
                 }
             }
-            // Rating, or «Νέο» only for stores created in the last 30 days
+            // Rating, or «Νέο» only for stores created in the last 30 days — more prominent
             if (ratingLabel != null) {
                 Surface(
-                    color = Color.White.copy(alpha = 0.94f),
-                    shape = RoundedCornerShape(999.dp),
+                    color = Color.White,
+                    shape = RoundedCornerShape(10.dp),
+                    shadowElevation = 2.dp,
                     modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp),
                 ) {
                     Row(
-                        Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                        Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Outlined.Star, contentDescription = null, tint = FreshAmber, modifier = Modifier.size(13.dp))
-                        Spacer(Modifier.width(3.dp))
+                        Icon(Icons.Filled.Star, contentDescription = null, tint = FreshAmber, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
                         Text(
                             ratingLabel,
                             color = FreshInk,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.ExtraBold,
                             style = MaterialTheme.typography.labelMedium,
                         )
                         if (count > 0) {
                             Text(
                                 " ($count)",
                                 color = FreshMuted,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = FontWeight.Medium,
                                 style = MaterialTheme.typography.labelSmall,
                             )
                         }
@@ -1957,6 +1990,11 @@ private fun MenuScreen(
         val groups = mutableListOf<Pair<String, List<MenuItemRow>>>()
         if (offerItems.isNotEmpty()) {
             groups += "Προσφορές" to offerItems
+        }
+        // Δημοφιλή — first 6 non-offer items as a quick-pick rail
+        val popular = rest.take(6)
+        if (popular.size >= 3) {
+            groups += "Δημοφιλή" to popular
         }
         rest
             .groupBy { it.category?.trim()?.takeIf { c -> c.isNotEmpty() } ?: "Μενού" }
