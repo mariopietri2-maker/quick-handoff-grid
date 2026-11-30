@@ -90,17 +90,14 @@ export async function showOsNotification(opts: {
       const reg = 'serviceWorker' in navigator
         ? await navigator.serviceWorker.getRegistration().catch(() => null)
         : null;
-      const init: NotificationOptions = {
+      const init = {
         body: opts.body,
         tag: opts.tag,
         data: opts.path ? { path: opts.path, ...(opts.extra ?? {}) } : opts.extra,
-        vibrate: opts.vibrate ? [400, 150, 400, 150, 400] : undefined,
         icon: '/favicon.svg',
-        // @ts-expect-error renotify / requireInteraction
-        renotify: true,
         requireInteraction: opts.requireInteraction === true,
         silent: false,
-      };
+      } as NotificationOptions;
       if (reg) {
         await reg.showNotification(opts.title, init);
       } else {
