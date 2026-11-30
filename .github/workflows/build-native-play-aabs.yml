@@ -109,6 +109,7 @@ jobs:
           path1, path2, code, name = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
           for path in (path1, path2):
               text = open(path).read()
+              text = re.sub(r"versionCode\s*=\s*\d+", f"versionCode = {code}", text, count=1)
               text = re.sub(r"versionCode\s+\d+", f"versionCode {code}", text, count=1)
               text = re.sub(r'versionName\s*=\s*"[^"]*"', f'versionName = "{name}"', text, count=1)
               open(path, "w").write(text)
