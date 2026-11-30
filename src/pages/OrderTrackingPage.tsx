@@ -1,4 +1,3 @@
-import { supabase } from "@/integrations/supabase/client";
 import { useState, useEffect, lazy, Suspense } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Phone, ChevronUp, ChevronDown, Package, Utensils, CheckCircle2, MapPin, Star, Copy } from 'lucide-react';

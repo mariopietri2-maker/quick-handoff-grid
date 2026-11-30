@@ -608,16 +608,16 @@ export default function StoreApp() {
               onCloseStore={() => updateStore({ status_override: 'closed' }, store.id)}
             />
             <div className="mb-4 flex flex-wrap gap-2">
-              <Button size="sm" variant="outline" onClick={() => updateStore({ pause_until: new Date(Date.now() + 15 * 60 * 1000).toISOString() }, store.id)}>
+              <Button size="sm" variant="outline" onClick={() => updateStore({ pause_until: new Date(Date.now() + 15 * 60 * 1000).toISOString() } as any, store.id)}>
                 Παύση 15λ
               </Button>
-              <Button size="sm" variant="outline" onClick={() => updateStore({ pause_until: new Date(Date.now() + 30 * 60 * 1000).toISOString() }, store.id)}>
+              <Button size="sm" variant="outline" onClick={() => updateStore({ pause_until: new Date(Date.now() + 30 * 60 * 1000).toISOString() } as any, store.id)}>
                 Παύση 30λ
               </Button>
-              <Button size="sm" variant="outline" onClick={() => updateStore({ pause_until: new Date(Date.now() + 60 * 60 * 1000).toISOString() }, store.id)}>
+              <Button size="sm" variant="outline" onClick={() => updateStore({ pause_until: new Date(Date.now() + 60 * 60 * 1000).toISOString() } as any, store.id)}>
                 Παύση 60λ
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => updateStore({ pause_until: null }, store.id)}>
+              <Button size="sm" variant="ghost" onClick={() => updateStore({ pause_until: null } as any, store.id)}>
                 Τέλος παύσης
               </Button>
             </div>

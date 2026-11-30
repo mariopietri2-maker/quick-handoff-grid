@@ -97,7 +97,7 @@ export default function StoreOrderHistory({ storeId }: { storeId: string }) {
         .order('created_at', { ascending: false })
         .limit(80);
       if (error) throw error;
-      const rows = (data ?? []) as HistoryOrder[];
+      const rows = ((data ?? []) as unknown) as HistoryOrder[];
       const custIds = [...new Set(rows.map((r) => r.customer_id).filter(Boolean))] as string[];
       const nameById: Record<string, { full_name?: string | null; phone?: string | null }> = {};
       if (custIds.length > 0) {

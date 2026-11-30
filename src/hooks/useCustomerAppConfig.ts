@@ -87,6 +87,8 @@ export type CustomerAppConfig = {
     image_url?: string | null;
     /** Optional store to open when customer taps the promo. */
     store_id?: string | null;
+    starts_at?: string | null;
+    ends_at?: string | null;
   }[];
   hero_cards: HeroCard[];
   games: GameConfig;

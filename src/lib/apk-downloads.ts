@@ -12,7 +12,7 @@ export const APK_BUILD_VERSION = '1.0.0';
 export const APK_NATIVE_DRIVER_VERSION = '1.0.46';
 
 /** Native Kotlin/Compose customer. */
-export const APK_NATIVE_CUSTOMER_VERSION = '1.0.60';
+export const APK_NATIVE_CUSTOMER_VERSION = '1.0.66';
 
 /** Native Kotlin/Compose admin ops console. */
 export const APK_NATIVE_ADMIN_VERSION = '1.0.0';
@@ -64,6 +64,16 @@ export const APK_DOWNLOADS = {
     sizeLabel: '~8.5 MB',
     versionLabel: APK_BUILD_VERSION,
     badge: 'Legacy',
+  },
+  adminNative: {
+    id: 'adminNative' as const,
+    title: 'Admin Native',
+    subtitle: 'Kotlin · ops console',
+    filename: 'fresh2go-admin-native-debug.apk',
+    fileUrl: `${RELEASE_BASE}/fresh2go-admin-native-debug.apk`,
+    sizeLabel: '~20 MB',
+    versionLabel: APK_NATIVE_ADMIN_VERSION,
+    badge: 'Native',
   },
 } as const;
 
