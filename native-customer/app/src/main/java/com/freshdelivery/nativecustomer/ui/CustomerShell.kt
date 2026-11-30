@@ -550,6 +550,7 @@ fun CustomerShell(
                     onPay = onPayOrder,
                     onGoOrders = { onTab(CustomerTab.Orders) },
                     onGoHome = { onTab(CustomerTab.Home) },
+                    onReorderOrder = onReorderOrder,
                 )
                 CustomerTab.Profile -> ProfileTab(state, onSaveProfile, onSignOut, onOpenSupport, onOpenPayments = onOpenPayments, onBackToHome = { onTab(CustomerTab.Home) })
             }
@@ -3920,7 +3921,7 @@ private fun OrdersTab(
 }
 
 @Composable
-private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: (String) -> Unit = {}, onGoOrders: () -> Unit = {}, onGoHome: () -> Unit = {}) {
+private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: (String) -> Unit = {}, onGoOrders: () -> Unit = {}, onGoHome: () -> Unit = {}, onReorderOrder: (String, String) -> Unit = { _, _ -> }) {
     val order = state.trackingOrder
 
     // Platform does not operate delivery fleet — map shows store + customer only.
