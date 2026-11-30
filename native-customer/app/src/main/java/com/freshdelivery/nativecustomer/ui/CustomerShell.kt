@@ -581,17 +581,34 @@ private fun HomeTab(
 ) {
     // Always open on Όλα (main discovery feed).
     var filter by remember { mutableStateOf(HomeFilter.All) }
-    // While the user is searching, force "Όλα" so Open/Near/Deals don't hide matches.
+    var cuisine by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(state.searchQuery) {
         if (state.searchQuery.isNotBlank() && filter != HomeFilter.All) {
             filter = HomeFilter.All
         }
+        if (state.searchQuery.isNotBlank()) cuisine = null
     }
     val base = state.visibleStores
     val hasLocation = state.deliveryLat != null && state.deliveryLng != null
     val closedStores = remember(base) { base.filter { !isStoreOpenNow(it) } }
     val nightMode = base.isNotEmpty() && closedStores.size * 2 >= base.size
-    val stores = remember(filter, base, hasLocation, state.favoriteStoreIds) {
+    fun storeMatchesCuisine(store: StoreRow, key: String?): Boolean {
+        if (key.isNullOrBlank()) return true
+        val blob = listOfNotNull(store.name, store.tagline, store.promo_badge, store.address)
+            .joinToString(" ").lowercase()
+        val keys = when (key) {
+            "Πίτσα" -> listOf("πίτσ", "pizza", "pan")
+            "Σουβλάκι" -> listOf("σουβλ", "γύρ", "kebab", "souvl")
+            "Μπέργκερ" -> listOf("burger", "μπέργκ", "μπέργερ", "hamburger")
+            "Καφές" -> listOf("καφέ", "cafe", "coffee", "espresso", "καφες")
+            "Γλυκά" -> listOf("γλυκ", "crepe", "κρέπ", "donut", "πάστ", "ice")
+            "Ασιατικό" -> listOf("sushi", "ασιατ", "κινέζ", "noodles", "thai")
+            "Υγιεινό" -> listOf("salad", "σαλάτ", "healthy", "vegan", "υγιειν")
+            else -> listOf(key.lowercase())
+        }
+        return keys.any { blob.contains(it) }
+    }
+    val stores = remember(filter, base, hasLocation, state.favoriteStoreIds, cuisine) {
         val open = base.filter { isStoreOpenNow(it) }
         val near = if (hasLocation) {
             base.sortedBy { storeDistanceKm(state.deliveryLat!!, state.deliveryLng!!, it) }
@@ -612,6 +629,8 @@ private fun HomeTab(
                     it.covers_delivery_fee == true ||
                     (it.delivery_fee != null && it.delivery_fee <= 0.0)
             }
+        }.let { list ->
+            if (cuisine == null) list else list.filter { storeMatchesCuisine(it, cuisine) }
         }
     }
     val listState = rememberLazyListState()
@@ -817,6 +836,33 @@ Row(
                 FreshFilterChip("Κοντά μου", selected = filter == HomeFilter.Near) { applyFilter(HomeFilter.Near) }
                 FreshFilterChip("Αγαπημένα", selected = filter == HomeFilter.Fav) { applyFilter(HomeFilter.Fav) }
                 FreshFilterChip("Ανοίγουν σύντομα", selected = filter == HomeFilter.Soon) { applyFilter(HomeFilter.Soon) }
+            }
+            Row(
+                Modifier
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 2.dp, bottom = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf("Πίτσα", "Σουβλάκι", "Μπέργκερ", "Καφές", "Γλυκά", "Ασιατικό", "Υγιεινό").forEach { c ->
+                    val sel = cuisine == c
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = if (sel) FreshGreen else FreshChip,
+                        modifier = Modifier.clickable {
+                            cuisine = if (sel) null else c
+                            filter = HomeFilter.All
+                        },
+                    ) {
+                        Text(
+                            c,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            color = if (sel) Color.White else FreshInk,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
+                        )
+                    }
+                }
             }
             if (state.searchQuery.isNotBlank()) {
                 Text(
@@ -2887,7 +2933,13 @@ item {
                         .fillMaxWidth()
                         .padding(vertical = 6.dp),
                 ) {
-                    SummaryLine("Υποσύνολο", state.cartSubtotal)
+                    Text(
+                        "Ανάλυση χρέωσης",
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
+                    )
+                    SummaryLine("Υποσύνολο προϊόντων", state.cartSubtotal)
                     val feeNote = if (state.feePerKm > 0 && state.deliveryLat != null) {
                         "βάση €" + "%.2f".format(state.feeBase) + " + €" + "%.2f".format(state.feePerKm) + "/km"
                     } else null
@@ -4240,11 +4292,11 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
 }
 
 private val TRACK_STEPS = listOf(
-    "placed" to "Στάλθηκε",
+    "placed" to "Ελήφθη",
     "accepted" to "Αποδοχή",
     "preparing" to "Ετοιμασία",
     "ready" to "Έτοιμη",
-    "picked_up" to "Παράδοση",
+    "picked_up" to "Σε διανομή",
     "delivered" to "Παραδόθηκε",
 )
 
