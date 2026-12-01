@@ -1,0 +1,23 @@
+name: Apply store customer UX patch
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "scripts/patch_store_customer_link_ux.py"
+      - ".github/workflows/apply-store-ux-patch.yml"
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply patch
+        run: python3 scripts/patch_store_customer_link_ux.py
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/hooks/useStore.ts src/components/store/OrderQueue.tsx src/pages/StoreApp.tsx src/components/store/StoreOpennessToggle.tsx || true
+          git diff --cached --quiet && echo "no changes" || git commit -m "fix(store): customer-linked UX applied"
+          git push || true
