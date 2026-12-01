@@ -318,6 +318,7 @@ export function OrderQueue({
         delete next[order.id];
         return next;
       });
+      try { stopOrderAlertLoop(); } catch { /* ignore */ }
       toast.success('Ενημερώθηκε', {
         action: {
           label: 'Αναίρεση',
@@ -601,8 +602,14 @@ export function OrderQueue({
             <div className="space-y-1">
               {items.map((item: any) => (
                 <div key={item.id} className="flex justify-between gap-2 text-[12px]">
-                  <span className="text-foreground">
-                    <span className="font-semibold tabular-nums">{item.quantity}×</span> {item.name}
+                  <span className="text-foreground min-w-0">
+                    <span className="font-semibold tabular-nums">{item.quantity}×</span>{' '}
+                    <span className="font-semibold">{String(item.name ?? '').split(/[·|\n]/)[0]?.trim() || item.name}</span>
+                    {String(item.name ?? '').includes('·') || String(item.name ?? '').includes('|') ? (
+                      <span className="block text-[11px] text-primary font-medium mt-0.5 pl-4">
+                        {String(item.name).split(/[·|]/).slice(1).join(' · ').trim() || null}
+                      </span>
+                    ) : null}
                   </span>
                   <span className="flex items-center gap-1 shrink-0">
                     <span className="tabular-nums text-muted-foreground">
@@ -628,8 +635,9 @@ export function OrderQueue({
             </div>
 
             {order.notes && (
-              <div className="text-[12px] text-muted-foreground bg-muted/50 rounded-md px-2 py-1.5">
-                📝 {order.notes}
+              <div className="text-[12px] text-foreground bg-amber-500/10 border border-amber-500/30 rounded-md px-2.5 py-2">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-400 mb-0.5">Επιλογές πελάτη / σημειώσεις</p>
+                <p className="whitespace-pre-wrap font-medium leading-snug">{order.notes}</p>
               </div>
             )}
 
