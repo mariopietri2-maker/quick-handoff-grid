@@ -861,9 +861,15 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
     fun openStore(store: StoreRow) {
         viewModelScope.launch {
             val recent = (listOf(store.id) + _state.value.recentStoreIds).distinct().take(5)
-            _state.value = _state.value.copy(selectedStore = store, busy = true, error = null, recentStoreIds = recent)
+            val fresh = runCatching { repo.fetchStoreById(store.id) }.getOrNull() ?: store
+            if (fresh.id == store.id) {
+                allStoresCache = allStoresCache.map { if (it.id == fresh.id) fresh else it }
+                val list = _state.value.stores.map { if (it.id == fresh.id) fresh else it }
+                _state.value = _state.value.copy(stores = list)
+            }
+            _state.value = _state.value.copy(selectedStore = fresh, busy = true, error = null, recentStoreIds = recent)
             runCatching {
-                val menu = repo.fetchMenu(store.id)
+                val menu = repo.fetchMenu(fresh.id)
                 val mods = repo.fetchModifiers(menu.map { it.id })
                 val byItem = mods.groupBy { it.menu_item_id }
                 _state.value = _state.value.copy(
@@ -1875,7 +1881,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 val cached = allStoresCache
-                val list = if (!force && cached.isNotEmpty() && now - storesCacheAtMs < 5 * 60 * 1000L) {
+                val list = if (!force && cached.isNotEmpty() && now - storesCacheAtMs < 45 * 1000L) {
                     cached
                 } else {
                     val fetched = repo.fetchStores()

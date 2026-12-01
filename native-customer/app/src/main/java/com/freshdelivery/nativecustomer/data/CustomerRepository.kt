@@ -682,7 +682,24 @@ class CustomerRepository(
         if (cleaned.isBlank()) error("place_order returned empty id")
         return cleaned
     }
-    suspend fun fetchStores(): List<StoreRow> {
+    suspend fun fetchStoreById(storeId: String): StoreRow? {
+        val cols = listOf(
+            "id", "name", "address", "latitude", "longitude", "is_active",
+            "image_url", "cover_image_url", "tagline", "promo_badge", "highlight_color",
+            "covers_delivery_fee", "delivery_fee", "delivery_free_min", "min_order_amount",
+            "prep_buffer_minutes", "busy_mode", "opening_hours", "holiday_dates",
+            "fulfilment_mode", "status_override", "created_at",
+        )
+        return runCatching {
+            client.from("stores_public")
+                .select(Columns.list(cols)) {
+                    filter { eq("id", storeId) }
+                    limit(1L)
+                }.decodeList<StoreRow>().firstOrNull()
+        }.getOrNull()
+    }
+
+        suspend fun fetchStores(): List<StoreRow> {
         val full = listOf(
             "id", "name", "address", "latitude", "longitude", "is_active",
             "image_url", "cover_image_url", "tagline", "promo_badge", "highlight_color",
