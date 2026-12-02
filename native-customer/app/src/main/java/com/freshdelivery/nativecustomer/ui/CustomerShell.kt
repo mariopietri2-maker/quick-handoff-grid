@@ -1846,15 +1846,6 @@ private fun FreshStoreCard(
                         )
                     }
                 }
-                Surface(color = FreshChip, shape = RoundedCornerShape(8.dp)) {
-                    Text(
-                        eta,
-                        color = FreshInk,
-                        fontWeight = FontWeight.SemiBold,
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                    )
-                }
             }
         }
     }
