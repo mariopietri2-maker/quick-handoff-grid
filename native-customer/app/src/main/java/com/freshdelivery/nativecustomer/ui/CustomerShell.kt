@@ -56,6 +56,7 @@ import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.RateReview
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CreditCard
 import androidx.compose.material.icons.filled.Favorite
@@ -2828,39 +2829,76 @@ item {
                     Spacer(Modifier.height(10.dp))
                     Text("Πληρωμή", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = { onSetPayment("cash"); onSetTip(0.0); tipText = "0" },
-                            enabled = true,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (state.paymentMethod == "cash") FreshGreen else FreshChip,
-                                contentColor = if (state.paymentMethod == "cash") Color.White else FreshInk,
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val amt = "€" + "%.2f".format(state.grandTotal).replace('.', ',')
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (state.paymentMethod == "card") FreshGreenSoft else Color.White,
+                            border = androidx.compose.foundation.BorderStroke(
+                                1.5.dp,
+                                if (state.paymentMethod == "card") FreshGreen else FreshChip,
                             ),
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSetPayment("card") },
                         ) {
-                            Icon(Icons.Outlined.Wallet, contentDescription = null)
-                            Spacer(Modifier.width(6.dp))
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(if (state.paymentMethod == "cash") "Μετρητά ✓" else "Μετρητά", fontWeight = FontWeight.Bold)
-                                Text("Στον διανομέα", style = MaterialTheme.typography.labelSmall, color = if (state.paymentMethod == "cash") Color.White.copy(alpha=0.9f) else FreshMuted)
+                            Row(
+                                Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(Icons.Outlined.CreditCard, contentDescription = null, tint = FreshInk)
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        if (state.paymentMethod == "card") "Google Pay / Κάρτα ✓" else "Google Pay / Κάρτα",
+                                        fontWeight = FontWeight.Bold,
+                                        color = FreshInk,
+                                    )
+                                    Text(
+                                        if (state.paymentMethod == "card") "Θα χρεωθείτε " + amt else "Visa · Mastercard · Google Pay",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = FreshMuted,
+                                    )
+                                }
+                                if (state.paymentMethod == "card") {
+                                    Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = FreshGreen, modifier = Modifier.size(22.dp))
+                                } else {
+                                    Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = FreshMuted)
+                                }
                             }
                         }
-                        Button(
-                            onClick = { onSetPayment("card") },
-                            enabled = true,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (state.paymentMethod == "card") FreshGreen else FreshChip,
-                                contentColor = if (state.paymentMethod == "card") Color.White else FreshInk,
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (state.paymentMethod == "cash") FreshGreenSoft else Color.White,
+                            border = androidx.compose.foundation.BorderStroke(
+                                1.5.dp,
+                                if (state.paymentMethod == "cash") FreshGreen else FreshChip,
                             ),
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onSetPayment("cash")
+                                    onSetTip(0.0)
+                                    tipText = "0"
+                                },
                         ) {
-                            Icon(Icons.Outlined.CreditCard, contentDescription = null)
-                            Spacer(Modifier.width(6.dp))
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(if (state.paymentMethod == "card") "Κάρτα ✓" else "Κάρτα", fontWeight = FontWeight.Bold)
-                                Text("Visa · Google Pay", style = MaterialTheme.typography.labelSmall, color = if (state.paymentMethod == "card") Color.White.copy(alpha=0.9f) else FreshMuted)
+                            Row(
+                                Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(Icons.Outlined.Wallet, contentDescription = null, tint = FreshInk)
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        if (state.paymentMethod == "cash") "Μετρητά ✓" else "Μετρητά",
+                                        fontWeight = FontWeight.Bold,
+                                        color = FreshInk,
+                                    )
+                                    Text("Πληρωμή στον διανομέα", style = MaterialTheme.typography.labelSmall, color = FreshMuted)
+                                }
+                                if (state.paymentMethod == "cash") {
+                                    Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = FreshGreen, modifier = Modifier.size(22.dp))
+                                }
                             }
                         }
                     }
@@ -3043,7 +3081,7 @@ item {
                 address.isBlank() -> "Πρόσθεσε διεύθυνση παράδοσης"
                 !pinned -> "Επίλεξε σημείο στον χάρτη / εύρεση"
                 !minOk -> "Ακόμα €" + "%.2f".format(cartMinSticky - state.cartSubtotal) + " για ελάχιστη"
-                else -> if (state.paymentMethod == "card") "Πλήρωσε με κάρτα · €" + "%.2f".format(state.grandTotal) else "Παράγγειλε ${state.cartCount} · €" + "%.2f".format(state.grandTotal)
+                else -> if (state.paymentMethod == "card") "Πλήρωσε · €" + "%.2f".format(state.grandTotal) else "Παράγγειλε · €" + "%.2f".format(state.grandTotal)
             }
             Column(
                 Modifier
