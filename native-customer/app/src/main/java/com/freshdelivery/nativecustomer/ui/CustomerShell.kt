@@ -835,36 +835,8 @@ Row(
                 FreshFilterChip("Ανοιχτά (${state.visibleStores.count { isStoreOpenNow(it) }})", selected = filter == HomeFilter.Open) { applyFilter(HomeFilter.Open) }
                 FreshFilterChip("Κοντά μου", selected = filter == HomeFilter.Near) { applyFilter(HomeFilter.Near) }
                 FreshFilterChip("Αγαπημένα", selected = filter == HomeFilter.Fav) { applyFilter(HomeFilter.Fav) }
-                FreshFilterChip("Ανοίγουν σύντομα", selected = filter == HomeFilter.Soon) { applyFilter(HomeFilter.Soon) }
             }
-            Row(
-                Modifier
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp)
-                    .padding(top = 2.dp, bottom = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                listOf("Πίτσα", "Σουβλάκι", "Μπέργκερ", "Καφές", "Γλυκά", "Ασιατικό", "Υγιεινό").forEach { c ->
-                    val sel = cuisine == c
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = if (sel) FreshGreen else FreshChip,
-                        modifier = Modifier.clickable {
-                            cuisine = if (sel) null else c
-                            filter = HomeFilter.All
-                        },
-                    ) {
-                        Text(
-                            c,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            color = if (sel) Color.White else FreshInk,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
-                        )
-                    }
-                }
-            }
-            if (state.searchQuery.isNotBlank()) {
+                        if (state.searchQuery.isNotBlank()) {
                 Text(
                     "Αποτελέσματα: ${stores.size} καταστήματα · ${state.dishHits.size} πιάτα για «${state.searchQuery.trim()}»",
                     color = FreshMuted,
@@ -1302,16 +1274,28 @@ Row(
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     cuisineHints.forEach { (label, emoji) ->
+                        val cuisineKey = when (label) {
+                            "Burger" -> "Μπέργκερ"
+                            "Γλυκό" -> "Γλυκά"
+                            "Σαλάτα" -> "Υγιεινό"
+                            "Ζυμαρικά" -> "Πίτσα"
+                            else -> label
+                        }
+                        val sel = cuisine == cuisineKey || cuisine == label
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.clickable { onSearch(label) },
+                            modifier = Modifier.clickable {
+                                cuisine = if (sel) null else cuisineKey
+                                filter = HomeFilter.All
+                                onSearch("")
+                            },
                         ) {
                             Box(
                                 Modifier
                                     .size(56.dp)
-                                    .shadow(3.dp, CircleShape)
+                                    .shadow(if (sel) 6.dp else 3.dp, CircleShape)
                                     .clip(CircleShape)
-                                    .background(Color.White),
+                                    .background(if (sel) FreshGreenSoft else Color.White),
                                 contentAlignment = Alignment.Center,
                             ) { Text(emoji, fontSize = 26.sp) }
                             Spacer(Modifier.height(4.dp))
@@ -1332,7 +1316,7 @@ Row(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val heading = when (filter) {
-                    HomeFilter.All -> if (browseMode) "Όλα τα καταστήματα" else "Για σένα"
+                    HomeFilter.All -> if (browseMode) "Όλα τα καταστήματα" else "Καταστήματα κοντά σου"
                     HomeFilter.Open -> "Ανοιχτά τώρα"
                     HomeFilter.Near -> "Κοντά σου"
                     HomeFilter.Deals -> "Προσφορές & δωρεάν delivery"
@@ -1652,7 +1636,7 @@ private fun FreshStoreCard(
             .shadow(3.dp, RoundedCornerShape(20.dp))
             .clip(RoundedCornerShape(20.dp))
             .background(Color.White)
-            .then(if (!active || !openNow) Modifier.graphicsLayer { alpha = 0.88f } else Modifier)
+            .then(if (!active || !openNow) Modifier.graphicsLayer { alpha = 0.72f } else Modifier)
             .clickable(onClick = onClick),
     ) {
         Box(Modifier.fillMaxWidth().height(148.dp).clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))) {
@@ -1811,7 +1795,7 @@ private fun FreshStoreCard(
                     ) {
                         val deliveryChip = when {
                             freeDelivery -> "Δωρεάν"
-                            !isPlatformFulfilment(store) -> "Κατάστημα"
+                            !isPlatformFulfilment(store) -> "Παράδοση μαγαζιού"
                             else -> if (feeLabel.startsWith("€")) feeLabel else "Fresh2GO"
                         }
                         Text(
@@ -1838,7 +1822,7 @@ private fun FreshStoreCard(
                 if (minOrd > 0) {
                     Surface(color = FreshChip, shape = RoundedCornerShape(8.dp)) {
                         Text(
-                            "ελάχ. €%.0f".format(minOrd),
+                            "Ελάχ. €%.0f".format(minOrd),
                             color = FreshInk,
                             fontWeight = FontWeight.SemiBold,
                             style = MaterialTheme.typography.labelSmall,
@@ -4164,8 +4148,9 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(headline.first, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                        Text(headline.second, color = FreshMuted, style = MaterialTheme.typography.bodySmall)
+                        Text(headline.first, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleLarge)
+                        Spacer(Modifier.height(2.dp))
+                        Text(headline.second, color = FreshMuted, style = MaterialTheme.typography.bodyMedium)
                     }
                     if (etaMin != null) {
                         val prepLabel = storePrepMinutes(order.order)
