@@ -286,8 +286,8 @@ export default function StoreApp() {
       <header className="sticky top-0 z-40 glass-strong border-b border-border/40">
         <div className={`mx-auto px-4 h-14 flex items-center justify-between gap-2 ${view === 'manage' && !isNStore ? 'max-w-none' : 'container max-w-5xl'}`}>
           <div className="flex items-center gap-2.5 min-w-0">
-            {view === 'manage' && stores.length > 1 && (
-              <Button size="icon" variant="ghost" className="shrink-0" onClick={backToPortal}>
+            {view === 'manage' && (
+              <Button size="icon" variant="ghost" className="shrink-0" onClick={backToPortal} title="Όλα τα καταστήματα">
                 <ArrowLeft className="h-4 w-4" />
               </Button>
             )}
@@ -349,8 +349,8 @@ export default function StoreApp() {
               </Button>
             )}
             {view === 'manage' && store && <StoreSupportButton storeId={store.id} />}
-            {view === 'portal' && (
-              <Button size="sm" variant="outline" className="font-heading gap-1.5" onClick={() => setView('create')}>
+            {(view === 'portal' || view === 'manage') && (
+              <Button size="sm" variant="outline" className="font-heading gap-1.5" onClick={() => setView('create')} title="Νέο κατάστημα">
                 <Plus className="h-4 w-4" /> Νέο
               </Button>
             )}
