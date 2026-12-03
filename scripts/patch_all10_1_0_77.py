@@ -130,6 +130,7 @@ def main():
         "scripts/patch_payment_retry_1_0_64.py",
         "scripts/patch_remove_km_limit_1_0_63.py",
         "scripts/patch_session_persist_1_0_62.py",
+        "scripts/patch_admin_customer_col.py",
     ]:
         run(s)
     patch_payment()
