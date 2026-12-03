@@ -343,9 +343,9 @@ function RecentOrdersTable({ orders, profiles }: { orders: any[]; profiles: any[
   const [filter, setFilter] = useState('');
   const [sort, setSort] = useState<{ key: string; dir: 'asc' | 'desc' }>({ key: 'created_at', dir: 'desc' });
 
-  const driverNames = useMemo(() => {
+  const profileNames = useMemo(() => {
     const m = new Map<string, string>();
-    profiles.forEach(p => m.set(p.user_id, p.full_name || p.user_id.slice(0, 6)));
+    profiles.forEach(p => m.set(p.user_id, [p.full_name, p.email, p.phone].filter(Boolean).join(' · ') || p.user_id.slice(0, 8)));
     return m;
   }, [profiles]);
 
@@ -356,7 +356,7 @@ function RecentOrdersTable({ orders, profiles }: { orders: any[]; profiles: any[
       rows = rows.filter(o =>
         o.id.toLowerCase().includes(f) ||
         (o.status ?? '').toLowerCase().includes(f) ||
-        (driverNames.get(o.driver_id) ?? '').toLowerCase().includes(f),
+        (profileNames.get(o.driver_id) ?? '').toLowerCase().includes(f),
       );
     }
     const dir = sort.dir === 'asc' ? 1 : -1;
@@ -366,7 +366,7 @@ function RecentOrdersTable({ orders, profiles }: { orders: any[]; profiles: any[
       return va > vb ? dir : va < vb ? -dir : 0;
     });
     return rows.slice(0, 12);
-  }, [orders, filter, sort, driverNames]);
+  }, [orders, filter, sort, profileNames]);
 
   const toggleSort = (key: string) => setSort(s => ({ key, dir: s.key === key && s.dir === 'desc' ? 'asc' : 'desc' }));
 
@@ -404,6 +404,7 @@ function RecentOrdersTable({ orders, profiles }: { orders: any[]; profiles: any[
             <tr>
               {[
                 { k: 'id', l: 'Order ID' },
+                { k: 'customer', l: 'Πελάτης' },
                 { k: 'store_id', l: 'Κατάστημα' },
                 { k: 'driver_id', l: 'Οδηγός' },
                 { k: 'status', l: 'Κατάσταση' },
@@ -424,8 +425,11 @@ function RecentOrdersTable({ orders, profiles }: { orders: any[]; profiles: any[
               return (
               <tr key={o.id} className={cn('border-t border-border/50', i % 2 && 'bg-muted/20', rowDelayed(o) && 'bg-red-500/5')}>
                 <td className="px-3 py-2 font-mono text-[11.5px] font-bold text-foreground">{formatOrderNumber(o)}</td>
+                <td className="px-3 py-2 text-[11.5px] max-w-[160px] truncate" title={profileNames.get(o.customer_id) ?? o.customer_id ?? ''}
+                  {profileNames.get(o.customer_id) || (o.customer_name ?? o.customer_phone ?? (o.customer_id ? o.customer_id.slice(0, 8) : '—'))}
+                </td>
                 <td className="px-3 py-2 text-muted-foreground">{o.store_id?.slice(0, 6) ?? '—'}</td>
-                <td className="px-3 py-2">{o.driver_id ? driverNames.get(o.driver_id) ?? o.driver_id.slice(0, 6) : <span className="text-muted-foreground italic">—</span>}</td>
+                <td className="px-3 py-2">{o.driver_id ? profileNames.get(o.driver_id) ?? o.driver_id.slice(0, 6) : <span className="text-muted-foreground italic">—</span>}</td>
                 <td className="px-3 py-2">
                   <span className={cn('inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-medium border', statusTone(o.status))}>
                     {rowDelayed(o) && <AlertTriangle className="h-2.5 w-2.5" />}
@@ -441,7 +445,7 @@ function RecentOrdersTable({ orders, profiles }: { orders: any[]; profiles: any[
               );
             })}
             {!filtered.length && (
-              <tr><td colSpan={7} className="p-0">
+              <tr><td colSpan={8} className="p-0">
                 {orders.length === 0
                   ? <TableSkeleton rows={5} columns={6} />
                   : <div className="text-center text-muted-foreground py-10">Καμία παραγγελία</div>}
