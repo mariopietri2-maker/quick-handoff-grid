@@ -630,6 +630,9 @@ private fun HomeTab(
                     it.covers_delivery_fee == true ||
                     (it.delivery_fee != null && it.delivery_fee <= 0.0)
             }
+            HomeFilter.FreeDelivery -> base.filter {
+                it.covers_delivery_fee == true || (it.delivery_fee != null && it.delivery_fee <= 0.0)
+            }
         }.let { list ->
             if (cuisine == null) list else list.filter { storeMatchesCuisine(it, cuisine) }
         }
@@ -836,6 +839,7 @@ Row(
                 FreshFilterChip("Ανοιχτά (${state.visibleStores.count { isStoreOpenNow(it) }})", selected = filter == HomeFilter.Open) { applyFilter(HomeFilter.Open) }
                 FreshFilterChip("Κοντά μου", selected = filter == HomeFilter.Near) { applyFilter(HomeFilter.Near) }
                 FreshFilterChip("Αγαπημένα", selected = filter == HomeFilter.Fav) { applyFilter(HomeFilter.Fav) }
+                FreshFilterChip("Δωρεάν παράδοση", selected = filter == HomeFilter.FreeDelivery) { applyFilter(HomeFilter.FreeDelivery) }
             }
                         if (state.searchQuery.isNotBlank()) {
                 Text(

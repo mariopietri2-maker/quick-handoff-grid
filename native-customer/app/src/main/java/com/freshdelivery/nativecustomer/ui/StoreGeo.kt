@@ -14,7 +14,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-internal enum class HomeFilter { All, Open, Near, Fav, Deals, Soon }
+internal enum class HomeFilter { All, Open, Near, Fav, Deals, Soon, FreeDelivery }
 
 private const val EARTH_RADIUS_KM = 6371.0
 

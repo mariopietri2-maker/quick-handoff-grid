@@ -46,6 +46,14 @@ class CustomerFirebaseMessagingService : FirebaseMessagingService() {
             description = "Κατάσταση παραγγελίας Fresh2GO"
             enableVibration(true)
             setShowBadge(true)
+            // Ensure sound plays even in background / Doze
+            setSound(
+                android.provider.Settings.System.DEFAULT_NOTIFICATION_URI,
+                android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
         }
         manager.createNotificationChannel(channel)
         val contentIntent = PendingIntent.getActivity(
