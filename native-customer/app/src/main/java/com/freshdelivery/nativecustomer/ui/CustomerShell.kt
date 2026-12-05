@@ -1164,39 +1164,42 @@ Row(
                                     else onTab(com.freshdelivery.nativecustomer.data.CustomerTab.Orders)
                                 },
                                 color = Color.White,
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(16.dp),
                                 border = BorderStroke(1.dp, FreshDivider),
-                                modifier = Modifier.width(168.dp),
+                                modifier = Modifier.width(200.dp),
                             ) {
-                                Row(
-                                    Modifier.padding(10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Box(
-                                        Modifier
-                                            .size(40.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(FreshGreenSoft),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text("🍽️", fontSize = 18.sp)
+                                Column(Modifier.padding(12.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Box(
+                                            Modifier
+                                                .size(36.dp)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(FreshGreenSoft),
+                                            contentAlignment = Alignment.Center,
+                                        ) { Text("🍽️", fontSize = 16.sp) }
+                                        Spacer(Modifier.width(8.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(
+                                                ou.storeName ?: store?.name ?: "Κατάστημα",
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 13.sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            Text(
+                                                "€%.2f".format(ou.order.total_amount ?: 0.0),
+                                                color = FreshMuted,
+                                                fontSize = 11.sp,
+                                            )
+                                        }
                                     }
-                                    Spacer(Modifier.width(8.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Text(
-                                            ou.storeName ?: store?.name ?: "Κατάστημα",
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 12.sp,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        Text(
-                                            "€%.2f".format(ou.order.total_amount ?: 0.0),
-                                            color = FreshMuted,
-                                            fontSize = 11.sp,
-                                            maxLines = 1,
-                                        )
-                                    }
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        "Παράγγειλε ξανά",
+                                        color = FreshGreen,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp,
+                                    )
                                 }
                             }
                         }
@@ -4241,8 +4244,10 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
                             run {
                                 val prep = storePrepMinutes(order.order)
                                 when {
+                                    order.order.status == "pending" && order.order.payment_method == "card" ->
+                                        "Ολοκλήρωσε την πληρωμή με κάρτα για να σταλεί στο κατάστημα."
                                     order.order.status == "pending" ->
-                                        "Ολοκλήρωσε την πληρωμή με κάρτα αν χρειάζεται."
+                                        "Η παραγγελία στάλθηκε. Περιμένουμε αποδοχή από το κατάστημα."
                                     order.order.status == "delivered" ->
                                         "Καλή όρεξη!"
                                     order.order.status in listOf("accepted", "confirmed", "preparing") ->
@@ -4272,7 +4277,7 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
                         )
                     }
                 }
-                if (order.order.status == "pending" && order.order.payment_method == "card") {
+                if (order.order.status == "pending" && (order.order.payment_method == "card" || order.order.payment_status.isNullOrBlank())) {
                     Spacer(Modifier.height(12.dp))
                     Surface(
                         color = FreshGreen.copy(alpha = 0.08f),
