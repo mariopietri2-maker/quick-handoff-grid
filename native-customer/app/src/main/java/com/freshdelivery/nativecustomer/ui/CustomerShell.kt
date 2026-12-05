@@ -633,6 +633,9 @@ private fun HomeTab(
             HomeFilter.FreeDelivery -> base.filter {
                 it.covers_delivery_fee == true || (it.delivery_fee != null && it.delivery_fee <= 0.0)
             }
+            HomeFilter.HighRated -> base.filter { s ->
+                (state.storeRatings[s.id]?.avg ?: 0.0) >= 4.0
+            }.sortedByDescending { state.storeRatings[it.id]?.avg ?: 0.0 }
         }.let { list ->
             if (cuisine == null) list else list.filter { storeMatchesCuisine(it, cuisine) }
         }
@@ -840,6 +843,7 @@ Row(
                 FreshFilterChip("Κοντά μου", selected = filter == HomeFilter.Near) { applyFilter(HomeFilter.Near) }
                 FreshFilterChip("Αγαπημένα", selected = filter == HomeFilter.Fav) { applyFilter(HomeFilter.Fav) }
                 FreshFilterChip("Δωρεάν παράδοση", selected = filter == HomeFilter.FreeDelivery) { applyFilter(HomeFilter.FreeDelivery) }
+                FreshFilterChip("Υψηλή βαθμολογία", selected = filter == HomeFilter.HighRated) { applyFilter(HomeFilter.HighRated) }
             }
                         if (state.searchQuery.isNotBlank()) {
                 Text(
@@ -2936,7 +2940,7 @@ item {
                                         )
                                     }
                                     Text(
-                                        "Οι αποθηκευμένες κάρτες εμφανίζονται στο παράθυρο πληρωμής.",
+                                        "Οι αποθηκευμένες κάρτες εμφανίζονται αυτόματα στο παράθυρο πληρωμής — επίλεξε μία για γρήγορη πληρωμή.",
                                         color = FreshMuted,
                                         style = MaterialTheme.typography.labelSmall,
                                         modifier = Modifier.padding(top = 4.dp),
