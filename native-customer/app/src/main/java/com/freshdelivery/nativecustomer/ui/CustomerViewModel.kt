@@ -288,20 +288,24 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                         // NotAuthenticated briefly — never treat those as logout.
                         val explicitSignOut = runCatching { status.isSignOut }.getOrDefault(false)
                         if (!explicitSignOut) {
-                            if (_state.value.bootstrapping) {
+                            if (_state.value.signedIn) {
+                                // Already signed in: never clear on a transient NotAuthenticated.
+                                // Just try to recover the session in the background.
+                                viewModelScope.launch {
+                                    kotlinx.coroutines.delay(1500)
+                                    runCatching { SupabaseModule.client.auth.refreshCurrentSession() }
+                                    kotlinx.coroutines.delay(3000)
+                                    runCatching { SupabaseModule.client.auth.refreshCurrentSession() }
+                                }
+                            } else if (_state.value.bootstrapping) {
                                 viewModelScope.launch {
                                     kotlinx.coroutines.delay(800)
                                     runCatching { SupabaseModule.client.auth.refreshCurrentSession() }
-                                    kotlinx.coroutines.delay(2000)
+                                    kotlinx.coroutines.delay(2500)
                                     val still = SupabaseModule.client.auth.currentSessionOrNull()
                                     if (still == null && _state.value.bootstrapping) {
                                         _state.value = _state.value.copy(bootstrapping = false, signedIn = false)
                                     }
-                                }
-                            } else if (_state.value.signedIn) {
-                                viewModelScope.launch {
-                                    kotlinx.coroutines.delay(1200)
-                                    runCatching { SupabaseModule.client.auth.refreshCurrentSession() }
                                 }
                             } else {
                                 _state.value = _state.value.copy(bootstrapping = false, signedIn = false)
@@ -328,11 +332,13 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }
                     is SessionStatus.RefreshFailure -> {
-                        // Keep the user in. Retry once the network is back.
+                        // Keep the user signed in. Retry a few times.
                         _state.value = _state.value.copy(bootstrapping = false)
                         viewModelScope.launch {
-                            kotlinx.coroutines.delay(2500)
-                            runCatching { SupabaseModule.client.auth.refreshCurrentSession() }
+                            repeat(3) {
+                                kotlinx.coroutines.delay(2000L * (it + 1))
+                                runCatching { SupabaseModule.client.auth.refreshCurrentSession() }
+                            }
                         }
                     }
                     is SessionStatus.Initializing -> {
