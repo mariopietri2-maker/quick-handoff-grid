@@ -1334,6 +1334,8 @@ Row(
                     HomeFilter.Deals -> "Προσφορές & δωρεάν delivery"
                     HomeFilter.Fav -> "Αγαπημένα"
                     HomeFilter.Soon -> "Ανοίγουν σύντομα"
+                    HomeFilter.FreeDelivery -> "Δωρεάν παράδοση"
+                    HomeFilter.HighRated -> "Υψηλή βαθμολογία"
                 }
                 Column(Modifier.weight(1f)) {
                     Text(heading, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
