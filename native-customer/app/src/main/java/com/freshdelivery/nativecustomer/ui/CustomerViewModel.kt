@@ -1656,7 +1656,10 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
     fun refreshSavedCards() {
         viewModelScope.launch {
             val cards = runCatching { repo.fetchSavedCards() }.getOrDefault(emptyList())
-            _state.value = _state.value.copy(savedCards = cards)
+            _state.value = _state.value.copy(
+                savedCards = cards,
+                paymentMethod = if (cards.isNotEmpty() && _state.value.paymentMethod.isBlank()) "card" else _state.value.paymentMethod
+            )
         }
     }
 

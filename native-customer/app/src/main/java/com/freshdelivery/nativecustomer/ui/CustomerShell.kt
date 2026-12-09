@@ -2942,7 +2942,7 @@ item {
                                         )
                                     }
                                     Text(
-                                        "Οι αποθηκευμένες κάρτες εμφανίζονται αυτόματα στο παράθυρο πληρωμής — επίλεξε μία για γρήγορη πληρωμή.",
+                                        "Η προεπιλεγμένη κάρτα θα χρησιμοποιηθεί αυτόματα. Πάτα Πλήρωσε για να ολοκληρώσεις.",
                                         color = FreshMuted,
                                         style = MaterialTheme.typography.labelSmall,
                                         modifier = Modifier.padding(top = 4.dp),
@@ -3094,7 +3094,7 @@ item {
                 address.isBlank() -> "Πρόσθεσε διεύθυνση παράδοσης"
                 !pinned -> "Επίλεξε σημείο στον χάρτη / εύρεση"
                 !minOk -> "Ακόμα €" + "%.2f".format(cartMinSticky - state.cartSubtotal) + " για ελάχιστη"
-                else -> if (state.paymentMethod == "card") "Πλήρωσε · €" + "%.2f".format(state.grandTotal) else "Παράγγειλε · €" + "%.2f".format(state.grandTotal)
+                else -> if (state.paymentMethod == "card") "Πλήρωσε με κάρτα · €" + "%.2f".format(state.grandTotal) else "Παράγγειλε · €" + "%.2f".format(state.grandTotal)
             }
             Column(
                 Modifier
