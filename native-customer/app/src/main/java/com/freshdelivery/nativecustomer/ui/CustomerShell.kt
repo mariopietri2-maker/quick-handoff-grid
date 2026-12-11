@@ -1673,7 +1673,10 @@ private fun FreshStoreCard(
                     }
                     Text(
                         when {
-                            !active || !openNow -> nextOpenHint(store)?.let { "Κλειστό · Ανοίγει $it" } ?: "Κλειστό"
+                            !active || !openNow -> nextOpenHint(store)?.let { hint ->
+                                if (hint.startsWith("Ανοίγει") || hint.startsWith("Κλειστό")) hint
+                                else "Κλειστό · Ανοίγει $hint"
+                            } ?: "Κλειστό"
                             else -> "Ανοιχτό"
                         },
                         color = Color.White,
