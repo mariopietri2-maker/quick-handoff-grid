@@ -15,6 +15,8 @@ const severityMeta: Record<string, { label: string; cls: string; icon: any }> = 
   info:     { label: 'Πληροφορία', cls: 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/30', icon: Info },
 };
 
+const NOISE = new Set(['store_idle_open', 'daily_summary']);
+
 function deliveryLabel(a: AlertRow): { label: string; cls: string } {
   if (a.sent_at) return { label: 'Στάλθηκε', cls: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30' };
   if (a.error === 'sending') return { label: 'Αποστολή…', cls: 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/30' };
@@ -25,100 +27,105 @@ function deliveryLabel(a: AlertRow): { label: string; cls: string } {
 
 export default function AdminAlertsPanel() {
   const { alerts, loading, refresh } = useAlertAlerts();
-  const [filter, setFilter] = useState('all');
+  const [filter, setFilter] = useState('actionable');
 
   const rows = useMemo(() => {
-    if (filter === 'all') return alerts;
-    if (filter === 'serious') return alerts.filter((a) => a.severity !== 'info');
-    if (filter === 'open') return alerts.filter((a) => !a.sent_at);
-    if (filter === 'failed') return alerts.filter((a) => !a.sent_at && !!a.error && a.error !== 'sending');
-    return alerts;
+    let list = alerts;
+    if (filter === 'actionable') {
+      list = alerts.filter((a) => !NOISE.has(a.event_type) && a.severity !== 'info');
+    } else if (filter === 'all') {
+      list = alerts;
+    } else if (filter === 'failed') {
+      list = alerts.filter((a) => !a.sent_at && !!a.error && a.error !== 'sending');
+    } else if (filter === 'noise') {
+      list = alerts.filter((a) => NOISE.has(a.event_type));
+    }
+    return list;
   }, [alerts, filter]);
 
+  const actionableCount = alerts.filter((a) => !NOISE.has(a.event_type) && a.severity !== 'info').length;
+
   return (
-    <div className="space-y-3">
-      <Card>
-        <CardHeader className="px-4 py-3">
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            <div className="flex items-center gap-2">
-              <BellRing className="h-4 w-4 text-primary" />
-              <CardTitle className="text-sm font-semibold tracking-tight">Σοβαρά προβλήματα</CardTitle>
-            </div>
-            <div className="flex items-center gap-2">
-              <Select value={filter} onValueChange={setFilter}>
-                <SelectTrigger className="h-8 w-40 text-[12px]">
-                  <SelectValue placeholder="Φίλτρο" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Όλα</SelectItem>
-                  <SelectItem value="serious">⚠️ Όχι info</SelectItem>
-                  <SelectItem value="open">Εκκρεμεί</SelectItem>
-                  <SelectItem value="failed">Απέτυχαν</SelectItem>
-                </SelectContent>
-              </Select>
-              <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={refresh}>
-                {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-                Ανανέωση
-              </Button>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="px-4 pb-4 space-y-2">
-          {loading && alerts.length === 0 && (
-            <div className="flex items-center justify-center py-10 text-muted-foreground">
-              <Loader2 className="h-5 w-5 animate-spin" />
-            </div>
-          )}
-          {!loading && rows.length === 0 && (
-            <div className="flex flex-col items-center justify-center py-10 gap-1 text-muted-foreground">
-              <CheckCircle2 className="h-6 w-6 text-success" />
-              <span className="text-[12.5px]">Κανένα πρόβλημα</span>
-            </div>
-          )}
-          {rows.map((a) => {
-            const sev = severityMeta[a.severity] ?? severityMeta.info;
-            const SevIcon = sev.icon;
-            const dl = deliveryLabel(a);
-            return (
-              <div key={a.id} className={cn('rounded-xl border border-border/70 bg-muted/20 px-3 py-2.5', a.severity === 'critical' && 'border-red-500/40 bg-red-500/5')}>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-2.5 min-w-0">
-                    <SevIcon className={cn('h-4 w-4 mt-0.5 shrink-0', sev.cls.split(' ').find(c => c.startsWith('text-')))} />
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-[12.5px] font-semibold leading-tight">{a.title ?? a.event_type}</span>
-                        <Badge variant="outline" className={cn('h-5 text-[10px] font-semibold', sev.cls)}>{sev.label}</Badge>
-                        <Badge variant="outline" className={cn('h-5 text-[10px] font-semibold', dl.cls)}>{dl.label}</Badge>
-                      </div>
-                      {a.body && <p className="text-[12px] text-muted-foreground mt-1 leading-snug">{a.body}</p>}
-                      <div className="flex items-center gap-2 mt-1.5 text-[10.5px] text-muted-foreground/80">
-                        <span className="font-mono">{a.event_type}</span>
-                        <span>·</span>
-                        <span title={a.created_at ? format(new Date(a.created_at), 'dd/MM HH:mm') : ''}>
-                          {a.created_at ? formatDistanceToNow(new Date(a.created_at), { addSuffix: true }) : ''}
-                        </span>
-                        {a.error && a.error !== 'sending' && (
-                          <>
-                            <span>·</span>
-                            <span className="truncate max-w-[240px]">{a.error}</span>
-                          </>
-                        )}
-                      </div>
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div>
+          <h2 className="text-lg font-semibold flex items-center gap-2">
+            <BellRing className="h-5 w-5 text-amber-500" />
+            Προβλήματα
+            {actionableCount > 0 && (
+              <Badge className="bg-red-500 text-white">{actionableCount}</Badge>
+            )}
+          </h2>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Εμφανίζονται μόνο θέματα που χρειάζονται ενέργεια. Οι ειδοποιήσεις «ανοιχτό χωρίς παραγγελίες» είναι κρυμμένες.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Select value={filter} onValueChange={setFilter}>
+            <SelectTrigger className="w-[160px] h-8 text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="actionable">Χρειάζονται ενέργεια</SelectItem>
+              <SelectItem value="failed">Αποτυχίες αποστολής</SelectItem>
+              <SelectItem value="noise">Θόρυβος (idle / σύνοψη)</SelectItem>
+              <SelectItem value="all">Όλα</SelectItem>
+            </SelectContent>
+          </Select>
+          <Button size="sm" variant="outline" onClick={() => refresh()} disabled={loading} className="h-8">
+            {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+            <span className="ml-1.5">Ανανέωση</span>
+          </Button>
+        </div>
+      </div>
+
+      {rows.length === 0 && !loading && (
+        <Card>
+          <CardContent className="py-10 text-center text-sm text-muted-foreground">
+            <CheckCircle2 className="h-8 w-8 mx-auto mb-2 text-emerald-500" />
+            Δεν υπάρχουν ενεργά προβλήματα.
+          </CardContent>
+        </Card>
+      )}
+
+      <div className="space-y-2">
+        {rows.map((a) => {
+          const sev = severityMeta[a.severity] ?? severityMeta.info;
+          const SevIcon = sev.icon;
+          const dl = deliveryLabel(a);
+          return (
+            <Card key={a.id} className={cn('border', a.severity === 'critical' && 'border-red-500/40')}>
+              <CardContent className="p-3">
+                <div className="flex items-start gap-2.5">
+                  <SevIcon className={cn('h-4 w-4 mt-0.5 shrink-0', sev.cls.split(' ').find(c => c.startsWith('text-')))} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-sm font-semibold">{a.title ?? a.event_type}</span>
+                      <Badge variant="outline" className={cn('h-5 text-[10px]', sev.cls)}>{sev.label}</Badge>
+                      <Badge variant="outline" className={cn('h-5 text-[10px]', dl.cls)}>{dl.label}</Badge>
+                    </div>
+                    {a.body && <p className="text-xs text-muted-foreground mt-1">{a.body}</p>}
+                    <div className="flex items-center gap-2 mt-1.5 text-[11px] text-muted-foreground">
+                      <span className="font-mono">{a.event_type}</span>
+                      <span>·</span>
+                      <span title={a.created_at ? format(new Date(a.created_at), 'dd/MM HH:mm') : ''}>
+                        {a.created_at ? formatDistanceToNow(new Date(a.created_at), { addSuffix: true }) : ''}
+                      </span>
+                      {a.error && a.error !== 'sending' && (
+                        <>
+                          <span>·</span>
+                          <span className="truncate max-w-[280px] text-red-600 dark:text-red-400">{a.error}</span>
+                        </>
+                      )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0 text-muted-foreground mt-0.5">
-                    {a.sent_at ? <Send className="h-3.5 w-3.5 text-emerald-500" /> : <ClockPulse className="h-3.5 w-3.5" />}
-                  </div>
+                  {a.sent_at ? <Send className="h-3.5 w-3.5 text-emerald-500 shrink-0" /> : null}
                 </div>
-              </div>
-            );
-          })}
-        </CardContent>
-      </Card>
+              </CardContent>
+            </Card>
+          );
+        })}
+      </div>
     </div>
   );
-}
-
-function ClockPulse(props: any) {
-  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" {...props}><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 15h1.5M12 15H13.5M7 11h1.5M12 11H13.5" /></svg>;
 }
