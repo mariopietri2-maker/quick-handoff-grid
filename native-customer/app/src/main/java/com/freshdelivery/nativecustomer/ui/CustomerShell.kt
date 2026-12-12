@@ -3097,7 +3097,7 @@ item {
                 address.isBlank() -> "Πρόσθεσε διεύθυνση παράδοσης"
                 !pinned -> "Επίλεξε σημείο στον χάρτη / εύρεση"
                 !minOk -> "Ακόμα €" + "%.2f".format(cartMinSticky - state.cartSubtotal) + " για ελάχιστη"
-                else -> if (state.paymentMethod == "card") "Πλήρωσε με κάρτα · €" + "%.2f".format(state.grandTotal) else "Παράγγειλε · €" + "%.2f".format(state.grandTotal)
+                else -> if (state.paymentMethod == "card") "Πλήρωσε με Google Pay · €" + "%.2f".format(state.grandTotal) else "Παράγγειλε · €" + "%.2f".format(state.grandTotal)
             }
             Column(
                 Modifier
@@ -4017,7 +4017,7 @@ private fun OrdersTab(
                     ) {
                         Icon(Icons.Outlined.CreditCard, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Πλήρωσε με κάρτα", fontWeight = FontWeight.Bold)
+                        Text("Πλήρωσε · Google Pay", fontWeight = FontWeight.Bold)
                     }
                     Spacer(Modifier.height(8.dp))
                 }
@@ -4290,7 +4290,9 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
                         )
                     }
                 }
-                if (order.order.status == "pending" && (order.order.payment_method == "card" || order.order.payment_status.isNullOrBlank())) {
+                val needsPay = !isOrderPaid(order.order.payment_method, order.order.payment_status, order.order.status) &&
+                    (order.order.payment_method == "card" || order.order.status == "pending")
+                if (needsPay) {
                     Spacer(Modifier.height(12.dp))
                     Surface(
                         color = FreshGreen.copy(alpha = 0.08f),
@@ -4299,7 +4301,7 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
                     ) {
                         Column(Modifier.padding(14.dp)) {
                             Text("Η παραγγελία δεν στάλθηκε ακόμα", fontWeight = FontWeight.Bold, color = FreshInk)
-                            Text("Πλήρωσε με κάρτα για να πάει στο κατάστημα.", color = FreshMuted, style = MaterialTheme.typography.bodySmall)
+                            Text("Πλήρωσε με Google Pay ή κάρτα για να πάει στο κατάστημα.", color = FreshMuted, style = MaterialTheme.typography.bodySmall)
                             Spacer(Modifier.height(10.dp))
                             Button(
                                 onClick = { onPay(order.order.id) },
@@ -4309,7 +4311,7 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
                             ) {
                                 Icon(Icons.Outlined.CreditCard, contentDescription = null)
                                 Spacer(Modifier.width(8.dp))
-                                Text("Πλήρωσε τώρα με κάρτα", fontWeight = FontWeight.Bold)
+                                Text("Πλήρωσε τώρα · Google Pay", fontWeight = FontWeight.Bold)
                             }
                         }
                     }

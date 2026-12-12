@@ -124,7 +124,7 @@ data class CustomerUiState(
     val doorbell: String = "",
     val tipAmount: Double = 0.0,
     val deliveryFee: Double = 0.0,
-    val paymentMethod: String = "cash",
+    val paymentMethod: String = "card",
     /** Modifiers for current store menu (keyed by menu_item_id). */
     val menuModifiers: Map<String, List<com.freshdelivery.nativecustomer.data.MenuModifierRow>> = emptyMap(),
     val modifierPickerItem: com.freshdelivery.nativecustomer.data.MenuItemRow? = null,
