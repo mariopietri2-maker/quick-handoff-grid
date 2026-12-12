@@ -14,7 +14,7 @@ export function OrdersSection({ orders, drivers, statusColors, statusLabels, onU
           <table className="admin-table">
             <thead>
               <tr>
-                <th>ID</th><th>Κατάσταση</th><th>Οδηγός</th>
+                <th>ID</th><th>Προϊόντα</th><th>Κατάσταση</th><th>Οδηγός</th>
                 <th className="text-right">Σύνολο</th><th>Ημερομηνία</th><th>Ενέργειες</th>
               </tr>
             </thead>
@@ -22,6 +22,22 @@ export function OrdersSection({ orders, drivers, statusColors, statusLabels, onU
               {orders?.map((order: any) => (
                 <tr key={order.id}>
                   <td className="font-mono text-[11.5px] text-muted-foreground">#{order.id.slice(0, 8)}</td>
+                  <td className="text-[11.5px] max-w-[220px]">
+                    {order.order_items?.length ? (
+                      <div className="space-y-0.5">
+                        {order.order_items.slice(0, 3).map((it: any, i: number) => (
+                          <div key={i} className="truncate">
+                            {it.quantity}× {it.name || it.item_name || 'Προϊόν'}
+                          </div>
+                        ))}
+                        {order.order_items.length > 3 && (
+                          <div className="text-muted-foreground">+{order.order_items.length - 3} ακόμα</div>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
+                  </td>
                   <td>
                     <span className={`admin-pill ${statusColors[order.status] ?? ''}`}>
                       {statusLabels[order.status] ?? order.status}
@@ -72,7 +88,7 @@ export function OrdersSection({ orders, drivers, statusColors, statusLabels, onU
               ))}
               {!orders?.length && (
                 <tr>
-                  <td colSpan={6} className="py-14 text-center">
+                  <td colSpan={7} className="py-14 text-center">
                     <div className="inline-flex flex-col items-center gap-2 text-muted-foreground">
                       <ShoppingBag className="h-8 w-8 opacity-40" />
                       <p className="text-[12.5px] font-medium">Δεν υπάρχουν παραγγελίες ακόμη</p>
