@@ -48,7 +48,16 @@ class MainActivity : ComponentActivity() {
         paymentSheet = PaymentSheet(this) { result ->
             val ok = result is PaymentSheetResult.Completed
             val msg = when (result) {
-                is PaymentSheetResult.Failed -> result.error.localizedMessage
+                is PaymentSheetResult.Failed -> {
+                    val err = result.error
+                    val code = err.stripeErrorCode ?: err.code
+                    val decline = err.declineCode
+                    buildString {
+                        append(err.localizedMessage ?: "Αποτυχία πληρωμής")
+                        if (!code.isNullOrBlank()) append(" [$code]")
+                        if (!decline.isNullOrBlank()) append(" ($decline)")
+                    }
+                }
                 is PaymentSheetResult.Canceled -> "Η πληρωμή ακυρώθηκε"
                 else -> null
             }

@@ -1738,15 +1738,27 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             val friendly = when {
                 message.contains("cancel", ignoreCase = true) ||
                     message.contains("ακυρ", ignoreCase = true) ->
-                    "Η πληρωμή ακυρώθηκε. Μπορείς να δοκιμάσεις ξανά."
+                    "Η πληρωμή ακυρώθηκε. Πάτα «Πλήρωσε» για νέα προσπάθεια."
+                message.contains("card_declined", ignoreCase = true) ||
+                    message.contains("insufficient_funds", ignoreCase = true) ->
+                    "Η κάρτα απορρίφθηκε. Δοκίμασε άλλη κάρτα ή μετρητά."
+                message.contains("expired_card", ignoreCase = true) ->
+                    "Η κάρτα έχει λήξει. Πρόσθεσε νέα κάρτα."
+                message.contains("incorrect_cvc", ignoreCase = true) ||
+                    message.contains("invalid_cvc", ignoreCase = true) ->
+                    "Λάθος CVC. Έλεγξε τον κωδικό και δοκίμασε ξανά."
                 message.contains("Unable to resolve host", ignoreCase = true) ||
                     message.contains("No address associated", ignoreCase = true) ||
                     message.contains("UnknownHost", ignoreCase = true) ||
-                    message.contains("IOException", ignoreCase = true) ->
+                    message.contains("IOException", ignoreCase = true) ||
+                    message.contains("timeout", ignoreCase = true) ->
                     "Δεν υπάρχει σύνδεση στο Stripe. Έλεγξε Wi‑Fi/δεδομένα και δοκίμασε ξανά."
                 else -> friendlyEdgeError(message)
             }
-            _state.value = _state.value.copy(error = friendly)
+            _state.value = _state.value.copy(
+                error = friendly,
+                info = "Η παραγγελία είναι ακόμα σε αναμονή. Πάτα «Πλήρωσε» για νέα προσπάθεια.",
+            )
         }
     }
 
