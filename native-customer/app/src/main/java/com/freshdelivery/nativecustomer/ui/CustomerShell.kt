@@ -2866,12 +2866,12 @@ item {
                                 Spacer(Modifier.width(10.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(
-                                        if (state.paymentMethod == "card") "Google Pay / Κάρτα ✓" else "Google Pay / Κάρτα",
+                                        if (state.paymentMethod == "card") "Google Pay ✓" else "Google Pay",
                                         fontWeight = FontWeight.Bold,
                                         color = FreshInk,
                                     )
                                     Text(
-                                        if (state.paymentMethod == "card") "Θα χρεωθείτε " + amt else "Visa · Mastercard · Google Pay",
+                                        if (state.paymentMethod == "card") "Θα χρεωθείτε " + amt else "Προτιμώμενη: Google Pay",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = FreshMuted,
                                     )
