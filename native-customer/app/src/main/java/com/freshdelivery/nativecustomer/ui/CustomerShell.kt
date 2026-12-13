@@ -4205,7 +4205,7 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
                             )
                         }
                     }
-                    refundStatusLabel(order.order.status, order.order.payment_method, order.order.refunded_amount)?.let { refundLabel ->
+                    refundStatusLabel(order.order.status, order.order.payment_method, order.order.refunded_amount, order.order.payment_status)?.let { refundLabel ->
                         Spacer(modifier = Modifier.height(6.dp))
                         Surface(
                             color = FreshRoseSoft,

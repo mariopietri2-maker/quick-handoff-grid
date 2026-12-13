@@ -103,9 +103,17 @@ internal fun isOrderPaid(method: String?, paymentStatus: String?, orderStatus: S
 }
 
 
-internal fun refundStatusLabel(status: String?, method: String?, refundedAmount: Double?): String? {
+internal fun refundStatusLabel(
+    status: String?,
+    method: String?,
+    refundedAmount: Double?,
+    paymentStatus: String? = null,
+): String? {
     if (status != "cancelled" && status != "refunded") return null
     if (method != "card" && method != "stripe") return null
+    // Only show a refund if the card was actually charged.
+    val ps = paymentStatus?.lowercase().orEmpty()
+    if (ps !in setOf("paid", "succeeded", "complete", "completed", "refunded")) return null
     val amt = refundedAmount ?: 0.0
     return if (amt > 0) "Επιστροφή στην κάρτα €%.2f".format(amt) else "Επιστροφή στην κάρτα σε εξέλιξη"
 }
