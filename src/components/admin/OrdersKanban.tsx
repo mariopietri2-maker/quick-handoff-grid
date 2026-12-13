@@ -134,7 +134,7 @@ export default function OrdersKanban() {
       if (error) throw error;
       const rows = data ?? [];
       const ids = [...new Set(rows.map((o: any) => o.customer_id).filter(Boolean))];
-      let names: Record<string, string> = {};
+      const names: Record<string, string> = {};
       if (ids.length) {
         const { data: people } = await supabase.from('profiles').select('user_id, full_name, phone').in('user_id', ids);
         for (const person of people ?? []) {
