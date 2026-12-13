@@ -69,12 +69,27 @@ export function OrdersSection({ orders, drivers, statusColors, statusLabels, onU
                         <DropdownMenuTrigger asChild>
                           <Button size="sm" variant="ghost" className="h-7 w-7 p-0"><MoreVertical className="h-3.5 w-3.5" /></Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-52">
-                          <DropdownMenuItem onClick={() => onRefund(order.id, Number(order.total_amount))}>
-                            <RotateCcw className="h-3.5 w-3.5 mr-2" /> Επιστροφή χρημάτων
+                        <DropdownMenuContent align="end" className="w-56">
+                          <DropdownMenuItem onClick={() => onForceStatus(order.id, 'placed')}>
+                            <Activity className="h-3.5 w-3.5 mr-2" /> Force → Placed
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => onForceStatus(order.id, 'accepted')}>
+                            <Activity className="h-3.5 w-3.5 mr-2" /> Force → Accepted
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => onForceStatus(order.id, 'preparing')}>
+                            <Activity className="h-3.5 w-3.5 mr-2" /> Force → Preparing
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => onForceStatus(order.id, 'ready')}>
+                            <Activity className="h-3.5 w-3.5 mr-2" /> Force → Ready
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => onForceStatus(order.id, 'picked_up')}>
+                            <Activity className="h-3.5 w-3.5 mr-2" /> Force → Picked up
                           </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => onForceStatus(order.id, 'delivered')}>
                             <Activity className="h-3.5 w-3.5 mr-2" /> Force → Delivered
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => onRefund(order.id, Number(order.total_amount))}>
+                            <RotateCcw className="h-3.5 w-3.5 mr-2" /> Επιστροφή χρημάτων
                           </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => onForceStatus(order.id, 'cancelled')} className="text-destructive focus:text-destructive">
                             <Ban className="h-3.5 w-3.5 mr-2" /> Force → Cancelled
