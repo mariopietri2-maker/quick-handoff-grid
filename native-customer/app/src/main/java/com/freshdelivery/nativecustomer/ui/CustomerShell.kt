@@ -2902,7 +2902,7 @@ item {
                                             Text("Google Pay / Κάρτα", fontWeight = FontWeight.SemiBold)
                                             Text("Visa · Mastercard · Google Pay", style = MaterialTheme.typography.labelSmall, color = FreshMuted)
                                         }
-                                        if (state.paymentMethod == "card") Icon(Icons.Outlined.Check, null, tint = FreshGreen)
+                                        if (state.paymentMethod == "card") Text("✓", color = FreshGreen, fontWeight = FontWeight.Bold)
                                     }
                                 }
                                 Spacer(Modifier.height(4.dp))
@@ -2924,7 +2924,7 @@ item {
                                             Text("Μετρητά", fontWeight = FontWeight.SemiBold)
                                             Text("Πληρωμή στον διανομέα", style = MaterialTheme.typography.labelSmall, color = FreshMuted)
                                         }
-                                        if (state.paymentMethod == "cash") Icon(Icons.Outlined.Check, null, tint = FreshGreen)
+                                        if (state.paymentMethod == "cash") Text("✓", color = FreshGreen, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
