@@ -4083,18 +4083,33 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
                 Text("Ανανέωση", color = FreshGreen, fontWeight = FontWeight.Bold)
             }
         }
+        val needsPayEarly = order != null &&
+            !isOrderPaid(order.order.payment_method, order.order.payment_status, order.order.status) &&
+            (order.order.payment_method == "card" || order.order.status == "pending")
         Box(
             Modifier
                 .fillMaxWidth()
                 .weight(1f)
                 .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)),
         ) {
-            MapboxView(
-                modifier = Modifier.fillMaxSize(),
-                centerLat = centerLat,
-                centerLng = centerLng,
-                markers = markers,
-            )
+            if (needsPayEarly) {
+                Column(
+                    Modifier.fillMaxSize().background(Color(0xFFFFF7ED)).padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text("Αναμονή πληρωμής", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = FreshInk)
+                    Spacer(Modifier.height(8.dp))
+                    Text("Η παραγγελία δεν στάλθηκε στο κατάστημα ακόμα.\nΟλοκλήρωσε την πληρωμή για να συνεχίσεις.", color = FreshMuted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                }
+            } else {
+                MapboxView(
+                    modifier = Modifier.fillMaxSize(),
+                    centerLat = centerLat,
+                    centerLng = centerLng,
+                    markers = markers,
+                )
+            }
         }
         Column(
             Modifier
