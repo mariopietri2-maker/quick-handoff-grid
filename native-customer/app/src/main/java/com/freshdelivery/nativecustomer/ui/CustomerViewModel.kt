@@ -1694,7 +1694,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             _state.value = _state.value.copy(
-                busy = false,
+                busy = true,
                 paymentSheetRequest = PaymentSheetRequest(
                     orderId = orderId,
                     clientSecret = p.paymentIntentClientSecret,
@@ -1702,7 +1702,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                     ephemeralKey = p.ephemeralKey,
                     customerId = p.customerId,
                 ),
-                info = "Συμπλήρωσε τα στοιχεία κάρτας για άμεση πληρωμή.",
+                info = "Ολοκλήρωσε την πληρωμή στο παράθυρο Stripe…",
             )
         }
     }
@@ -1713,6 +1713,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun onPaymentSheetResult(success: Boolean, message: String?) {
         clearPaymentSheetRequest()
+        _state.value = _state.value.copy(busy = false)
         if (success) {
             refreshSavedCards()
             _state.value = _state.value.copy(
