@@ -66,8 +66,8 @@ BEGIN
   WHERE tgname = 'trg_notify_store_on_placed' AND NOT tgisinternal;
 
   SELECT
-    count(*) FILTER (WHERE payment_method = 'cash' AND status <> 'pending'),
-    count(*) FILTER (WHERE payment_method = 'card' AND status <> 'pending')
+    count(*) FILTER (WHERE payment_method = 'cash' AND status NOT IN ('pending', 'cancelled')),
+    count(*) FILTER (WHERE payment_method = 'card' AND status NOT IN ('pending', 'cancelled'))
   INTO v_cash_placed, v_card_placed
   FROM public.orders
   WHERE created_at > now() - interval '24 hours';
@@ -78,7 +78,7 @@ BEGIN
   INTO v_cash_missing, v_card_missing
   FROM public.orders o
   WHERE o.created_at > now() - interval '24 hours'
-    AND o.status <> 'pending'
+    AND o.status NOT IN ('pending', 'cancelled')
     AND NOT EXISTS (
       SELECT 1 FROM public.push_outbox p
       WHERE p.dedupe_key = 'store-placed:' || o.id::text
