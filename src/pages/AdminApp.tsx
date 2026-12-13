@@ -256,6 +256,18 @@ export default function AdminApp() {
     else { toast.success(currentActive ? 'Απενεργοποιήθηκε' : 'Ενεργοποιήθηκε'); queryClient.invalidateQueries({ queryKey: ['admin-stores'] }); }
   };
 
+  const handleSetStoreStatus = async (storeId: string, status: string | null) => {
+    const { error } = await supabase.from('stores').update({ status_override: status }).eq('id', storeId);
+    if (error) toast.error('Αποτυχία');
+    else { toast.success(status === 'closed' ? 'Κατάστημα κλειστό' : status === 'open' ? 'Κατάστημα ανοιχτό' : 'Κανονική λειτουργία'); queryClient.invalidateQueries({ queryKey: ['admin-stores'] }); }
+  };
+
+  const handleSetStoreBusy = async (storeId: string, busy: boolean) => {
+    const { error } = await supabase.from('stores').update({ busy_mode: busy }).eq('id', storeId);
+    if (error) toast.error('Αποτυχία');
+    else { toast.success(busy ? 'Πολυάσχολο' : 'Κανονικό'); queryClient.invalidateQueries({ queryKey: ['admin-stores'] }); }
+  };
+
   const handleDeleteStore = async (storeId: string, storeName: string) => {
     if (!perms.isFull && !perms.canManageSettings) {
       toast.error('Δεν έχεις δικαίωμα διαγραφής καταστήματος');
@@ -501,7 +513,7 @@ export default function AdminApp() {
       case 'orders_table':
         return <OrdersSection orders={orders.data} profiles={profiles.data} drivers={allDrivers} statusColors={statusColors} statusLabels={statusLabelsEl} onUpdateStatus={handleUpdateOrderStatus} onAssignDriver={handleAssignDriver} onRefund={handleRefundOrder} onForceStatus={handleForceOrderStatus} />;
       case 'stores':
-        return <StoresSection stores={filteredStores} allStores={allStores} storeWallets={storeWallets.data ?? []} filter={storeFilter} setFilter={setStoreFilter} onToggle={handleToggleStoreActive} onDelete={handleDeleteStore} />;
+        return <StoresSection stores={filteredStores} allStores={allStores} storeWallets={storeWallets.data ?? []} filter={storeFilter} setFilter={setStoreFilter} onToggle={handleToggleStoreActive} onDelete={handleDeleteStore} onSetStatus={handleSetStoreStatus} onSetBusy={handleSetStoreBusy} />;
       case 'store_registry':
         return <StoreRegistryPanel stores={allStores as any} profiles={profiles.data as any} />;
       case 'platform_mode':

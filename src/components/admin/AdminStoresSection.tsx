@@ -4,7 +4,7 @@ import { Store, Trash2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { SectionHeader } from './AdminSectionHeader';
 
-export function StoresSection({ stores, allStores, storeWallets, filter, setFilter, onToggle, onDelete }: any) {
+export function StoresSection({ stores, allStores, storeWallets, filter, setFilter, onToggle, onDelete, onSetStatus, onSetBusy }: any) {
   const walletMap = new Map((storeWallets ?? []).map((w: any) => [w.store_id, w]));
   const totalLifetime = (storeWallets ?? []).reduce((s: number, w: any) => s + Number(w.lifetime_earnings ?? 0), 0);
   const totalAvailable = (storeWallets ?? []).reduce((s: number, w: any) => s + Number(w.available_balance ?? 0), 0);
@@ -51,9 +51,19 @@ export function StoresSection({ stores, allStores, storeWallets, filter, setFilt
                     <td className={`text-right tabular-nums ${available < 0 ? 'text-red-600 dark:text-red-400' : ''}`}>{fmt(available)}</td>
                     <td><Switch checked={!!store.is_active} onCheckedChange={() => onToggle(store.id, store.is_active)} /></td>
                     <td>
-                      <span className={`admin-pill ${store.busy_mode ? 'bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/30' : 'bg-muted text-muted-foreground border-border'}`}>
-                        {store.busy_mode ? 'Πολυάσχολο' : 'Κανονικό'}
-                      </span>
+                      <div className="flex flex-col gap-1">
+                        <span className={`admin-pill text-[10px] ${store.status_override === 'closed' ? 'bg-red-500/10 text-red-700 border-red-500/30' : store.status_override === 'open' ? 'bg-emerald-500/10 text-emerald-700 border-emerald-500/30' : 'bg-muted text-muted-foreground border-border'}`}>
+                          {store.status_override === 'closed' ? 'Κλειστό (admin)' : store.status_override === 'open' ? 'Ανοιχτό (admin)' : 'Κανονικό'}
+                        </span>
+                        <div className="flex gap-1">
+                          <Button size="sm" variant="outline" className="h-6 text-[10px] px-1.5" onClick={() => onSetStatus?.(store.id, store.status_override === 'closed' ? null : 'closed')}>
+                            {store.status_override === 'closed' ? 'Άνοιξε' : 'Κλείσε'}
+                          </Button>
+                          <Button size="sm" variant="outline" className="h-6 text-[10px] px-1.5" onClick={() => onSetBusy?.(store.id, !store.busy_mode)}>
+                            {store.busy_mode ? 'Κανονικό' : 'Πολυάσχολο'}
+                          </Button>
+                        </div>
+                      </div>
                     </td>
                     <td className="text-[11.5px] text-muted-foreground tabular-nums">{format(new Date(store.created_at), 'dd MMM yyyy')}</td>
                     <td>
