@@ -110,6 +110,8 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -2845,75 +2847,85 @@ item {
                     Spacer(Modifier.height(10.dp))
                     Text("Πληρωμή", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(8.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        val amt = "€" + "%.2f".format(state.grandTotal).replace('.', ',')
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (state.paymentMethod == "card") FreshGreenSoft else Color.White,
-                            border = androidx.compose.foundation.BorderStroke(
-                                1.5.dp,
-                                if (state.paymentMethod == "card") FreshGreen else FreshChip,
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onSetPayment("card") },
+                    val amt = "€" + "%.2f".format(state.grandTotal).replace('.', ',')
+                    var showPaySheet by remember { mutableStateOf(false) }
+                    val methodLabel = if (state.paymentMethod == "card") "Google Pay / Κάρτα" else "Μετρητά"
+                    val methodSub = if (state.paymentMethod == "card") "Θα χρεωθείτε $amt" else "Πληρωμή στον διανομέα"
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color.White,
+                        border = androidx.compose.foundation.BorderStroke(1.5.dp, FreshChip),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showPaySheet = true },
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Row(
-                                Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(Icons.Outlined.CreditCard, contentDescription = null, tint = FreshInk)
-                                Spacer(Modifier.width(10.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        if (state.paymentMethod == "card") "Google Pay ✓" else "Google Pay",
-                                        fontWeight = FontWeight.Bold,
-                                        color = FreshInk,
-                                    )
-                                    Text(
-                                        if (state.paymentMethod == "card") "Θα χρεωθείτε " + amt else "Προτιμώμενη: Google Pay",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = FreshMuted,
-                                    )
-                                }
-                                if (state.paymentMethod == "card") {
-                                    Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = FreshGreen, modifier = Modifier.size(22.dp))
-                                } else {
-                                    Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = FreshMuted)
-                                }
+                            Icon(
+                                if (state.paymentMethod == "card") Icons.Outlined.CreditCard else Icons.Outlined.Wallet,
+                                contentDescription = null,
+                                tint = FreshInk,
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(methodLabel, fontWeight = FontWeight.Bold, color = FreshInk)
+                                Text(methodSub, style = MaterialTheme.typography.labelSmall, color = FreshMuted)
                             }
+                            Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = FreshMuted)
                         }
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (state.paymentMethod == "cash") FreshGreenSoft else Color.White,
-                            border = androidx.compose.foundation.BorderStroke(
-                                1.5.dp,
-                                if (state.paymentMethod == "cash") FreshGreen else FreshChip,
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    onSetPayment("cash")
-                                    onSetTip(0.0)
-                                    tipText = "0"
-                                },
+                    }
+                    if (showPaySheet) {
+                        ModalBottomSheet(
+                            onDismissRequest = { showPaySheet = false },
+                            sheetState = rememberModalBottomSheetState(),
                         ) {
-                            Row(
-                                Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(Icons.Outlined.Wallet, contentDescription = null, tint = FreshInk)
-                                Spacer(Modifier.width(10.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        if (state.paymentMethod == "cash") "Μετρητά ✓" else "Μετρητά",
-                                        fontWeight = FontWeight.Bold,
-                                        color = FreshInk,
-                                    )
-                                    Text("Πληρωμή στον διανομέα", style = MaterialTheme.typography.labelSmall, color = FreshMuted)
+                            Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp).padding(bottom = 24.dp)) {
+                                Text("Τρόποι πληρωμής", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(16.dp))
+                                Text("Άλλες μέθοδοι", style = MaterialTheme.typography.labelMedium, color = FreshMuted)
+                                Spacer(Modifier.height(8.dp))
+                                // Google Pay / Card
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        onSetPayment("card")
+                                        showPaySheet = false
+                                    },
+                                    color = if (state.paymentMethod == "card") FreshGreenSoft else Color.Transparent,
+                                    shape = RoundedCornerShape(12.dp),
+                                ) {
+                                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Outlined.CreditCard, null, tint = FreshInk)
+                                        Spacer(Modifier.width(12.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text("Google Pay / Κάρτα", fontWeight = FontWeight.SemiBold)
+                                            Text("Visa · Mastercard · Google Pay", style = MaterialTheme.typography.labelSmall, color = FreshMuted)
+                                        }
+                                        if (state.paymentMethod == "card") Icon(Icons.Outlined.Check, null, tint = FreshGreen)
+                                    }
                                 }
-                                if (state.paymentMethod == "cash") {
-                                    Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = FreshGreen, modifier = Modifier.size(22.dp))
+                                Spacer(Modifier.height(4.dp))
+                                // Cash
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        onSetPayment("cash")
+                                        onSetTip(0.0)
+                                        tipText = "0"
+                                        showPaySheet = false
+                                    },
+                                    color = if (state.paymentMethod == "cash") FreshGreenSoft else Color.Transparent,
+                                    shape = RoundedCornerShape(12.dp),
+                                ) {
+                                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Outlined.Wallet, null, tint = FreshInk)
+                                        Spacer(Modifier.width(12.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text("Μετρητά", fontWeight = FontWeight.SemiBold)
+                                            Text("Πληρωμή στον διανομέα", style = MaterialTheme.typography.labelSmall, color = FreshMuted)
+                                        }
+                                        if (state.paymentMethod == "cash") Icon(Icons.Outlined.Check, null, tint = FreshGreen)
+                                    }
                                 }
                             }
                         }
