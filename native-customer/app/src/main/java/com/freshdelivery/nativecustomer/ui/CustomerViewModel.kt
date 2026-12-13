@@ -1457,8 +1457,9 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         }
         // No hard km limit — Ioannina soft launch delivers city-wide.
         val minOrder = store.min_order_amount ?: 0.0
-        if (minOrder > 0 && s.cartSubtotal < minOrder) {
-            val need = minOrder - s.cartSubtotal
+        val payable = s.grandTotal
+        if (minOrder > 0 && payable < minOrder) {
+            val need = minOrder - payable
             _state.value = s.copy(error = "Ελάχιστη παραγγελία €%.2f — πρόσθεσε ακόμα €%.2f".format(minOrder, need))
             return
         }
