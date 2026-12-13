@@ -46,6 +46,9 @@ async function markOrderPaid(
     console.error("markOrderPaid load failed:", loadErr);
     return;
   }
+  if (order.status === "cancelled") {
+    console.error(`PAID BUT CANCELLED: order ${orderId} needs a manual refund check`);
+  }
   if (order.status !== "pending") return;
 
   const expected =
@@ -105,16 +108,6 @@ async function markOrderPaid(
     .eq("id", orderId)
     .eq("status", "pending");
   if (error) console.error("markOrderPaid failed:", error);
-}
-
-async function markOrderFailed(orderId: string) {
-  if (!orderId) return;
-  const { error } = await getSupabase()
-    .from("orders")
-    .update({ status: "cancelled", refund_reason: "Payment failed" })
-    .eq("id", orderId)
-    .eq("status", "pending");
-  if (error) console.error("markOrderFailed failed:", error);
 }
 
 /**
@@ -193,8 +186,9 @@ async function handleWebhook(req: Request, env: StripeEnv) {
     }
     case "payment_intent.payment_failed":
     case "transaction.payment_failed": {
-      const orderId = event.data.object?.metadata?.orderId;
-      if (orderId) await markOrderFailed(String(orderId));
+      // A declined attempt is not final: the customer can retry the same intent.
+      // Cancelling here could leave a later successful charge on a cancelled order.
+      console.log("Payment attempt failed, order stays pending:", event.data.object?.metadata?.orderId);
       break;
     }
     default:

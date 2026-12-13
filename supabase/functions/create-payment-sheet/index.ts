@@ -114,12 +114,17 @@ Deno.serve(async (req) => {
     if (order.stripe_payment_intent_id) {
       try {
         const existing = await stripe.paymentIntents.retrieve(order.stripe_payment_intent_id);
+        // Never start a second charge for an order that is already paid or in flight.
+        if (["succeeded", "processing", "requires_capture"].includes(existing.status)) {
+          return jsonError("ALREADY_PAID", 409);
+        }
         const reusable = ["requires_payment_method", "requires_confirmation", "requires_action"].includes(existing.status);
         if (reusable && existing.amount === expectedCents && existing.currency === "eur") {
           paymentIntent = existing;
         }
-      } catch {
-        /* create new below */
+      } catch (e) {
+        // Only a missing intent may be replaced; other errors must not risk a double charge.
+        if ((e as { code?: string }).code !== "resource_missing") throw e;
       }
     }
 

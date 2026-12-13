@@ -65,6 +65,12 @@ Deno.serve(async (req) => {
       await admin.from("customer_payment_methods")
         .select("stripe_customer_id, stripe_env").eq("user_id", uid),
     ).data ?? [];
+    const profile = must(
+      await admin.from("profiles").select("stripe_customer_id").eq("user_id", uid).maybeSingle(),
+    ).data;
+    if (profile?.stripe_customer_id && !cards.some((c) => c.stripe_customer_id === profile.stripe_customer_id)) {
+      cards.push({ stripe_customer_id: profile.stripe_customer_id, stripe_env: "live" });
+    }
     for (const c of new Map(cards.map((c) => [c.stripe_customer_id, c])).values()) {
       const env: StripeEnv = c.stripe_env === "sandbox" ? "sandbox" : "live";
       try {
@@ -88,6 +94,7 @@ Deno.serve(async (req) => {
       full_name: null,
       phone: null,
       avatar_url: null,
+      stripe_customer_id: null,
     }).eq("user_id", uid));
 
     must(await admin.auth.admin.updateUserById(uid, {

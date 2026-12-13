@@ -448,8 +448,8 @@ class CustomerRepository(
         val text = raw.bodyAsText()
         val el = Json.parseToJsonElement(text).jsonObject
         el["error"]?.jsonPrimitive?.contentOrNull?.let { error(it) }
-        return el["status"]?.jsonPrimitive?.contentOrNull == "placed" ||
-            el["ok"]?.jsonPrimitive?.booleanOrNull == true
+        val status = el["status"]?.jsonPrimitive?.contentOrNull
+        return status != null && status != "pending" && status != "cancelled"
     }
 
     suspend fun createSetupIntent(): PaymentSheetPayload {

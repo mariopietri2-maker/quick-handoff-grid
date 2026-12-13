@@ -1505,7 +1505,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                     addressSuggestions = emptyList(),
                     paymentMethod = "cash",
                     info = if (wasCard) {
-                        "Παραγγελία καταχωρίστηκε! Παρακολούθησε την παράδοση."
+                        "Ολοκλήρωσε την πληρωμή για να σταλεί η παραγγελία."
                     } else {
                         "Η παραγγελία καταχωρήθηκε! Παρακολούθησε την παράδοση."
                     },
@@ -1658,6 +1658,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             var lastErr: String? = null
             var payload: com.freshdelivery.nativecustomer.data.PaymentSheetPayload? = null
             repeat(3) { attempt ->
+                if (lastErr?.contains("ALREADY_PAID") == true) return@repeat
                 val result = runCatching { repo.createPaymentSheet(orderId) }
                 result.onSuccess { payload = it }
                 result.onFailure {
@@ -1668,6 +1669,10 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                 if (payload != null) return@repeat
             }
             val p = payload
+            if (p == null && lastErr?.contains("ALREADY_PAID") == true) {
+                confirmPaidOrder(orderId)
+                return@launch
+            }
             if (p == null || p.publishableKey.isBlank() || p.paymentIntentClientSecret.isBlank()) {
                 _state.value = _state.value.copy(
                     busy = false,
@@ -1694,7 +1699,30 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         _state.value = _state.value.copy(paymentSheetRequest = null)
     }
 
+    private suspend fun confirmPaidOrder(orderId: String?) {
+        var confirmed = false
+        if (!orderId.isNullOrBlank()) {
+            for (attempt in 1..4) {
+                confirmed = runCatching { repo.confirmCardPayment(orderId) }.getOrDefault(false)
+                if (confirmed) break
+                kotlinx.coroutines.delay(700)
+            }
+        }
+        refreshSavedCards()
+        refreshOrders()
+        _state.value = _state.value.copy(
+            busy = false,
+            info = if (confirmed) {
+                "Πληρώθηκε ✓ Η παραγγελία στάλθηκε στο κατάστημα."
+            } else {
+                "Περιμένουμε επιβεβαίωση πληρωμής. Μην πληρώσεις ξανά — δες τις παραγγελίες σου σε λίγο."
+            },
+        )
+    }
+
     fun onPaymentSheetResult(success: Boolean, message: String?) {
+        val paidOrderId = _state.value.paymentSheetRequest?.orderId
+            ?: _state.value.trackingOrder?.order?.id
         clearPaymentSheetRequest()
         if (success) {
             refreshSavedCards()
@@ -1702,26 +1730,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                 info = "Πληρώθηκε ✓ — στέλνουμε την παραγγελία στο κατάστημα…",
                 busy = true,
             )
-            val orderId = _state.value.trackingOrder?.order?.id
-            viewModelScope.launch {
-                if (!orderId.isNullOrBlank()) {
-                    repeat(4) {
-                        val ok = runCatching { repo.confirmCardPayment(orderId) }.getOrDefault(false)
-                        refreshOrders()
-                        val stillPending = _state.value.orders.any {
-                            it.order.id == orderId && it.order.status == "pending"
-                        }
-                        if (ok && !stillPending) return@launch
-                        kotlinx.coroutines.delay(700)
-                    }
-                }
-                refreshSavedCards()
-                refreshOrders()
-                _state.value = _state.value.copy(
-                    busy = false,
-                    info = "Πληρώθηκε ✓ Η παραγγελία στάλθηκε στο κατάστημα.",
-                )
-            }
+            viewModelScope.launch { confirmPaidOrder(paidOrderId) }
         } else if (!message.isNullOrBlank()) {
             val friendly = when {
                 message.contains("cancel", ignoreCase = true) ||
