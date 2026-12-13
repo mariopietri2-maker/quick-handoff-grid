@@ -28,15 +28,19 @@ fun AppUpdateDialog(
         -> Unit
         else -> return
     }
-    val canDismiss = state is UpdateUiState.Available || state is UpdateUiState.Failed
+    val forced = (state as? UpdateUiState.Available)?.info?.forced == true
+    val canDismiss = !forced && (state is UpdateUiState.Available || state is UpdateUiState.Failed)
     AlertDialog(
         onDismissRequest = { if (canDismiss) onDismiss() },
-        title = { Text("Διαθέσιμη νέα έκδοση") },
+        title = { Text(if (forced) "Απαιτείται ενημέρωση" else "Διαθέσιμη νέα έκδοση") },
         text = {
             Column {
                 when (state) {
                     is UpdateUiState.Available ->
-                        Text("Η έκδοση ${state.info.version} είναι έτοιμη για λήψη.")
+                        Text(if (state.info.forced)
+                            "Η έκδοσή σου είναι πολύ παλιά. Ενημέρωσε την εφαρμογή για να συνεχίσεις."
+                        else
+                            "Η έκδοση ${state.info.version} είναι έτοιμη για λήψη.")
                     is UpdateUiState.Downloading -> {
                         Text("Λήψη νέας έκδοσης…")
                         Spacer(modifier = Modifier.height(12.dp))

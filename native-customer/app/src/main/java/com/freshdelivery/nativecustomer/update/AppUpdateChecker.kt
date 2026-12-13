@@ -41,7 +41,7 @@ data class NativeVersions(
     val driverNative: FlavorVersion = FlavorVersion(),
 )
 
-data class UpdateInfo(val version: String, val url: String)
+data class UpdateInfo(val version: String, val url: String, val forced: Boolean = false)
 
 sealed interface UpdateUiState {
     data object Idle : UpdateUiState
@@ -130,7 +130,22 @@ class AppUpdateChecker(
             _state.value = UpdateUiState.Idle
             return
         }
-        _state.value = UpdateUiState.Available(UpdateInfo(r.version, r.url))
+        val forced = isOlderThan(local, "1.0.70")
+        _state.value = UpdateUiState.Available(UpdateInfo(r.version, r.url, forced))
+    }
+
+
+    private fun isOlderThan(local: String, min: String): Boolean {
+        fun parts(v: String) = Regex("\\d+").findAll(v).map { it.value.toLongOrNull() ?: 0L }.toList()
+        val l = parts(local)
+        val m = parts(min)
+        val n = maxOf(l.size, m.size)
+        for (i in 0 until n) {
+            val a = l.getOrElse(i) { 0L }
+            val b = m.getOrElse(i) { 0L }
+            if (a != b) return a < b
+        }
+        return false
     }
 
     fun dismiss() {
