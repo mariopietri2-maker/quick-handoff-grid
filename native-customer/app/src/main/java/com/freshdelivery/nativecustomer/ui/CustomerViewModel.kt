@@ -1420,6 +1420,11 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         val s = _state.value
         val storeId = s.cartStoreId ?: return
         if (s.cart.isEmpty()) return
+        if (s.activeOrders.isNotEmpty()) {
+            _state.value = s.copy(error = "Έχεις ήδη μία ενεργή παραγγελία. Ολοκλήρωσέ την πριν παραγγείλεις ξανά.")
+            scheduleBannerClear()
+            return
+        }
         if (s.isOffline) {
             _state.value = s.copy(error = "Χωρίς σύνδεση — δεν μπορεί να σταλεί η παραγγελία")
             scheduleBannerClear()
