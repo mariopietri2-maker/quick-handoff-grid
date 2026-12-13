@@ -257,6 +257,7 @@ fun CustomerShell(
     onToggleOrderDetail: (String?) -> Unit = {},
     onRefresh: () -> Unit,
     onSignOut: () -> Unit,
+    onDeleteAccount: () -> Unit = {},
     onSearch: (String) -> Unit = {},
     onUseLocation: () -> Unit = {},
     onGeocode: (String) -> Unit = {},
@@ -553,7 +554,7 @@ fun CustomerShell(
                     onGoHome = { onTab(CustomerTab.Home) },
                     onReorderOrder = onReorderOrder,
                 )
-                CustomerTab.Profile -> ProfileTab(state, onSaveProfile, onSignOut, onOpenSupport, onOpenPayments = onOpenPayments, onBackToHome = { onTab(CustomerTab.Home) })
+                CustomerTab.Profile -> ProfileTab(state, onSaveProfile, onSignOut, onDeleteAccount, onOpenSupport, onOpenPayments = onOpenPayments, onBackToHome = { onTab(CustomerTab.Home) })
             }
         }
     }
@@ -4467,6 +4468,7 @@ private fun ProfileTab(
     state: CustomerUiState,
     onSaveProfile: (String, String) -> Unit,
     onSignOut: () -> Unit,
+    onDeleteAccount: () -> Unit,
     onOpenSupport: () -> Unit = {},
     onOpenPayments: () -> Unit = {},
     onBackToHome: () -> Unit = {},
@@ -4716,6 +4718,30 @@ private fun ProfileTab(
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.fillMaxWidth(),
         )
+        var confirmDelete by remember { mutableStateOf(false) }
+        TextButton(onClick = { confirmDelete = true }, enabled = !state.busy) {
+            Text("Διαγραφή λογαριασμού", color = FreshRose)
+        }
+        if (confirmDelete) {
+            AlertDialog(
+                onDismissRequest = { confirmDelete = false },
+                title = { Text("Διαγραφή λογαριασμού;") },
+                text = {
+                    Text(
+                        "Τα προσωπικά σου στοιχεία, οι διευθύνσεις και οι κάρτες θα διαγραφούν. " +
+                            "Στοιχεία παραγγελιών διατηρούνται όπου το απαιτεί ο νόμος. Δεν αναιρείται.",
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = { confirmDelete = false; onDeleteAccount() }) {
+                        Text("Διαγραφή", color = FreshRose)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmDelete = false }) { Text("Άκυρο") }
+                },
+            )
+        }
         Spacer(Modifier.height(20.dp))
         Text(
             "Fresh2GO · v${com.freshdelivery.nativecustomer.BuildConfig.VERSION_NAME}",

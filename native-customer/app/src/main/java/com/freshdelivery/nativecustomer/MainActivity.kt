@@ -234,6 +234,7 @@ class MainActivity : ComponentActivity() {
                             onPayOrder = vm::payForOrder,
                             onRefresh = vm::refreshAll,
                             onSignOut = vm::signOut,
+                            onDeleteAccount = vm::deleteAccount,
                             onSearch = vm::setSearchQuery,
                             onUseLocation = vm::useCurrentLocation,
                             onGeocode = vm::geocodeAddress,

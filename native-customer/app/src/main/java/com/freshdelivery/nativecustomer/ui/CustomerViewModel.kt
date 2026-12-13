@@ -283,34 +283,13 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                         if (uid != null) onSignedIn(uid)
                     }
                     is SessionStatus.NotAuthenticated -> {
-                        // ONLY explicit sign-out may clear the session UI.
-                        // Startup, refresh, airplane mode, and storage reload all emit
-                        // NotAuthenticated briefly — never treat those as logout.
-                        val explicitSignOut = runCatching { status.isSignOut }.getOrDefault(false)
-                        if (!explicitSignOut) {
-                            if (_state.value.signedIn) {
-                                // Already signed in: never clear on a transient NotAuthenticated.
-                                // Just try to recover the session in the background.
-                                viewModelScope.launch {
-                                    kotlinx.coroutines.delay(1500)
-                                    runCatching { SupabaseModule.client.auth.refreshCurrentSession() }
-                                    kotlinx.coroutines.delay(3000)
-                                    runCatching { SupabaseModule.client.auth.refreshCurrentSession() }
-                                }
-                            } else if (_state.value.bootstrapping) {
-                                viewModelScope.launch {
-                                    kotlinx.coroutines.delay(800)
-                                    runCatching { SupabaseModule.client.auth.refreshCurrentSession() }
-                                    kotlinx.coroutines.delay(2500)
-                                    val still = SupabaseModule.client.auth.currentSessionOrNull()
-                                    if (still == null && _state.value.bootstrapping) {
-                                        _state.value = _state.value.copy(bootstrapping = false, signedIn = false)
-                                    }
-                                }
-                            } else {
-                                _state.value = _state.value.copy(bootstrapping = false, signedIn = false)
+                        // The library refreshes tokens itself (alwaysAutoRefresh).
+                        // Give a signed-in user a moment to recover before showing login.
+                        viewModelScope.launch {
+                            if (!status.isSignOut && _state.value.signedIn) {
+                                kotlinx.coroutines.delay(5_000)
                             }
-                        } else {
+                            if (SupabaseModule.client.auth.currentSessionOrNull() != null) return@launch
                             pollJob?.cancel()
                             ordersRealtimeJob?.cancel()
                             driverRealtimeJob?.cancel()
@@ -332,14 +311,8 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }
                     is SessionStatus.RefreshFailure -> {
-                        // Keep the user signed in. Retry a few times.
+                        // Usually a weak network. Stay signed in; the library retries.
                         _state.value = _state.value.copy(bootstrapping = false)
-                        viewModelScope.launch {
-                            repeat(3) {
-                                kotlinx.coroutines.delay(2000L * (it + 1))
-                                runCatching { SupabaseModule.client.auth.refreshCurrentSession() }
-                            }
-                        }
                     }
                     is SessionStatus.Initializing -> {
                         // Loading or returning from background. Do not clear the session.
@@ -800,6 +773,21 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                 ?.distinctBy { it.label }
                 .orEmpty()
         }.getOrElse { emptyList() }
+    }
+
+    fun deleteAccount() {
+        if (_state.value.busy) return
+        viewModelScope.launch {
+            _state.value = _state.value.copy(busy = true, error = null)
+            runCatching { repo.deleteAccount() }
+                .onSuccess { message ->
+                    _state.value = _state.value.copy(busy = false, error = message)
+                    if (message == null) signOut()
+                }
+                .onFailure {
+                    _state.value = _state.value.copy(busy = false, error = "Η διαγραφή απέτυχε. Δοκίμασε ξανά.")
+                }
+        }
     }
 
     fun signOut() {

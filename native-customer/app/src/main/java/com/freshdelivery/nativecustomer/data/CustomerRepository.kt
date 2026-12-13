@@ -69,6 +69,20 @@ class CustomerRepository(
         client.auth.signOut()
     }
 
+    /** Returns null on success, otherwise the message to show. */
+    suspend fun deleteAccount(): String? {
+        val raw = client.functions.invoke(
+            function = "delete-account",
+            body = buildJsonObject { put("confirm", "DELETE") },
+        )
+        val el = Json.parseToJsonElement(raw.bodyAsText()).jsonObject
+        if (el["ok"]?.jsonPrimitive?.booleanOrNull == true) {
+            client.auth.clearSession()
+            return null
+        }
+        return el["message"]?.jsonPrimitive?.contentOrNull ?: "Η διαγραφή απέτυχε."
+    }
+
     suspend fun loadProfile(userId: String): ProfileRow? =
         runCatching {
             client.from("profiles").select(Columns.list("id", "full_name", "phone")) {
