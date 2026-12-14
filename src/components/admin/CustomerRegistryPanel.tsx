@@ -120,6 +120,36 @@ export default function CustomerRegistryPanel({ profiles, orders }: Props) {
     },
   });
 
+  const recentOrders = useQuery({
+    queryKey: ['admin-customer-recent-orders', uid],
+    enabled: !!uid,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('orders')
+        .select('id, status, total_amount, created_at, store_id')
+        .eq('customer_id', uid!)
+        .order('created_at', { ascending: false })
+        .limit(8);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
+  const supportTickets = useQuery({
+    queryKey: ['admin-customer-tickets', uid],
+    enabled: !!uid,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('support_tickets')
+        .select('id, category, status, created_at, description')
+        .eq('requester_id', uid!)
+        .order('created_at', { ascending: false })
+        .limit(5);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
   useEffect(() => {
     setEditing(false);
   }, [uid]);
@@ -295,6 +325,35 @@ export default function CustomerRegistryPanel({ profiles, orders }: Props) {
                 )}
                 <Field label="Τελευταία παραγγελία" value={selected.lastOrderAt ? fmtDate(selected.lastOrderAt) : null} />
                 <Field label="Εγγραφή" value={selected.profile.created_at ? fmtDate(selected.profile.created_at) : null} />
+              </Section>
+
+              <Section title="Πρόσφατες παραγγελίες">
+                {(recentOrders.data ?? []).map((o) => (
+                  <div key={o.id} className="flex items-center justify-between text-[12px] py-0.5">
+                    <span className="font-mono text-[11px] opacity-70">{o.id.slice(0, 8)}</span>
+                    <span className="text-muted-foreground">{o.status}</span>
+                    <span className="tabular-nums">€{Number(o.total_amount ?? 0).toFixed(2)}</span>
+                    <span className="text-[10.5px] text-muted-foreground">{o.created_at ? fmtDate(o.created_at) : ''}</span>
+                  </div>
+                ))}
+                {recentOrders.data && !recentOrders.data.length && (
+                  <p className="text-[12px] text-muted-foreground">Καμία παραγγελία</p>
+                )}
+              </Section>
+
+              <Section title="Υποστήριξη">
+                {(supportTickets.data ?? []).map((t) => (
+                  <div key={t.id} className="flex items-start justify-between gap-2 text-[12px] py-0.5">
+                    <div className="min-w-0">
+                      <span className="font-medium">{t.category || 'Αίτημα'}</span>
+                      <div className="text-[11px] text-muted-foreground truncate">{t.description?.slice(0, 60) || ''}</div>
+                    </div>
+                    <Badge variant="secondary" className="h-5 text-[10px]">{t.status}</Badge>
+                  </div>
+                ))}
+                {supportTickets.data && !supportTickets.data.length && (
+                  <p className="text-[12px] text-muted-foreground">Κανένα αίτημα</p>
+                )}
               </Section>
 
               <Section title="Διευθύνσεις">

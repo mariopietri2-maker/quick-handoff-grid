@@ -116,7 +116,7 @@ function OrderCard({ order, columnId, drivers, onAssign }: OrderCardProps) {
 
 export default function OrdersKanban() {
   const queryClient = useQueryClient();
-  const [statusFilter, setStatusFilter] = useState<'live' | 'all'>('live');
+  const [statusFilter, setStatusFilter] = useState<'live' | 'all' | 'stuck'>('live');
 
   const { data: orders } = useQuery({
     queryKey: ['kanban-orders', statusFilter],
@@ -127,7 +127,7 @@ export default function OrdersKanban() {
         .select('id, customer_id, customer_phone, status, driver_id, total_amount, payment_method, delivery_address, created_at, updated_at, predicted_ready_at')
         .order('created_at', { ascending: false })
         .limit(120);
-      if (statusFilter === 'live') {
+      if (statusFilter === 'live' || statusFilter === 'stuck') {
         q.in('status', ['placed', 'accepted', 'preparing', 'ready', 'arrived', 'picked_up']);
       }
       const { data, error } = await q;
@@ -141,7 +141,12 @@ export default function OrdersKanban() {
           names[person.user_id] = person.full_name || person.phone || person.user_id.slice(0, 8);
         }
       }
-      return rows.map((o: any) => ({ ...o, customer_name: names[o.customer_id] || null }));
+      let mapped = rows.map((o: any) => ({ ...o, customer_name: names[o.customer_id] || null }));
+      if (statusFilter === 'stuck') {
+        const cutoff = Date.now() - 30 * 60 * 1000;
+        mapped = mapped.filter((o: any) => o.created_at && new Date(o.created_at).getTime() < cutoff);
+      }
+      return mapped;
     },
   });
 
@@ -194,16 +199,17 @@ export default function OrdersKanban() {
           )}
         </div>
         <div className="flex gap-1 p-0.5 bg-muted rounded-md">
-          {(['live', 'all'] as const).map((f) => (
+          {(['live', 'stuck', 'all'] as const).map((f) => (
             <button
               key={f}
               onClick={() => setStatusFilter(f)}
               className={cn(
                 'px-2.5 h-6 text-[11px] font-medium rounded transition-colors',
                 statusFilter === f ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground',
+                f === 'stuck' && statusFilter === f ? 'text-red-600' : '',
               )}
             >
-              {f === 'live' ? 'Ζωντανές' : 'Όλες (24h)'}
+              {f === 'live' ? 'Ζωντανές' : f === 'stuck' ? 'Κολλημένες >30\'' : 'Όλες (24h)'}
             </button>
           ))}
         </div>

@@ -126,8 +126,42 @@ export default function SupportTicketsManager() {
   const openCount = tickets?.filter((t) => t.status === 'open').length ?? 0;
   const inProgressCount = tickets?.filter((t) => t.status === 'in_progress').length ?? 0;
 
+  const liveChats = useQuery({
+    queryKey: ['admin-live-chats'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('live_chat_sessions')
+        .select('id, customer_id, status, topic, created_at, closed_at')
+        .order('created_at', { ascending: false })
+        .limit(12);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
   return (
     <div className="space-y-4">
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base">Ζωντανές συνομιλίες</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-1.5">
+          {(liveChats.data ?? []).map((c) => (
+            <div key={c.id} className="flex items-center justify-between text-sm py-1 border-b border-border/40 last:border-0">
+              <div className="min-w-0">
+                <span className="font-medium">{c.topic || 'Γενικό'}</span>
+                <span className="text-xs text-muted-foreground ml-2">{c.created_at ? format(new Date(c.created_at), 'd MMM HH:mm') : ''}</span>
+              </div>
+              <Badge variant={c.status === 'open' ? 'default' : 'secondary'} className="text-[10px]">
+                {c.status === 'open' ? 'Ανοιχτή' : 'Κλειστή'}
+              </Badge>
+            </div>
+          ))}
+          {liveChats.data && !liveChats.data.length && (
+            <p className="text-sm text-muted-foreground">Καμία συνομιλία</p>
+          )}
+        </CardContent>
+      </Card>
       <div className="grid grid-cols-3 gap-3">
         <Card className="border-red-500/20">
           <CardContent className="p-4 flex items-center gap-3">
