@@ -340,50 +340,6 @@ private fun ColumnScope.TopicsView(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // Previous (closed) chats — customer can open them read-only
-        val past = history.filter { it.status == "closed" && it.id != null }.take(8)
-        if (past.isNotEmpty()) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Προηγούμενες συνομιλίες",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                "Πάτα για να δεις το ιστορικό",
-                style = MaterialTheme.typography.labelSmall,
-                color = FreshMuted,
-            )
-            past.forEach { session ->
-                Surface(
-                    onClick = { onOpenPastSession(session) },
-                    color = Color(0xFFF5F5F5),
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier
-                                .size(40.dp)
-                                .background(Color(0xFF9E9E9E), RoundedCornerShape(12.dp)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(Icons.Outlined.SupportAgent, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(topicLabel(session.topic), fontWeight = FontWeight.Bold)
-                            Text("Κλειστή", style = MaterialTheme.typography.bodySmall, color = FreshMuted)
-                        }
-                        Text("Κλειστή", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(0xFF757575))
-                        Spacer(Modifier.width(6.dp))
-                        Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, tint = FreshMuted)
-                    }
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-        }
-
         Text("Τι πρόβλημα έχεις;", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Text(
             "Διάλεξε θέμα και άνοιξε ζωντανή συνομιλία με την υποστήριξη.",
@@ -510,6 +466,77 @@ private fun ColumnScope.TopicsView(
         BotFaqSection()
         Spacer(Modifier.height(24.dp))
     }
+        // Compact history — collapsed by default so topics stay primary
+        val past = history.filter { it.status == "closed" && it.id != null }
+        var showHistory by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        if (past.isNotEmpty()) {
+            Surface(
+                onClick = { showHistory = !showHistory },
+                color = Color(0xFFF7F7F7),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Outlined.Schedule, contentDescription = null, tint = Color(0xFF757575), modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        "Προηγούμενες συνομιλίες",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        past.size.toString(),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color(0xFF757575),
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Icon(
+                        if (showHistory) Icons.AutoMirrored.Outlined.ArrowForward else Icons.AutoMirrored.Outlined.ArrowForward,
+                        contentDescription = null,
+                        tint = Color(0xFF9E9E9E),
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+            if (showHistory) {
+                past.take(5).forEach { session ->
+                    val whenLabel = session.closed_at?.take(10)?.replace("-", "/") ?: session.created_at?.take(10)?.replace("-", "/") ?: ""
+                    Surface(
+                        onClick = { onOpenPastSession(session) },
+                        color = Color.White,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFEEEEEE)),
+                    ) {
+                        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(topicLabel(session.topic), fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyMedium)
+                                if (whenLabel.isNotBlank()) {
+                                    Text(whenLabel, style = MaterialTheme.typography.labelSmall, color = FreshMuted)
+                                }
+                            }
+                            Text("Δες", style = MaterialTheme.typography.labelSmall, color = Color(0xFFEA580C), fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                if (past.size > 5) {
+                    Text(
+                        "Δείχνουμε τις 5 πιο πρόσφατες",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = FreshMuted,
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+        }
+
+
 }
 
 @Composable
