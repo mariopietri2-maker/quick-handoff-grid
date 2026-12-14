@@ -2,6 +2,7 @@ import { useMemo, useState, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Badge } from '@/components/ui/badge';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Clock, AlertTriangle, MapPin, Bike, ChevronRight } from 'lucide-react';
@@ -52,9 +53,10 @@ interface OrderCardProps {
   columnId: string;
   drivers: { user_id: string; full_name: string | null }[];
   onAssign: (orderId: string, driverId: string) => void;
+  onOpenDetail?: (order: any) => void;
 }
 
-function OrderCard({ order, columnId, drivers, onAssign }: OrderCardProps) {
+function OrderCard({ order, columnId, drivers, onAssign, onOpenDetail }: OrderCardProps) {
   const late = isLate(order, columnId);
   const elapsed = formatDistanceToNowStrict(new Date(order.created_at), { addSuffix: false });
   return (
@@ -63,6 +65,7 @@ function OrderCard({ order, columnId, drivers, onAssign }: OrderCardProps) {
         'rounded-lg border bg-card p-2.5 hover:shadow-sm transition-all cursor-pointer',
         late ? 'border-destructive/60 ring-1 ring-destructive/30' : 'border-border',
       )}
+      onClick={() => onOpenDetail?.(order)}
     >
       <div className="flex items-center justify-between gap-2">
         <span className="font-mono text-[11px] font-bold text-foreground">{formatOrderNumber(order)}</span>
@@ -94,6 +97,7 @@ function OrderCard({ order, columnId, drivers, onAssign }: OrderCardProps) {
             value={order.driver_id || 'unassigned'}
             onValueChange={(v) => onAssign(order.id, v)}
           >
+            <div onClick={(e) => e.stopPropagation()}>
             <SelectTrigger className="h-6 text-[10.5px] px-1.5">
               <Bike className="h-2.5 w-2.5 mr-1 text-muted-foreground" />
               <SelectValue placeholder="—" />
@@ -108,6 +112,7 @@ function OrderCard({ order, columnId, drivers, onAssign }: OrderCardProps) {
               ))}
             </SelectContent>
           </Select>
+            </div>
         </div>
       )}
     </div>
@@ -117,6 +122,22 @@ function OrderCard({ order, columnId, drivers, onAssign }: OrderCardProps) {
 export default function OrdersKanban() {
   const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState<'live' | 'all' | 'stuck'>('live');
+  const [detailOrder, setDetailOrder] = useState<any | null>(null);
+  const [detailItems, setDetailItems] = useState<any[]>([]);
+  const [detailStore, setDetailStore] = useState<string | null>(null);
+
+  async function openDetail(order: any) {
+    setDetailOrder(order);
+    setDetailItems([]);
+    setDetailStore(null);
+    const { data: items } = await supabase.from('order_items').select('name, quantity, unit_price').eq('order_id', order.id);
+    setDetailItems(items ?? []);
+    if (order.store_id) {
+      const { data: store } = await supabase.from('stores').select('name').eq('id', order.store_id).maybeSingle();
+      setDetailStore(store?.name ?? null);
+    }
+  }
+
 
   const { data: orders } = useQuery({
     queryKey: ['kanban-orders', statusFilter],
@@ -124,7 +145,7 @@ export default function OrdersKanban() {
     queryFn: async () => {
       const q = supabase
         .from('orders')
-        .select('id, customer_id, customer_phone, status, driver_id, total_amount, payment_method, delivery_address, created_at, updated_at, predicted_ready_at')
+        .select('id, customer_id, customer_phone, status, driver_id, total_amount, payment_method, delivery_address, created_at, updated_at, predicted_ready_at, store_id, notes')
         .order('created_at', { ascending: false })
         .limit(120);
       if (statusFilter === 'live' || statusFilter === 'stuck') {
@@ -245,7 +266,46 @@ export default function OrdersKanban() {
             </div>
           );
         })}
-      </div>
+      
+      <Dialog open={!!detailOrder} onOpenChange={(o) => !o && setDetailOrder(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Παραγγελία {detailOrder ? formatOrderNumber(detailOrder) : ''}</DialogTitle>
+          </DialogHeader>
+          {detailOrder && (
+            <div className="space-y-3 text-sm">
+              <div className="grid grid-cols-2 gap-2">
+                <div><span className="text-muted-foreground">Κατάσταση</span><div className="font-medium">{detailOrder.status}</div></div>
+                <div><span className="text-muted-foreground">Πληρωμή</span><div className="font-medium">{detailOrder.payment_method === 'cash' ? 'Μετρητά' : 'Κάρτα'}</div></div>
+                <div><span className="text-muted-foreground">Πελάτης</span><div className="font-medium">{detailOrder.customer_name || '—'}</div></div>
+                <div><span className="text-muted-foreground">Τηλέφωνο</span><div className="font-medium">{detailOrder.customer_phone || '—'}</div></div>
+              </div>
+              {detailStore && <div><span className="text-muted-foreground">Κατάστημα</span><div className="font-medium">{detailStore}</div></div>}
+              {detailOrder.delivery_address && <div><span className="text-muted-foreground">Διεύθυνση</span><div className="font-medium">{detailOrder.delivery_address}</div></div>}
+              <div>
+                <span className="text-muted-foreground">Προϊόντα</span>
+                <div className="mt-1 space-y-1">
+                  {detailItems.map((it, i) => (
+                    <div key={i} className="flex justify-between">
+                      <span>{it.quantity}× {it.name}</span>
+                      <span>€{(Number(it.unit_price) * Number(it.quantity)).toFixed(2)}</span>
+                    </div>
+                  ))}
+                  {!detailItems.length && <p className="text-muted-foreground">—</p>}
+                </div>
+              </div>
+              <div className="flex justify-between font-semibold border-t pt-2">
+                <span>Σύνολο</span>
+                <span>€{Number(detailOrder.total_amount || 0).toFixed(2)}</span>
+              </div>
+              {detailOrder.notes && <div><span className="text-muted-foreground">Σημειώσεις</span><div>{detailOrder.notes}</div></div>}
+              <div className="text-xs text-muted-foreground">ID: {detailOrder.id}</div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+</div>
     </div>
   );
 }
