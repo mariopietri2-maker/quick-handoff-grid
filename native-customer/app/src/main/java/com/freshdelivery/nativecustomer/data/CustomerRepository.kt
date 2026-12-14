@@ -657,7 +657,7 @@ class CustomerRepository(
                 put("p_payment_method", paymentMethod)
                 put("p_tip_amount", tipAmount)
                 put("p_delivery_fee", deliveryFee)
-                put("p_notes", "APPVER:${com.freshdelivery.nativecustomer.BuildConfig.VERSION_CODE}\n" + (buildOrderNotes(notes, items) ?: ""))
+                put("p_notes", buildOrderNotes(notes, items))
                 put("p_scheduled_for", JsonNull)
                 put("p_distance_km", distanceKm)
                 put("p_promo_code", promoCode)
