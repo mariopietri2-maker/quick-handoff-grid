@@ -1585,11 +1585,18 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         ) {
             return "Δεν υπάρχει σύνδεση στο Stripe. Έλεγξε Wi‑Fi/δεδομένα (ή VPN/ad-block) και δοκίμασε ξανά."
         }
+        if (s.contains("no longer payable")) {
+            return "Αυτή η παραγγελία δεν μπορεί πια να πληρωθεί. Κάνε νέα παραγγελία."
+        }
+        if (s.contains("Amount too small")) return "Το ποσό είναι πολύ μικρό για πληρωμή με κάρτα."
+        if (s.contains("No such customer") || s.contains("No such PaymentIntent")) {
+            return "Πρόβλημα με τα στοιχεία πληρωμής. Επικοινώνησε με την υποστήριξη."
+        }
         if (s.contains("NOT_FOUND") || s.contains("was not found")) {
             return "Η υπηρεσία κάρτας δεν είναι ενεργή ακόμα."
         }
         if (s.contains("Unauthorized") || s.contains("401")) {
-            return "Συνδέσου ξανά για να αποθηκεύσεις κάρτα."
+            return "Η σύνδεσή σου έληξε. Συνδέσου ξανά και δοκίμασε."
         }
         if (s.length > 180 || s.contains("Authorization") || s.contains("Bearer") || s.contains("IOException")) {
             return "Αποτυχία πληρωμής/κάρτας. Έλεγξε σύνδεση και Stripe."

@@ -94,21 +94,29 @@ Deno.serve(async (req) => {
     const stripe = createStripeClient(environment);
 
     let customerId = profile?.stripe_customer_id as string | null | undefined;
-    if (!customerId) {
+    const newCustomer = async () => {
       const customer = await stripe.customers.create({
         email: userEmail,
         name: profile?.full_name ?? undefined,
         metadata: { userId },
       });
-      customerId = customer.id;
-      await admin.from("profiles").update({ stripe_customer_id: customerId }).eq("user_id", userId);
-      await admin.from("profiles").update({ stripe_customer_id: customerId }).eq("id", userId);
-    }
+      await admin.from("profiles").update({ stripe_customer_id: customer.id }).eq("user_id", userId);
+      await admin.from("profiles").update({ stripe_customer_id: customer.id }).eq("id", userId);
+      return customer.id;
+    };
+    const newKey = (id: string) =>
+      stripe.ephemeralKeys.create({ customer: id }, { apiVersion: STRIPE_API_VERSION });
 
-    const ephemeralKey = await stripe.ephemeralKeys.create(
-      { customer: customerId },
-      { apiVersion: STRIPE_API_VERSION },
-    );
+    if (!customerId) customerId = await newCustomer();
+    let ephemeralKey;
+    try {
+      ephemeralKey = await newKey(customerId);
+    } catch (e) {
+      // A saved customer from test mode or another Stripe account does not exist here.
+      if ((e as { code?: string }).code !== "resource_missing") throw e;
+      customerId = await newCustomer();
+      ephemeralKey = await newKey(customerId);
+    }
 
     let paymentIntent: any = null;
     if (order.stripe_payment_intent_id) {
