@@ -193,6 +193,7 @@ data class CustomerUiState(
     val liveChatError: String? = null,
     /** Open live session shown on Topics as "active chat" (may not be the open Live view). */
     val activeLiveSession: com.freshdelivery.nativecustomer.data.LiveChatSessionRow? = null,
+    val liveChatHistory: List<com.freshdelivery.nativecustomer.data.LiveChatSessionRow> = emptyList(),
     // Async support tickets (support_tickets, ticket_messages)
     val ticketTopic: String? = null,
     val tickets: List<SupportTicketRow> = emptyList(),
@@ -2218,15 +2219,20 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             runCatching { repo.fetchMyTickets(uid) }
                 .onSuccess { list -> _state.value = _state.value.copy(tickets = list) }
             val session = repo.getMyLiveChatSession()
+            val history = runCatching { repo.getMyLiveChatHistory() }.getOrDefault(emptyList())
             if (session != null && session.id != null && session.status != "closed") {
                 _state.value = _state.value.copy(
                     activeLiveSession = session,
                     liveChatSessionId = session.id,
                     liveChatTopic = session.topic?.takeIf { it.isNotBlank() } ?: "Γενικό",
                     liveChatClosed = false,
+                    liveChatHistory = history,
                 )
             } else {
-                _state.value = _state.value.copy(activeLiveSession = null)
+                _state.value = _state.value.copy(
+                    activeLiveSession = null,
+                    liveChatHistory = history,
+                )
             }
         }
     }
@@ -2345,6 +2351,28 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             liveChatClosed = false,
             liveChatLoading = true,
             liveChatError = null,
+        )
+        openLiveChat(loadHistory = true)
+    }
+
+
+    /** Open a past session (including closed) in read-only mode. */
+    fun openPastLiveChat(session: com.freshdelivery.nativecustomer.data.LiveChatSessionRow) {
+        val sid = session.id ?: return
+        val closed = session.status == "closed"
+        liveChatJob?.cancel()
+        liveChatJob = null
+        liveChatSessionJob?.cancel()
+        liveChatSessionJob = null
+        _state.value = _state.value.copy(
+            supportView = SupportView.Live,
+            liveChatSessionId = sid,
+            liveChatTopic = session.topic?.takeIf { it.isNotBlank() } ?: "Γενικό",
+            liveChatClosed = closed,
+            liveChatLoading = true,
+            liveChatError = null,
+            activeLiveSession = session,
+            liveChatMessages = emptyList(),
         )
         openLiveChat(loadHistory = true)
     }
@@ -2511,10 +2539,11 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             // Cut off old messages from previous closed sessions
             liveChatSinceIso = java.time.Instant.now().toString()
         }
+        val keepClosed = _state.value.liveChatClosed
         _state.value = _state.value.copy(
             liveChatLoading = loadHistory,
             liveChatError = null,
-            liveChatClosed = false,
+            liveChatClosed = keepClosed,
         )
         if (loadHistory) {
             fetchLiveChatHistory()

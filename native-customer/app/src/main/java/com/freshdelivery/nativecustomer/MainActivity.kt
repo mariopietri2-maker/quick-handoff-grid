@@ -256,6 +256,7 @@ class MainActivity : ComponentActivity() {
                             onSelectSupportTopic = vm::selectSupportTopic,
                             onClearSupportTopic = vm::clearSupportTopic,
                             onResumeLive = vm::resumeActiveLiveChat,
+                            onOpenPastSession = vm::openPastLiveChat,
                             onSendLiveChat = vm::sendLiveChatMessage,
                             onShowMyTickets = vm::openMyTickets,
                             onOpenTicket = vm::openTicket,

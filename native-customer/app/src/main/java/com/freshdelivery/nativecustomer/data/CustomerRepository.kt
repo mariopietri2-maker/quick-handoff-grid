@@ -876,6 +876,16 @@ class CustomerRepository(
         }.getOrNull()
     }
 
+    /** Recent sessions for this customer (open first, then closed). */
+    suspend fun getMyLiveChatHistory(limit: Int = 15): List<LiveChatSessionRow> {
+        return runCatching {
+            client.postgrest.rpc(
+                "get_my_live_chat_history",
+                buildJsonObject { put("p_limit", limit) },
+            ).decodeList<LiveChatSessionRow>()
+        }.getOrDefault(emptyList())
+    }
+
     /** Open or resume the customer's live-chat session; returns session id. */
     suspend fun ensureMyLiveChatSession(topic: String?): String? {
         return runCatching {

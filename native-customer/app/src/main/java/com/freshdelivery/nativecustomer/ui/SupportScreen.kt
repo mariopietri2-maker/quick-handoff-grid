@@ -126,6 +126,7 @@ fun SupportScreen(
     onSelectTopic: (String) -> Unit,
     onClearTopic: () -> Unit = {},
     onResumeLive: () -> Unit = {},
+    onOpenPastSession: (com.freshdelivery.nativecustomer.data.LiveChatSessionRow) -> Unit = {},
     onShowMyTickets: () -> Unit = {},
     onOpenTicket: (SupportTicketRow) -> Unit = {},
     onSubmitTicket: (String) -> Unit = {},
@@ -236,8 +237,10 @@ fun SupportScreen(
                     val st = it.status?.lowercase()
                     st == null || st == "open" || st == "pending" || st == "in_progress"
                 },
+                history = state.liveChatHistory,
                 onSelectTopic = onSelectTopic,
                 onResumeLive = onResumeLive,
+                onOpenPastSession = onOpenPastSession,
                 onOpenTicket = onOpenTicket,
             )
 
@@ -318,8 +321,10 @@ private fun BotFaqSection() {
 private fun ColumnScope.TopicsView(
     activeSession: com.freshdelivery.nativecustomer.data.LiveChatSessionRow?,
     openTickets: List<SupportTicketRow>,
+    history: List<com.freshdelivery.nativecustomer.data.LiveChatSessionRow> = emptyList(),
     onSelectTopic: (String) -> Unit,
     onResumeLive: () -> Unit = {},
+    onOpenPastSession: (com.freshdelivery.nativecustomer.data.LiveChatSessionRow) -> Unit = {},
     onOpenTicket: (SupportTicketRow) -> Unit = {},
 ) {
     fun topicLabel(key: String?): String {
@@ -335,6 +340,50 @@ private fun ColumnScope.TopicsView(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        // Previous (closed) chats — customer can open them read-only
+        val past = history.filter { it.status == "closed" && it.id != null }.take(8)
+        if (past.isNotEmpty()) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Προηγούμενες συνομιλίες",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                "Πάτα για να δεις το ιστορικό",
+                style = MaterialTheme.typography.labelSmall,
+                color = FreshMuted,
+            )
+            past.forEach { session ->
+                Surface(
+                    onClick = { onOpenPastSession(session) },
+                    color = Color(0xFFF5F5F5),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier
+                                .size(40.dp)
+                                .background(Color(0xFF9E9E9E), RoundedCornerShape(12.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Outlined.SupportAgent, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(topicLabel(session.topic), fontWeight = FontWeight.Bold)
+                            Text("Κλειστή", style = MaterialTheme.typography.bodySmall, color = FreshMuted)
+                        }
+                        Text("Κλειστή", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(0xFF757575))
+                        Spacer(Modifier.width(6.dp))
+                        Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, tint = FreshMuted)
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+
         Text("Τι πρόβλημα έχεις;", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Text(
             "Διάλεξε θέμα και άνοιξε ζωντανή συνομιλία με την υποστήριξη.",
