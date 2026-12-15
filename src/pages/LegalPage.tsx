@@ -13,6 +13,7 @@ const COMPANY = {
   email: "support@fresh2go.gr",
   address: "Ιωάννινα, Ελλάδα",
   site: "https://fresh2go.gr",
+  // Public legal: brand only — never personal name or AFM
 };
 
 const CONTENT: Record<LegalKey, { icon: any; el: { title: string; updated: string; sections: { h: string; p: string }[] }; en: { title: string; updated: string; sections: { h: string; p: string }[] } }> = {
@@ -20,9 +21,9 @@ const CONTENT: Record<LegalKey, { icon: any; el: { title: string; updated: strin
     icon: FileText,
     el: {
       title: "Όροι Χρήσης",
-      updated: "Τελευταία ενημέρωση: Νοέμβριος 2026",
+      updated: "Τελευταία ενημέρωση: 15 Δεκεμβρίου 2026",
       sections: [
-        { h: "1. Ταυτότητα παρόχου", p: `Η πλατφόρμα ${COMPANY.name} (εφεξής «η Πλατφόρμα») διατίθεται μέσω του ${COMPANY.site} και των εφαρμογών για κινητά. Περιοχή δραστηριότητας: κυρίως Ιωάννινα και όποια άλλη περιοχή ανακοινωθεί στην Πλατφόρμα. Επικοινωνία: ${COMPANY.email}.` },
+        { h: "1. Ταυτότητα παρόχου", p: `Η πλατφόρμα ${COMPANY.name} (εφεξής «η Πλατφόρμα») διατίθεται μέσω του ${COMPANY.site} και των εφαρμογών για κινητά υπό την εμπορική επωνυμία ${COMPANY.name}. Περιοχή δραστηριότητας: κυρίως Ιωάννινα και όποια άλλη περιοχή ανακοινωθεί στην Πλατφόρμα. Επικοινωνία: ${COMPANY.email}.` },
         { h: "2. Αντικείμενο", p: `Η ${COMPANY.name} παρέχει διαδικτυακή υπηρεσία διαμεσολάβησης για προβολή καταστημάτων, ηλεκτρονική παραγγελία και συντονισμό παράδοσης όπου διατίθεται. Η Πλατφόρμα δεν είναι ο παραγωγός/πωλητής των προϊόντων των καταστημάτων, εκτός αν ρητά αναφέρεται διαφορετικά.` },
         { h: "3. Αποδοχή όρων", p: "Με την εγγραφή, σύνδεση ή χρήση της Πλατφόρμας δηλώνετε ότι είστε τουλάχιστον 18 ετών (ή έχετε νόμιμη συναίνεση όπου απαιτείται), αποδέχεστε τους παρόντες Όρους και την Πολιτική Απορρήτου και ότι τα στοιχεία σας είναι αληθή. Αν δεν συμφωνείτε, μην χρησιμοποιείτε την Πλατφόρμα." },
         { h: "4. Λογαριασμός χρήστη", p: "Απαιτείται λογαριασμός με email, ονοματεπώνυμο και κινητό τηλέφωνο. Είστε υπεύθυνοι για την ασφάλεια των κωδικών σας. Μπορούμε να περιορίσουμε ή να απενεργοποιήσουμε λογαριασμό σε περίπτωση παραβίασης όρων, απάτης ή κατάχρησης." },
@@ -42,9 +43,9 @@ const CONTENT: Record<LegalKey, { icon: any; el: { title: string; updated: strin
     },
     en: {
       title: "Terms of Use",
-      updated: "Last updated: November 2026",
+      updated: "Last updated: 15 December 2026",
       sections: [
-        { h: "1. Provider identity", p: `The ${COMPANY.name} platform (the "Platform") is available at ${COMPANY.site} and related mobile apps. Main area: Ioannina, Greece. Contact: ${COMPANY.email}.` },
+        { h: "1. Provider identity", p: `The ${COMPANY.name} platform (the "Platform") is available at ${COMPANY.site} and related mobile apps under the ${COMPANY.name} brand only. Main area: Ioannina, Greece. Contact: ${COMPANY.email}.` },
         { h: "2. Scope", p: `${COMPANY.name} provides an online intermediation service for browsing stores, placing orders and coordinating delivery where available.` },
         { h: "3. Acceptance", p: "By registering, signing in or using the Platform you accept these Terms and the Privacy Policy. If you disagree, do not use the Platform." },
         { h: "4. User account", p: "An account with email, full name and mobile phone is required. You are responsible for credential security." },
@@ -67,9 +68,9 @@ const CONTENT: Record<LegalKey, { icon: any; el: { title: string; updated: strin
     icon: Shield,
     el: {
       title: "Πολιτική Απορρήτου",
-      updated: "Τελευταία ενημέρωση: Νοέμβριος 2026",
+      updated: "Τελευταία ενημέρωση: 15 Δεκεμβρίου 2026",
       sections: [
-        { h: "1. Υπεύθυνος επεξεργασίας", p: `${COMPANY.name}. Διεύθυνση: ${COMPANY.address}. Email: ${COMPANY.email}.` },
+        { h: "1. Υπεύθυνος επεξεργασίας", p: `Εμπορική επωνυμία: ${COMPANY.name}. Διεύθυνση επικοινωνίας: ${COMPANY.address}. Email: ${COMPANY.email}.` },
         { h: "2. Δεδομένα που συλλέγουμε", p: "Ενδεικτικά: όνομα, email, τηλέφωνο, διευθύνσεις παράδοσης, ιστορικό παραγγελιών, δεδομένα πληρωμής μέσω παρόχου, δεδομένα συσκευής/χρήσης, τοποθεσία όταν την ενεργοποιείτε για παράδοση." },
         { h: "3. Σκοποί και νομική βάση", p: "Εκτέλεση σύμβασης (λογαριασμός, παραγγελίες, παράδοση), έννομο συμφέρον (βελτίωση υπηρεσίας, ασφάλεια, πρόληψη απάτης), νομική υποχρέωση (φορολογία), συναίνεση όπου απαιτείται (π.χ. marketing)." },
         { h: "4. Αποδέκτες", p: "Καταστήματα και οδηγοί στο μέτρο που απαιτείται για την παραγγελία/παράδοση, πάροχοι φιλοξενίας/πληρωμών/μηνυμάτων, και αρχές όπου επιβάλλεται από τον νόμο. Δεν πωλούμε δεδομένα σε τρίτους." },
@@ -83,9 +84,9 @@ const CONTENT: Record<LegalKey, { icon: any; el: { title: string; updated: strin
     },
     en: {
       title: "Privacy Policy",
-      updated: "Last updated: November 2026",
+      updated: "Last updated: 15 December 2026",
       sections: [
-        { h: "1. Controller", p: `${COMPANY.name}. Address: ${COMPANY.address}. Email: ${COMPANY.email}.` },
+        { h: "1. Controller", p: `Brand: ${COMPANY.name}. Contact address: ${COMPANY.address}. Email: ${COMPANY.email}.` },
         { h: "2. Data we collect", p: "Including name, email, phone, delivery addresses, order history, payment data via providers, device/usage data, and location when enabled for delivery." },
         { h: "3. Purposes and legal bases", p: "Contract performance, legitimate interests (security, fraud prevention, improvement), legal obligation, and consent where required." },
         { h: "4. Recipients", p: "Stores and drivers as needed for the order/delivery, hosting/payment/messaging providers, and authorities where required by law. We do not sell personal data." },
@@ -102,7 +103,7 @@ const CONTENT: Record<LegalKey, { icon: any; el: { title: string; updated: strin
     icon: RefreshCw,
     el: {
       title: "Πολιτική Επιστροφών & Ακυρώσεων",
-      updated: "Τελευταία ενημέρωση: Νοέμβριος 2026",
+      updated: "Τελευταία ενημέρωση: 15 Δεκεμβρίου 2026",
       sections: [
         { h: "1. Γενικά", p: `Η ${COMPANY.name} διευκολύνει παραγγελίες μεταξύ πελατών και καταστημάτων. Ακυρώσεις και επιστροφές εξετάζονται κατά περίπτωση.` },
         { h: "2. Φύση προϊόντων", p: "Τα τρόφιμα είναι αναλώσιμα και κατά κανόνα εξαιρούνται από το δικαίωμα υπαναχώρησης 14 ημερών, με επιφύλαξη ειδικών διατάξεων προστασίας καταναλωτή." },
@@ -114,7 +115,7 @@ const CONTENT: Record<LegalKey, { icon: any; el: { title: string; updated: strin
     },
     en: {
       title: "Refunds & Cancellations",
-      updated: "Last updated: November 2026",
+      updated: "Last updated: 15 December 2026",
       sections: [
         { h: "1. General", p: `${COMPANY.name} facilitates orders between customers and stores. Cancellations and refunds are handled case by case.` },
         { h: "2. Nature of goods", p: "Food is perishable and generally exempt from the 14-day withdrawal right, subject to mandatory consumer protection rules." },
@@ -209,7 +210,7 @@ export default function LegalPage() {
         </nav>
 
         <p className="mt-8 text-center text-xs text-muted-foreground">
-          {COMPANY.name} · {COMPANY.email}
+          {COMPANY.name} · {COMPANY.email} · {COMPANY.site}
         </p>
       </main>
     </div>
