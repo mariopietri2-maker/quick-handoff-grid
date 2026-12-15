@@ -41,10 +41,12 @@ export function useOrderNotifications(pollMs = 15_000) {
 
     const check = async () => {
       try {
+        // Only count live placed orders — ignore pending/unpaid and cancelled noise.
         const { data } = await supabase
           .from('orders' as any)
-          .select('id, created_at')
+          .select('id, created_at, status')
           .gt('created_at', sinceRef.current)
+          .eq('status', 'placed')
           .order('created_at', { ascending: true });
 
         if (mounted && Array.isArray(data) && data.length > 0) {
