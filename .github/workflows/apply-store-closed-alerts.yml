@@ -1,0 +1,22 @@
+name: Apply store closed alerts patch
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - scripts/patch_store_closed_alerts.py
+      - .github/workflows/apply-store-closed-alerts.yml
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/patch_store_closed_alerts.py
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/lib/notifications.ts src/pages/StoreApp.tsx || true
+          git commit -m "fix(store): mute order alerts when store closed" || true
+          git push || true
