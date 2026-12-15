@@ -10,8 +10,6 @@ type LegalKey = "terms" | "privacy" | "refunds";
 const COMPANY = {
   name: "Fresh2GO",
   legal: "Fresh2GO",
-  responsible: "Mario Pietri",
-  afm: "152193390",
   email: "support@fresh2go.gr",
   address: "Ιωάννινα, Ελλάδα",
   site: "https://fresh2go.gr",
@@ -24,7 +22,7 @@ const CONTENT: Record<LegalKey, { icon: any; el: { title: string; updated: strin
       title: "Όροι Χρήσης",
       updated: "Τελευταία ενημέρωση: Νοέμβριος 2026",
       sections: [
-        { h: "1. Ταυτότητα παρόχου", p: `Η πλατφόρμα ${COMPANY.name} (εφεξής «η Πλατφόρμα») διατίθεται μέσω του ${COMPANY.site} και των εφαρμογών για κινητά. Υπεύθυνος / σε επιμέλεια: ${COMPANY.responsible}. Α.Φ.Μ.: ${COMPANY.afm}. Περιοχή δραστηριότητας: κυρίως Ιωάννινα και όποια άλλη περιοχή ανακοινωθεί στην Πλατφόρμα. Επικοινωνία: ${COMPANY.email}.` },
+        { h: "1. Ταυτότητα παρόχου", p: `Η πλατφόρμα ${COMPANY.name} (εφεξής «η Πλατφόρμα») διατίθεται μέσω του ${COMPANY.site} και των εφαρμογών για κινητά. Περιοχή δραστηριότητας: κυρίως Ιωάννινα και όποια άλλη περιοχή ανακοινωθεί στην Πλατφόρμα. Επικοινωνία: ${COMPANY.email}.` },
         { h: "2. Αντικείμενο", p: `Η ${COMPANY.name} παρέχει διαδικτυακή υπηρεσία διαμεσολάβησης για προβολή καταστημάτων, ηλεκτρονική παραγγελία και συντονισμό παράδοσης όπου διατίθεται. Η Πλατφόρμα δεν είναι ο παραγωγός/πωλητής των προϊόντων των καταστημάτων, εκτός αν ρητά αναφέρεται διαφορετικά.` },
         { h: "3. Αποδοχή όρων", p: "Με την εγγραφή, σύνδεση ή χρήση της Πλατφόρμας δηλώνετε ότι είστε τουλάχιστον 18 ετών (ή έχετε νόμιμη συναίνεση όπου απαιτείται), αποδέχεστε τους παρόντες Όρους και την Πολιτική Απορρήτου και ότι τα στοιχεία σας είναι αληθή. Αν δεν συμφωνείτε, μην χρησιμοποιείτε την Πλατφόρμα." },
         { h: "4. Λογαριασμός χρήστη", p: "Απαιτείται λογαριασμός με email, ονοματεπώνυμο και κινητό τηλέφωνο. Είστε υπεύθυνοι για την ασφάλεια των κωδικών σας. Μπορούμε να περιορίσουμε ή να απενεργοποιήσουμε λογαριασμό σε περίπτωση παραβίασης όρων, απάτης ή κατάχρησης." },
@@ -39,14 +37,14 @@ const CONTENT: Record<LegalKey, { icon: any; el: { title: string; updated: strin
         { h: "13. Προσωπικά δεδομένα", p: `Η επεξεργασία δεδομένων γίνεται σύμφωνα με την Πολιτική Απορρήτου της ${COMPANY.name} και τον GDPR / ν. 4624/2019.` },
         { h: "14. Τροποποιήσεις", p: "Μπορούμε να ενημερώνουμε τους παρόντες όρους. Η συνέχιση χρήσης μετά τη δημοσίευση συνιστά αποδοχή, εκτός αν ο νόμος απαιτεί ρητή συναίνεση." },
         { h: "15. Εφαρμοστέο δίκαιο", p: "Εφαρμοστέο δίκαιο: Ελληνικό, με επιφύλαξη κανόνων προστασίας καταναλωτή." },
-        { h: "16. Επικοινωνία", p: `Για παράπονα ή αιτήματα: ${COMPANY.email} · ${COMPANY.site}. Υπεύθυνος: ${COMPANY.responsible} — Α.Φ.Μ. ${COMPANY.afm}.` },
+        { h: "16. Επικοινωνία", p: `Για παράπονα ή αιτήματα: ${COMPANY.email} · ${COMPANY.site}.` },
       ],
     },
     en: {
       title: "Terms of Use",
       updated: "Last updated: November 2026",
       sections: [
-        { h: "1. Provider identity", p: `The ${COMPANY.name} platform (the "Platform") is available at ${COMPANY.site} and related mobile apps. Responsible person: ${COMPANY.responsible}. Tax ID (Α.Φ.Μ.): ${COMPANY.afm}. Main area: Ioannina, Greece. Contact: ${COMPANY.email}.` },
+        { h: "1. Provider identity", p: `The ${COMPANY.name} platform (the "Platform") is available at ${COMPANY.site} and related mobile apps. Main area: Ioannina, Greece. Contact: ${COMPANY.email}.` },
         { h: "2. Scope", p: `${COMPANY.name} provides an online intermediation service for browsing stores, placing orders and coordinating delivery where available.` },
         { h: "3. Acceptance", p: "By registering, signing in or using the Platform you accept these Terms and the Privacy Policy. If you disagree, do not use the Platform." },
         { h: "4. User account", p: "An account with email, full name and mobile phone is required. You are responsible for credential security." },
@@ -61,7 +59,7 @@ const CONTENT: Record<LegalKey, { icon: any; el: { title: string; updated: strin
         { h: "13. Personal data", p: `Processing is governed by the ${COMPANY.name} Privacy Policy and GDPR / Greek Law 4624/2019.` },
         { h: "14. Changes", p: "We may update these Terms. Continued use after publication constitutes acceptance unless law requires explicit consent." },
         { h: "15. Governing law", p: "Greek law applies, subject to consumer protection rules." },
-        { h: "16. Contact", p: `${COMPANY.email} · ${COMPANY.site} · ${COMPANY.responsible} — Tax ID ${COMPANY.afm}.` },
+        { h: "16. Contact", p: `${COMPANY.email} · ${COMPANY.site}.` },
       ],
     },
   },
@@ -71,7 +69,7 @@ const CONTENT: Record<LegalKey, { icon: any; el: { title: string; updated: strin
       title: "Πολιτική Απορρήτου",
       updated: "Τελευταία ενημέρωση: Νοέμβριος 2026",
       sections: [
-        { h: "1. Υπεύθυνος επεξεργασίας", p: `${COMPANY.name}. Υπεύθυνος: ${COMPANY.responsible}. Α.Φ.Μ.: ${COMPANY.afm}. Διεύθυνση: ${COMPANY.address}. Email: ${COMPANY.email}.` },
+        { h: "1. Υπεύθυνος επεξεργασίας", p: `${COMPANY.name}. Διεύθυνση: ${COMPANY.address}. Email: ${COMPANY.email}.` },
         { h: "2. Δεδομένα που συλλέγουμε", p: "Ενδεικτικά: όνομα, email, τηλέφωνο, διευθύνσεις παράδοσης, ιστορικό παραγγελιών, δεδομένα πληρωμής μέσω παρόχου, δεδομένα συσκευής/χρήσης, τοποθεσία όταν την ενεργοποιείτε για παράδοση." },
         { h: "3. Σκοποί και νομική βάση", p: "Εκτέλεση σύμβασης (λογαριασμός, παραγγελίες, παράδοση), έννομο συμφέρον (βελτίωση υπηρεσίας, ασφάλεια, πρόληψη απάτης), νομική υποχρέωση (φορολογία), συναίνεση όπου απαιτείται (π.χ. marketing)." },
         { h: "4. Αποδέκτες", p: "Καταστήματα και οδηγοί στο μέτρο που απαιτείται για την παραγγελία/παράδοση, πάροχοι φιλοξενίας/πληρωμών/μηνυμάτων, και αρχές όπου επιβάλλεται από τον νόμο. Δεν πωλούμε δεδομένα σε τρίτους." },
@@ -87,7 +85,7 @@ const CONTENT: Record<LegalKey, { icon: any; el: { title: string; updated: strin
       title: "Privacy Policy",
       updated: "Last updated: November 2026",
       sections: [
-        { h: "1. Controller", p: `${COMPANY.name}. Responsible: ${COMPANY.responsible}. Tax ID: ${COMPANY.afm}. Address: ${COMPANY.address}. Email: ${COMPANY.email}.` },
+        { h: "1. Controller", p: `${COMPANY.name}. Address: ${COMPANY.address}. Email: ${COMPANY.email}.` },
         { h: "2. Data we collect", p: "Including name, email, phone, delivery addresses, order history, payment data via providers, device/usage data, and location when enabled for delivery." },
         { h: "3. Purposes and legal bases", p: "Contract performance, legitimate interests (security, fraud prevention, improvement), legal obligation, and consent where required." },
         { h: "4. Recipients", p: "Stores and drivers as needed for the order/delivery, hosting/payment/messaging providers, and authorities where required by law. We do not sell personal data." },
@@ -111,7 +109,7 @@ const CONTENT: Record<LegalKey, { icon: any; el: { title: string; updated: strin
         { h: "3. Ακύρωση από πελάτη", p: "Πριν την αποδοχή από το κατάστημα, η ακύρωση είναι συνήθως δυνατή από την εφαρμογή. Μετά την αποδοχή ή κατά την προετοιμασία/παράδοση, μπορεί να μην είναι διαθέσιμη ή να υπόκειται σε χρέωση." },
         { h: "4. Ζητήματα ποιότητας / λάθος παραγγελία", p: `Επικοινωνήστε άμεσα μέσω της εφαρμογής ή στο ${COMPANY.email} με στοιχεία παραγγελίας. Θα συντονίσουμε με το κατάστημα για εύλογη λύση (αντικατάσταση, μερική/ολική επιστροφή κ.λπ.).` },
         { h: "5. Επιστροφές χρημάτων", p: "Για ηλεκτρονικές πληρωμές, εγκεκριμένες επιστροφές γίνονται στο αρχικό μέσο πληρωμής εντός των προθεσμιών παρόχου/τράπεζας." },
-        { h: "6. Επικοινωνία", p: `${COMPANY.email} · ${COMPANY.site} · Υπεύθυνος: ${COMPANY.responsible} (Α.Φ.Μ. ${COMPANY.afm}).` },
+        { h: "6. Επικοινωνία", p: `${COMPANY.email} · ${COMPANY.site}.` },
       ],
     },
     en: {
@@ -123,7 +121,7 @@ const CONTENT: Record<LegalKey, { icon: any; el: { title: string; updated: strin
         { h: "3. Customer cancellation", p: "Before store acceptance, cancellation is usually available in the app. After acceptance, it may be unavailable or subject to a charge." },
         { h: "4. Quality issues / wrong order", p: `Contact us promptly in the app or at ${COMPANY.email}. We will coordinate with the store for a reasonable remedy.` },
         { h: "5. Refunds", p: "Approved electronic refunds go to the original payment method within provider/bank timelines." },
-        { h: "6. Contact", p: `${COMPANY.email} · ${COMPANY.site} · ${COMPANY.responsible} (Tax ID ${COMPANY.afm}).` },
+        { h: "6. Contact", p: `${COMPANY.email} · ${COMPANY.site}.` },
       ],
     },
   },
@@ -211,7 +209,7 @@ export default function LegalPage() {
         </nav>
 
         <p className="mt-8 text-center text-xs text-muted-foreground">
-          {COMPANY.name} · {COMPANY.responsible} · Α.Φ.Μ. {COMPANY.afm} · {COMPANY.email}
+          {COMPANY.name} · {COMPANY.email}
         </p>
       </main>
     </div>
