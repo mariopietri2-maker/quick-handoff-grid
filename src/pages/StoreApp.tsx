@@ -38,7 +38,7 @@ import { StoreDriverIdPanel } from '@/components/store/StoreDriverIdPanel';
 import { Switch } from '@/components/ui/switch';
 import { useStoreOrders } from '@/hooks/useOrders';
 import { useStore } from '@/hooks/useStore';
-import { requestNotificationPermission, installAudioUnlock, unlockAudio, startStoreKeepAlive } from '@/lib/notifications';
+import { requestNotificationPermission, installAudioUnlock, unlockAudio, startStoreKeepAlive, setStoreAlertsAllowed } from '@/lib/notifications';
 import { showOsNotification } from '@/lib/push-notifications';
 import { toast } from 'sonner';
 import AnnouncementsBanner from '@/components/AnnouncementsBanner';
@@ -134,6 +134,33 @@ export default function StoreApp() {
     store?.id ?? null,
     { suppressSound: false },
   );
+
+  // Closed / outside hours → no order chime or OS notification
+  useEffect(() => {
+    if (!store) {
+      setStoreAlertsAllowed(false);
+      return;
+    }
+    const compute = () =>
+      store.is_active !== false &&
+      isStoreOpenNow(
+        store.opening_hours,
+        store.holiday_dates,
+        store.status_override,
+        new Date(),
+        (store as { pause_until?: string | null }).pause_until,
+      );
+    setStoreAlertsAllowed(compute());
+    const id = window.setInterval(() => setStoreAlertsAllowed(compute()), 30_000);
+    return () => window.clearInterval(id);
+  }, [
+    store?.id,
+    store?.is_active,
+    store?.status_override,
+    store?.opening_hours,
+    store?.holiday_dates,
+    (store as { pause_until?: string | null } | null)?.pause_until,
+  ]);
 
   useEffect(() => {
     setLastUpdated(Date.now());

@@ -166,7 +166,21 @@ let orderAlertCount = 0;
 let orderAlertMaxRepeats: number | null = null;
 const ORDER_ALERT_GAP_MS = 3200;
 
+
+/** When false, store is closed — do not ring or show order notifications. */
+let storeAlertsAllowed = true;
+export function setStoreAlertsAllowed(allowed: boolean) {
+  storeAlertsAllowed = allowed;
+  if (!allowed) {
+    try { stopOrderAlertLoop(); } catch { /* ignore */ }
+  }
+}
+export function getStoreAlertsAllowed() {
+  return storeAlertsAllowed;
+}
+
 export function startOrderAlertLoop(opts?: { maxRepeats?: number | null }) {
+  if (!storeAlertsAllowed) return;
   const nextMax = opts && 'maxRepeats' in opts ? opts.maxRepeats ?? null : null;
   if (orderAlertTimer != null) {
     orderAlertMaxRepeats = nextMax;
@@ -258,6 +272,7 @@ export async function requestNotificationPermission(): Promise<boolean> {
  * Show a browser notification for a new order (store).
  */
 export function showOrderNotification(orderId: string, itemCount: number) {
+  if (!storeAlertsAllowed) return;
   void showOsNotification({
     title: '🔔 Νέα Παραγγελία!',
     body: `Παραγγελία #${orderId.slice(0, 6)} — ${itemCount} προϊόν${itemCount !== 1 ? 'τα' : ''}`,
