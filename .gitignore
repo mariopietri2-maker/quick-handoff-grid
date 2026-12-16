@@ -43,10 +43,8 @@ android-driver/
 ios-customer/
 ios-driver/
 capacitor.config.shared.ts.bak
-# APK binaries ARE committed so fresh2go.gr/apk/... can serve them from the
-# Vercel git build (run-vite-build.mjs stages mobile-apks/*.apk -> dist/apk/).
-mobile-apks/*
-!mobile-apks/*.apk
+# Debug APKs are not committed; distribute via GitHub releases / Play AABs.
+mobile-apks/
 store-bundles/
 *.aab
 # Kotlin compiler session cache
