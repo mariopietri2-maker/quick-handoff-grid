@@ -1,8 +1,13 @@
 [phases.setup]
-nixPkgs = ["nodejs_20"]
+nixPkgs = ["nodejs_20", "python3"]
 
 [phases.install]
-cmds = ["npm ci", "cd plugins/capacitor-mapbox-maps && npm install"]
+# Web SPA only needs root npm install. Capacitor Mapbox plugin is optional
+# for Railway (native builds use local/CI); don't fail the web deploy on it.
+cmds = [
+  "npm ci || npm install",
+  "if [ -f plugins/capacitor-mapbox-maps/package.json ]; then (cd plugins/capacitor-mapbox-maps && npm install) || echo 'mapbox plugin install skipped'; fi",
+]
 
 [phases.build]
 cmds = ["npm run build"]

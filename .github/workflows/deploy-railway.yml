@@ -1,0 +1,54 @@
+name: Deploy web to Railway
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "public/**"
+      - "index.html"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.*"
+      - "nixpacks.toml"
+      - "railway.json"
+      - "scripts/serve-dist.mjs"
+      - "scripts/run-vite-build.mjs"
+      - ".github/workflows/deploy-railway.yml"
+      - ".railway-force-redeploy"
+
+concurrency:
+  group: railway-web-deploy
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Skip if no RAILWAY_TOKEN
+        id: token
+        run: |
+          if [ -z "${{ secrets.RAILWAY_TOKEN }}" ]; then
+            echo "has_token=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::RAILWAY_TOKEN secret missing — Railway will not deploy from Actions. Re-enable GitHub auto-deploy in Railway dashboard, or add Project Token as repo secret RAILWAY_TOKEN."
+          else
+            echo "has_token=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install Railway CLI
+        if: steps.token.outputs.has_token == 'true'
+        run: npm install -g @railway/cli
+
+      - name: Railway up
+        if: steps.token.outputs.has_token == 'true'
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: |
+          set -euo pipefail
+          # Project token is scoped to one environment; `railway up` deploys this repo.
+          railway up --ci --service "${RAILWAY_SERVICE_ID:-}" 2>/dev/null || railway up --ci
+          echo "Railway deploy requested"
