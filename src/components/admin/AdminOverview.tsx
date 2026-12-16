@@ -425,7 +425,7 @@ function RecentOrdersTable({ orders, profiles }: { orders: any[]; profiles: any[
               return (
               <tr key={o.id} className={cn('border-t border-border/50', i % 2 && 'bg-muted/20', rowDelayed(o) && 'bg-red-500/5')}>
                 <td className="px-3 py-2 font-mono text-[11.5px] font-bold text-foreground">{formatOrderNumber(o)}</td>
-                <td className="px-3 py-2 text-[11.5px] max-w-[160px] truncate" title={profileNames.get(o.customer_id) ?? o.customer_id ?? ''}
+                <td className="px-3 py-2 text-[11.5px] max-w-[160px] truncate" title={profileNames.get(o.customer_id) ?? o.customer_id ?? ''}>
                   {profileNames.get(o.customer_id) || (o.customer_name ?? o.customer_phone ?? (o.customer_id ? o.customer_id.slice(0, 8) : '—'))}
                 </td>
                 <td className="px-3 py-2 text-muted-foreground">{o.store_id?.slice(0, 6) ?? '—'}</td>
