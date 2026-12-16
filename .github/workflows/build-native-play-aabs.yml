@@ -118,6 +118,9 @@ jobs:
           if [ -z "$NAME" ]; then NAME="1.0.$CODE"; fi
           echo "VERSION_CODE=$CODE" >> "$GITHUB_ENV"
           echo "VERSION_NAME=$NAME" >> "$GITHUB_ENV"
+          export VERSION_CODE="$CODE"
+          export VERSION_NAME="$NAME"
+          echo "Using versionCode=$CODE versionName=$NAME"
           python3 - <<'PY'
           import os, re, pathlib
           code = os.environ["VERSION_CODE"]
