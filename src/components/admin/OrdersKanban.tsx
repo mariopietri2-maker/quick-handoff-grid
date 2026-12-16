@@ -92,12 +92,11 @@ function OrderCard({ order, columnId, drivers, onAssign, onOpenDetail }: OrderCa
         </p>
       )}
       {columnId !== 'delivered' && (
-        <div className="mt-2">
+        <div className="mt-2" onClick={(e) => e.stopPropagation()}>
           <Select
             value={order.driver_id || 'unassigned'}
             onValueChange={(v) => onAssign(order.id, v)}
           >
-            <div onClick={(e) => e.stopPropagation()}>
             <SelectTrigger className="h-6 text-[10.5px] px-1.5">
               <Bike className="h-2.5 w-2.5 mr-1 text-muted-foreground" />
               <SelectValue placeholder="—" />
@@ -112,7 +111,6 @@ function OrderCard({ order, columnId, drivers, onAssign, onOpenDetail }: OrderCa
               ))}
             </SelectContent>
           </Select>
-            </div>
         </div>
       )}
     </div>

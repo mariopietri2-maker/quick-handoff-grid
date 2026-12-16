@@ -472,6 +472,17 @@
   }
   .customer-shell .c-accent { color: hsl(var(--c-accent)); }
   .customer-shell .c-bg-accent { background: hsl(var(--c-accent)); color: #fff; }
+  /* CUSTOMER_NO_GREEN — brand is orange only inside customer shell */
+  .customer-shell {
+    --success: 24 100% 52%;
+    --success-foreground: 0 0% 100%;
+    --gradient-success: linear-gradient(135deg, hsl(24 100% 55%), hsl(20 90% 48%));
+  }
+  .customer-shell .text-success { color: hsl(24 100% 48%) !important; }
+  .customer-shell .bg-success\/5 { background-color: hsl(24 100% 62% / 0.08) !important; }
+  .customer-shell .border-success\/20 { border-color: hsl(24 100% 62% / 0.22) !important; }
+  .customer-shell .from-success\/5 { --tw-gradient-from: hsl(24 100% 62% / 0.08) !important; }
+
   .customer-shell .c-bg-accent-soft { background: hsl(var(--c-accent-soft)); color: hsl(var(--c-accent-dark)); }
   html.dark .customer-shell .c-bg-accent-soft { color: hsl(var(--c-accent)); }
   .customer-shell .c-card {

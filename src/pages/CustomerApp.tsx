@@ -73,6 +73,15 @@ function BrandName({ name }: { name: string }) {
   return <>{name}</>;
 }
 
+function prettyStoreName(name: string | null | undefined): string {
+  if (!name) return '';
+  return name
+    .replace(/\bpizza pan\b/gi, 'Pizza Pan')
+    .replace(/\bpizza corso\b/gi, 'Pizza Corso')
+    .replace(/\bsouvlaki center\b/gi, 'Souvlaki Center')
+    .trim();
+}
+
 export default function CustomerApp() {
   const t = useT();
   const cfg = useCustomerAppConfig();
@@ -937,7 +946,7 @@ const displayAddress = deliveryAddress
         */}
 
         {/* Free-delivery rail */}
-        {!isSearching && selectedCategory === 'all' && freeDeliveryStores.length > 0 && (
+        {!isSearching && selectedCategory === 'all' && freeDeliveryStores.length >= 2 && (
           <section className="pt-4">
             <div className="px-4 mb-3">
               <h2 className="font-heading font-extrabold text-[20px] c-ink tracking-tight">
@@ -991,7 +1000,7 @@ const displayAddress = deliveryAddress
                           )}
                         </div>
                       </div>
-                      <div className="text-[13px] font-extrabold c-ink truncate">{store.name}</div>
+                      <div className="text-[13px] font-extrabold c-ink truncate">{prettyStoreName(store.name)}</div>
                       <div className="flex items-center gap-1 mt-0.5 text-[11px] c-soft">
                         <span>{etaLow}–{etaHigh} {t('customer.min')}</span>
                       </div>
@@ -1338,7 +1347,7 @@ const displayAddress = deliveryAddress
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
                           <h3 className={`font-heading font-extrabold text-[16px] c-ink truncate leading-tight ${open ? '' : 'opacity-60'}`}>
-                            {store.name}
+                            {prettyStoreName(store.name)}
                           </h3>
                           {store.tagline && (
                             <p className={`text-[12px] c-soft mt-0.5 truncate ${open ? '' : 'opacity-60'}`}>{store.tagline}</p>
