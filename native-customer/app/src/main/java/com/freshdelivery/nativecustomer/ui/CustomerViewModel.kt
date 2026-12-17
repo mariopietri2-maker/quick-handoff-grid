@@ -263,6 +263,8 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
     private var searchJob: Job? = null
     private var gameShowUntilMs = 0L
     /** Full store list for local search when the network query is empty/fails. */
+    /** Last order waiting for Stripe — survives trackingOrder being cleared. */
+    private var pendingPayOrderId: String? = null
     private var storesCacheAtMs: Long = 0L
     private var allStoresCache: List<StoreRow> = emptyList()
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
@@ -1738,6 +1740,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                 openCardPaymentInBrowser(orderId)
                 return@launch
             }
+            pendingPayOrderId = orderId
             _state.value = _state.value.copy(
                 busy = true,
                 paymentSheetRequest = PaymentSheetRequest(
@@ -1757,6 +1760,10 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun onPaymentSheetResult(success: Boolean, message: String?) {
+        // Capture order id BEFORE clearing the sheet request.
+        val orderId = _state.value.paymentSheetRequest?.orderId
+            ?: pendingPayOrderId
+            ?: _state.value.trackingOrder?.order?.id
         clearPaymentSheetRequest()
         _state.value = _state.value.copy(busy = false)
         if (success) {
@@ -1765,17 +1772,24 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                 info = "Πληρώθηκε ✓ — στέλνουμε την παραγγελία στο κατάστημα…",
                 busy = true,
             )
-            val orderId = _state.value.trackingOrder?.order?.id
             viewModelScope.launch {
                 if (!orderId.isNullOrBlank()) {
-                    repeat(4) {
+                    var confirmed = false
+                    repeat(8) {
                         val ok = runCatching { repo.confirmCardPayment(orderId) }.getOrDefault(false)
                         refreshOrders()
                         val stillPending = _state.value.orders.any {
                             it.order.id == orderId && it.order.status == "pending"
                         }
-                        if (ok && !stillPending) return@launch
-                        kotlinx.coroutines.delay(700)
+                        if (ok && !stillPending) {
+                            confirmed = true
+                            pendingPayOrderId = null
+                            return@launch
+                        }
+                        kotlinx.coroutines.delay(900)
+                    }
+                    if (!confirmed) {
+                        android.util.Log.w("PaySheet", "confirm slow for $orderId")
                     }
                 }
                 refreshSavedCards()

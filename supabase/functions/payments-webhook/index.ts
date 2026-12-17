@@ -99,6 +99,7 @@ async function markOrderPaid(
     .from("orders")
     .update({
       status: "placed",
+      payment_status: "paid",
       paid_amount_cents: paidCents ?? expected,
       ...(paymentIntentId ? { stripe_payment_intent_id: paymentIntentId } : {}),
     })
