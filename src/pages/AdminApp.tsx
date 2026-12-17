@@ -492,7 +492,7 @@ export default function AdminApp() {
     switch (activeSection) {
       case 'overview':
       case 'overview_legacy':
-        return <AdminDashboard orders={orders.data ?? []} profiles={profiles.data ?? []} driverStates={driverStates.data ?? []} driverLocations={driverLocations.data ?? []} driverWallets={driverWallets.data ?? []} storeWallets={storeWallets.data ?? []} onNavigate={setActiveSection} />;
+        return <AdminDashboard orders={orders.data ?? []} profiles={profiles.data ?? []} stores={stores.data ?? []} driverStates={driverStates.data ?? []} driverLocations={driverLocations.data ?? []} driverWallets={driverWallets.data ?? []} storeWallets={storeWallets.data ?? []} onNavigate={setActiveSection} />;
       case 'capacity':
         return <CapacityPanel onNavigate={setActiveSection} />;
       case 'live_ops':
@@ -932,7 +932,7 @@ function OrdersSection({ orders, profiles, drivers, statusColors, statusLabels, 
           <table className="admin-table">
             <thead>
               <tr>
-                <th>ID</th><th>Πελάτης</th><th>Κατάσταση</th><th>Οδηγός</th>
+                <th>ID</th><th>Πελάτης</th><th>Πληρωμή</th><th>Κατάσταση</th><th>Οδηγός</th>
                 <th className="text-right">Σύνολο</th><th>Ημερομηνία</th><th>Ενέργειες</th>
               </tr>
             </thead>
@@ -943,6 +943,10 @@ function OrdersSection({ orders, profiles, drivers, statusColors, statusLabels, 
                   <td className="text-[12px]">
                     <div className="font-medium">{byUser[order.customer_id]?.full_name || 'Άγνωστος'}</div>
                     <div className="text-[10.5px] text-muted-foreground">{byUser[order.customer_id]?.email || order.customer_phone || ''}</div>
+                  </td>
+                  <td className="text-[11px]">
+                    <div>{order.payment_method === 'card' ? 'Κάρτα' : order.payment_method === 'cash' ? 'Μετρητά' : order.payment_method || '—'}</div>
+                    <div className="text-[10px] text-muted-foreground">{order.payment_status || (order.status === 'pending' && order.payment_method === 'card' ? 'εκκρεμεί' : '')}</div>
                   </td>
                   <td>
                     <span className={`admin-pill ${statusColors[order.status] ?? ''}`}>

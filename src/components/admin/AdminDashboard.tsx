@@ -17,6 +17,7 @@ interface Props {
   driverLocations?: any[];
   driverWallets?: any[];
   storeWallets?: any[];
+  stores?: any[];
   onNavigate?: (tab: string) => void;
 }
 
@@ -116,7 +117,7 @@ function Ring(props: { pct: number; value: string; label: string; sub: string; c
 }
 
 export default function AdminDashboard(props: Props) {
-  const { orders, profiles, driverStates = [], driverLocations = [], driverWallets = [], storeWallets = [] } = props;
+  const { orders, profiles, driverStates = [], driverLocations = [], driverWallets = [], storeWallets = [], stores = [] } = props;
   const [span, setSpan] = useState<'today' | '7d' | '30d'>('today');
 
   const { data: treasuryBal } = useQuery({
@@ -187,6 +188,29 @@ export default function AdminDashboard(props: Props) {
 
   return (
     <div className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="rounded-xl border bg-card p-3">
+          <div className="text-[11px] font-semibold text-muted-foreground">Καταστήματα</div>
+          <div className="mt-1 flex items-baseline gap-3">
+            <span className="text-lg font-bold text-emerald-600">{stores.filter((s: any) => s.status_override === 'open').length}</span>
+            <span className="text-xs text-muted-foreground">ανοιχτά</span>
+            <span className="text-lg font-bold text-red-600">{stores.filter((s: any) => s.status_override === 'closed').length}</span>
+            <span className="text-xs text-muted-foreground">κλειστά</span>
+          </div>
+        </div>
+        <div className="rounded-xl border bg-card p-3">
+          <div className="text-[11px] font-semibold text-muted-foreground">Αποτυχημένες κάρτες (σήμερα)</div>
+          <div className="mt-1 text-lg font-bold text-orange-600">
+            {orders.filter((o: any) => o.payment_method === 'card' && o.status === 'cancelled' && o.payment_status !== 'paid' && new Date(o.created_at).toDateString() === new Date().toDateString()).length}
+          </div>
+        </div>
+        <div className="rounded-xl border bg-card p-3">
+          <div className="text-[11px] font-semibold text-muted-foreground">Εκκρεμείς κάρτες</div>
+          <div className="mt-1 text-lg font-bold text-yellow-600">
+            {orders.filter((o: any) => o.payment_method === 'card' && o.status === 'pending').length}
+          </div>
+        </div>
+      </div>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-extrabold tracking-tight">Καλησπέρα 👋</h1>
