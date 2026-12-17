@@ -34,10 +34,31 @@ Deno.serve(async (req) => {
 
   const payload = await req.json().catch(() => ({}));
 
+  const NTFY_EVENT_ALLOWLIST = new Set([
+    "support_ticket",
+    "support_message",
+    "new_order",
+    "stuck_order",
+    "payment_amount_mismatch",
+    "webhook_error",
+    "card_refund_failed",
+    "poll_failed",
+    "status_push_failed",
+  ]);
+  const eventType = typeof payload?.event_type === "string" ? payload.event_type : "";
+  const severity = typeof payload?.severity === "string" ? payload.severity : "";
+  const allowed =
+    NTFY_EVENT_ALLOWLIST.has(eventType) ||
+    severity === "error" ||
+    severity === "critical" ||
+    (!eventType && typeof payload?.text === "string");
+  if (!allowed) {
+    return json({ ok: true, skipped: true, reason: "not_owner_priority", event_type: eventType });
+  }
+
   // Accept both slack-style ({text}) and structured webhook payloads.
   let title = typeof payload?.title === "string" ? payload.title : "";
   const body = typeof payload?.body === "string" ? payload.body : "";
-  const severity = typeof payload?.severity === "string" ? payload.severity : "";
   let text = typeof payload?.text === "string" ? payload.text : "";
 
   if (!text && title) text = body ? `${title} \u2014 ${body}` : title;
@@ -53,8 +74,6 @@ Deno.serve(async (req) => {
     title = m ? m[1].slice(0, 80) : "fresh2go Alert";
   }
 
-  // HTTP header values must stay within ISO-8859-1 \u2014 strip anything wider
-  // (Greek/em-dash/emoji are fine in the ntfy *body*, never in headers).
   const safeTitle = title.replace(/[^\x20-\x7E]/g, "").trim().slice(0, 110) || "fresh2go Alert";
 
   const prio =
