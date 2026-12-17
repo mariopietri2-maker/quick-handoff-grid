@@ -1,90 +1,79 @@
 /**
- * process-refunds — drain pending card refunds and create a Stripe refund for
- * the charge back to the customer's card.
+ * process-refunds — drain `refunds` rows with status='pending' and refund the
+ * original Stripe charge back to the customer's card.
  *
- * The refunds row was enqueued by `refund_order(..., 'original')` or auto-cancel.
- * Unpaid PaymentIntents are marked complete with no Stripe call.
+ * The refunds row was enqueued by `refund_order(..., 'original_payment')`.
+ * Claims are FOR UPDATE SKIP LOCKED so overlapping drains cannot double-refund,
+ * and each Stripe call uses an idempotency key derived from the refund id.
+ *
+ * Secrets:
+ *   STRIPE_SANDBOX_API_KEY / STRIPE_LIVE_API_KEY (required)
+ *   CRON_SECRET (required for cron auth)
+ *
+ * Auth: CRON_SECRET or service-role bearer.
  */
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
-import { corsHeaders } from "../_shared/cors.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.101.1";
+import { hasCronSecret } from "../_shared/auth.ts";
+import { type StripeEnv, createStripeClient } from "../_shared/stripe.ts";
 import { enqueueAlert } from "../_shared/alerts.ts";
 
-function createStripeClient(env: Record<string, string>) {
-  const key = env.STRIPE_SECRET_KEY ?? Deno.env.get("STRIPE_SECRET_KEY") ?? "";
-  return {
-    paymentIntents: {
-      retrieve: async (id: string) => {
-        const res = await fetch(`https://api.stripe.com/v1/payment_intents/${id}`, {
-          headers: { Authorization: `Bearer ${key}` },
-        });
-        if (!res.ok) throw new Error(await res.text());
-        return res.json();
-      },
-    },
-    refunds: {
-      create: async (
-        body: Record<string, unknown>,
-        opts?: { idempotencyKey?: string },
-      ) => {
-        const form = new URLSearchParams();
-        for (const [k, v] of Object.entries(body)) {
-          if (v == null) continue;
-          if (typeof v === "object") {
-            for (const [mk, mv] of Object.entries(v as Record<string, unknown>)) {
-              form.set(`${k}[${mk}]`, String(mv));
-            }
-          } else {
-            form.set(k, String(v));
-          }
-        }
-        const res = await fetch("https://api.stripe.com/v1/refunds", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${key}`,
-            "Content-Type": "application/x-www-form-urlencoded",
-            ...(opts?.idempotencyKey ? { "Idempotency-Key": opts.idempotencyKey } : {}),
-          },
-          body: form,
-        });
-        if (!res.ok) throw new Error(await res.text());
-        return res.json();
-      },
-    },
-  };
-}
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type, x-cron-secret",
+};
+
+type RefundRow = {
+  id: string;
+  order_id: string;
+  amount: string | number;
+  stripe_payment_intent_id: string;
+  stripe_env: string | null;
+  attempts: number;
+};
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  const auth = req.headers.get("Authorization") ?? "";
+  const bearer = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  const isService = Boolean(serviceKey) && bearer === serviceKey;
+  if (!hasCronSecret(req) && !isService) {
+    return json({ error: "unauthorized" }, 401);
+  }
+
   const admin = createClient(
-    Deno.env.get("SUPABASE_URL") ?? "",
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+    Deno.env.get("SUPABASE_URL")!,
+    serviceKey || Deno.env.get("SUPABASE_ANON_KEY")!,
   );
 
-  const { data: pending, error } = await admin.rpc("claim_pending_refunds", { p_limit: 20 });
+  const body = await req.json().catch(() => ({}));
+  const limit = Math.min(Number(body.limit ?? 10), 50);
+
+  const { data: pending, error } = await admin.rpc("claim_pending_card_refunds", {
+    p_limit: limit,
+  });
   if (error) return json({ error: error.message }, 500);
 
-  const rows = (pending ?? []) as Array<{
-    id: string;
-    order_id: string;
-    stripe_payment_intent_id: string;
-    amount: number;
-    attempts: number;
-  }>;
+  const rows = (pending ?? []) as RefundRow[];
+  if (rows.length === 0) return json({ ok: true, drained: 0, processed: 0 });
 
   let processed = 0;
   const errors: string[] = [];
-  const env = Deno.env.toObject();
 
   for (const row of rows) {
     try {
+      const env: StripeEnv = row.stripe_env === "sandbox" ? "sandbox" : "live";
       const cents = Math.round(Number(row.amount) * 100);
       if (!row.stripe_payment_intent_id || cents <= 0) {
-        await complete(admin, row.id, null, false, "invalid refund row");
+        await complete(admin, row.id, null, false, "Missing payment intent or invalid amount");
+        errors.push("invalid row");
         continue;
       }
 
       const stripe = createStripeClient(env);
+      // Skip if the PaymentIntent was never paid (no charge to refund).
       const pi = await stripe.paymentIntents.retrieve(row.stripe_payment_intent_id);
       if (pi.status !== "succeeded" && !pi.latest_charge) {
         await complete(admin, row.id, null, false, "PaymentIntent was never charged — nothing to refund");
@@ -113,6 +102,7 @@ Deno.serve(async (req) => {
           .update({ status: "pending", failure_message: msg.slice(0, 500) })
           .eq("id", row.id);
       }
+      // Skip ntfy for unpaid / never-charged PIs (not a real money problem)
       const quiet = /never charged|requires_payment_method|cannot be refunded|nothing to refund/i.test(msg);
       if (!quiet) {
         await enqueueAlert(admin, {
