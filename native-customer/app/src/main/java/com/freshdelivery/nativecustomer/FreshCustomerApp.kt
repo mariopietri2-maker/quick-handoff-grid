@@ -6,6 +6,6 @@ import com.freshdelivery.nativecustomer.data.SupabaseModule
 class FreshCustomerApp : Application() {
     override fun onCreate() {
         super.onCreate()
-        SupabaseModule.client
+        SupabaseModule.init(this)
     }
 }
