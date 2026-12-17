@@ -136,6 +136,17 @@ export const NAV_SECTIONS = [
   },
 ];
 
+export function findParentSection(activeSection: string): string {
+  const section = NAV_SECTIONS.find(
+    (item) => item.id === activeSection || item.tabs.some((tab) => tab.id === activeSection),
+  );
+  return section?.id ?? 'dashboard';
+}
+
+export function getTabsForSection(parentSection: string) {
+  return NAV_SECTIONS.find((item) => item.id === parentSection)?.tabs ?? [];
+}
+
 function SidebarBody({
   activeSection, onSectionChange, pendingTickets = 0,
   collapsed, setCollapsed, isMobile,
