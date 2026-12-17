@@ -134,8 +134,7 @@ export const NAV_SECTIONS = [
       { id: 'aade_compliance', label: 'ΑΑΔΕ / myDATA' },
     ],
   },
-];;
-}
+];
 
 function SidebarBody({
   activeSection, onSectionChange, pendingTickets = 0,
