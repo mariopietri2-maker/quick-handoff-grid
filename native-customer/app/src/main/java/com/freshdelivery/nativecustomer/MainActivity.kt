@@ -90,10 +90,8 @@ class MainActivity : ComponentActivity() {
                             ),
                         )
                     }
-                    // Apple Pay + Klarna/Link when Stripe enables them
-                    runCatching {
-                        configBuilder.allowsDelayedPaymentMethods(true)
-                    }
+                    // Keep the sheet focused: Google Pay + cards only (Wolt-style, fewer distractions).
+                    // Delayed methods (Klarna, etc.) add extra steps and fail more often on Android.
                     val config = configBuilder.build()
                     if (req.orderId == "setup") {
                         paymentSheet.presentWithSetupIntent(req.clientSecret, config)

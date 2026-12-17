@@ -1718,7 +1718,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
     private fun launchNativePaymentSheet(orderId: String) {
         viewModelScope.launch {
             _state.value = _state.value.copy(busy = true, error = null, info = "Άνοιγμα πληρωμής…")
-            kotlinx.coroutines.delay(400)
+            // No artificial delay — open the sheet as soon as the PaymentIntent is ready (Wolt-style).
             var lastErr: String? = null
             var payload: com.freshdelivery.nativecustomer.data.PaymentSheetPayload? = null
             repeat(3) { attempt ->

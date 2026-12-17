@@ -2858,7 +2858,8 @@ item {
                         else -> "Μετρητά"
                     }
                     val methodSub = when (state.paymentMethod) {
-                        "card", "viva" -> "Θα χρεωθείτε $amt"
+                        "card" -> "Google Pay · κάρτα · $amt"
+                        "viva" -> "Θα χρεωθείτε $amt"
                         else -> "Πληρωμή στον διανομέα"
                     }
                     Surface(
@@ -3133,13 +3134,14 @@ item {
                 address.isNotBlank() &&
                 pinned &&
                 minOk
+            val amtLabel = "€" + "%.2f".format(state.grandTotal)
             val placeLabel = when {
                 state.cart.isEmpty() -> "Το καλάθι είναι άδειο"
                 state.isOffline -> "Χωρίς σύνδεση — δοκίμασε ξανά"
                 address.isBlank() -> "Πρόσθεσε διεύθυνση παράδοσης"
                 !pinned -> "Επίλεξε σημείο στον χάρτη / εύρεση"
                 !minOk -> "Ακόμα €" + "%.2f".format(cartMinSticky - state.cartSubtotal) + " για ελάχιστη"
-                else -> if (state.paymentMethod == "card") "Πλήρωσε με Google Pay · €" + "%.2f".format(state.grandTotal) else "Παράγγειλε · €" + "%.2f".format(state.grandTotal)
+                else -> if (state.paymentMethod == "card") "Πλήρωσε $amtLabel" else "Παράγγειλε $amtLabel"
             }
             Column(
                 Modifier
