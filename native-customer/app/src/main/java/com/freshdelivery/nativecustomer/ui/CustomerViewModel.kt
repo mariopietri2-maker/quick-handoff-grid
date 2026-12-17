@@ -1580,9 +1580,25 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }.onFailure { e ->
                 val raw = e.message.orEmpty()
-                val msg = if (raw.contains("Store is closed", ignoreCase = true)) {
-                    "Το κατάστημα είναι κλειστό — δοκίμασε όταν ανοίξει"
-                } else raw.ifBlank { "Αποτυχία παραγγελίας" }
+                val msg = when {
+                    raw.contains("Store is closed", ignoreCase = true) ->
+                        "Το κατάστημα είναι κλειστό — δοκίμασε όταν ανοίξει"
+                    raw.contains("ενεργή παραγγελία", ignoreCase = true) ->
+                        "Έχεις ήδη μία ενεργή παραγγελία. Ολοκλήρωσέ την πρώτα."
+                    raw.contains("Ελάχιστη", ignoreCase = true) -> raw.substringBefore("URL:").trim()
+                    raw.contains("7 km", ignoreCase = true) ->
+                        "Η διεύθυνση είναι πολύ μακριά από το κατάστημα."
+                    raw.contains("ζώνη", ignoreCase = true) ->
+                        "Η διεύθυνση είναι εκτός ζώνης παράδοσης."
+                    else -> {
+                        // Never show raw HTTP/JWT to the customer.
+                        val clean = raw.substringBefore("URL:").substringBefore("Headers:").trim()
+                        if (clean.length in 1..180 && !clean.contains("Bearer") && !clean.contains("eyJ"))
+                            clean
+                        else
+                            "Αποτυχία παραγγελίας. Δοκίμασε ξανά."
+                    }
+                }
                 _state.value = _state.value.copy(busy = false, error = msg)
                 scheduleBannerClear()
             }
