@@ -1601,6 +1601,9 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 _state.value = _state.value.copy(busy = false, error = msg)
+                viewModelScope.launch {
+                    runCatching { repo.reportPaymentTrace("place_order_failed", null, false, msg) }
+                }
                 scheduleBannerClear()
             }
         }

@@ -3126,14 +3126,17 @@ item {
 
         // Sticky place-order bar — sits above system nav (gesture / 3-button)
         if (state.cart.isNotEmpty()) {
-            val cartMinSticky = (state.stores.find { it.id == state.cartStoreId } ?: state.selectedStore)?.min_order_amount ?: 0.0
+            val cartStoreSticky = state.stores.find { it.id == state.cartStoreId } ?: state.selectedStore
+            val cartMinSticky = cartStoreSticky?.min_order_amount ?: 0.0
             val pinned = state.deliveryLat != null && state.deliveryLng != null
             val minOk = cartMinSticky <= 0 || state.cartSubtotal >= cartMinSticky
+            val storeOpen = cartStoreSticky?.let { isStoreOpenNow(it) && it.status_override != "closed" && it.is_active != false } ?: false
             val canPlace = !state.busy &&
                 state.cart.isNotEmpty() &&
                 address.isNotBlank() &&
                 pinned &&
-                minOk
+                minOk &&
+                storeOpen
             val amtLabel = "€" + "%.2f".format(state.grandTotal)
             val placeLabel = when {
                 state.cart.isEmpty() -> "Το καλάθι είναι άδειο"
@@ -3141,6 +3144,7 @@ item {
                 address.isBlank() -> "Πρόσθεσε διεύθυνση παράδοσης"
                 !pinned -> "Επίλεξε σημείο στον χάρτη / εύρεση"
                 !minOk -> "Ακόμα €" + "%.2f".format(cartMinSticky - state.cartSubtotal) + " για ελάχιστη"
+                !storeOpen -> "Το κατάστημα είναι κλειστό"
                 else -> if (state.paymentMethod == "card") "Πλήρωσε $amtLabel" else "Παράγγειλε $amtLabel"
             }
             Column(

@@ -213,7 +213,7 @@ export default function AdminDashboard(props: Props) {
         </div>
         <div className="mt-1 text-xs text-muted-foreground">
           Τελευταία παραγγελία: {orderHealth?.last_order_at ? new Date(orderHealth.last_order_at).toLocaleString('el-GR') : 'καμία'}
-          {orderHealth?.recent_errors?.length ? ` · ${orderHealth.recent_errors.length} σφάλματα 24ω` : ''}
+          {orderHealth?.recent_errors?.length ? ` · ${orderHealth.recent_errors.length} σφάλματα 24ω` : ' · χωρίς σφάλματα'}
         </div>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
