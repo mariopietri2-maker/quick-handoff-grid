@@ -33,6 +33,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Ship gate — order path must be healthy
+        run: |
+          set -euo pipefail
+          ANON="${SUPABASE_ANON_KEY:-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9qa2Vzc3BnaHlxbWptdXB5YnZhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ1MzgwMzMsImV4cCI6MjEwMDExNDAzM30.aynpavzUkC4ZJqKp5lBvDMtFE1xoyAABe0kXjNaDCWk}"
+          URL="https://ojkesspghyqmjmupybva.supabase.co/rest/v1/rpc/order_ship_gate"
+          BODY=$(curl -fsS -X POST "$URL"             -H "apikey: $ANON"             -H "Authorization: Bearer $ANON"             -H "Content-Type: application/json"             -d '{}')
+          echo "Ship gate: $BODY"
+          OK=$(python3 -c 'import json,sys; print("yes" if json.loads(sys.argv[1]).get("ok") else "no")' "$BODY")
+          if [ "$OK" != "yes" ]; then
+            echo "::error::Ship gate failed — do not upload this AAB. $BODY"
+            exit 1
+          fi
+          echo "Ship gate passed. Safe to build."
+
       - name: Apply receipt notes dedupe (kitchen ticket)
         run: |
           python3 scripts/patch_receipt_notes_dedupe.py || true
