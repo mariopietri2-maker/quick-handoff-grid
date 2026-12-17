@@ -680,12 +680,24 @@ class CustomerRepository(
                 put(
                     "p_items",
                     buildJsonArray {
-                        items.forEach { add(
-                            buildJsonObject {
-                                put("menu_item_id", it.menuItemId)
-                                put("quantity", it.quantity)
-                            },
-                        ) }
+                        items.forEach { line ->
+                            add(
+                                buildJsonObject {
+                                    put("menu_item_id", line.menuItemId)
+                                    put("quantity", line.quantity)
+                                    if (line.modifierOptionNames.isNotEmpty()) {
+                                        put(
+                                            "modifiers",
+                                            buildJsonArray {
+                                                line.modifierOptionNames.forEach { name ->
+                                                    add(buildJsonObject { put("option_name", name) })
+                                                }
+                                            },
+                                        )
+                                    }
+                                },
+                            )
+                        }
                     },
                 )
                 put("p_delivery_address", deliveryAddress)

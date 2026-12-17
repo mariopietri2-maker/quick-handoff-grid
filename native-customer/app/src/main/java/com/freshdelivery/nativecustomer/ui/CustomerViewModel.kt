@@ -998,6 +998,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                     quantity = 1,
                     modifierLabel = label,
                     selectedModifierIds = keyIds,
+                    modifierOptionNames = selected.map { it.option_name },
                 ),
             )
         }
