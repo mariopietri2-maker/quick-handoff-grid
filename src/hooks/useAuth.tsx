@@ -64,12 +64,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const roleList = (roles ?? []).map((r: UserRoleRow) => r.role);
     setIsAdmin(roleList.includes('admin'));
     setIsSupport(roleList.includes('support'));
-    // Store role can live in user_roles OR profiles.role (legacy / admin edits)
     setIsStore(roleList.includes('store') || data?.role === 'store');
     setIsM(roleList.includes('m') || data?.role === 'm');
   };
 
-  /** Customer app → customer role, Driver app → driver role (Capacitor appId aware). */
   const applyShellRole = async (userId: string) => {
     try {
       await syncRoleForMobileShell();
@@ -80,7 +78,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
-    // Warm flavor cache early (native appId).
     void resolveMobileFlavor();
 
     supabase.auth.getSession().then(async ({ data: { session: existing } }) => {
@@ -93,8 +90,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     });
 
-    // onAuthStateChange must NOT await Supabase calls directly inside the
-    // callback — that deadlocks while the SDK commits the auth token.
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (_event, nextSession) => {
         setSession(nextSession);
@@ -116,7 +111,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     );
 
-    return () => subscription.unsubscribe();
+    // Recover session when returning to the tab (mobile browser / PWA).
+    const onVis = () => {
+      if (document.visibilityState === 'visible') {
+        void supabase.auth.getSession().then(({ data }) => {
+          if (data.session) {
+            setSession(data.session);
+            setUser(data.session.user);
+          }
+        });
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
+
+    return () => {
+      subscription.unsubscribe();
+      document.removeEventListener('visibilitychange', onVis);
+    };
   }, []);
 
   const signIn = async (email: string, password: string) => {
@@ -128,7 +139,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
 
     let { error } = await attempt();
-    // Capacitor / flaky mobile networks often surface a raw TypeError "Failed to fetch"
     if (error && /failed to fetch|networkerror|load failed|fetch/i.test(error.message || '')) {
       await new Promise((r) => setTimeout(r, 450));
       ({ error } = await attempt());
@@ -140,7 +150,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         ),
       };
     }
-    // Role sync runs via onAuthStateChange → applyShellRole.
     return { error: error as Error | null };
   };
 
@@ -158,7 +167,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
     });
 
-    // Account already exists → try signing in with the same password.
     if (error) {
       const msg = (error.message || '').toLowerCase();
       if (msg.includes('already registered') || msg.includes('already been registered') || msg.includes('user already')) {
@@ -176,8 +184,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return { error: error as Error, session: null };
     }
 
-    // Autoconfirm should return a session; if not, sign in immediately so the
-    // user is never stuck on "check your email" / invalid credentials.
     let session = data.session;
     if (!session) {
       const { data: loginData, error: loginError } = await supabase.auth.signInWithPassword({
@@ -191,7 +197,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     if (session?.user) {
-      // Assign role from shell: customer app → customer, driver app → driver.
       await applyShellRole(session.user.id);
     }
 
