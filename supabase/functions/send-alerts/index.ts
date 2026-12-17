@@ -1,52 +1,44 @@
 /**
  * send-alerts — drain alert_outbox and deliver to a webhook (Slack or generic).
+ * Owner ntfy only receives: support, new orders, real problems.
  *
  * Secrets:
- *   ALERT_WEBHOOK_URL (required — a Slack incoming-webhook URL or any JSON
- *     endpoint; channel='slack' rows use a Slack `text` payload, 'webhook'
- *     rows use a structured JSON payload)
- *   CRON_SECRET (required for cron auth)
- *
- * Auth: CRON_SECRET or service-role bearer.
+ *   ALERT_WEBHOOK_URL (required — Slack incoming-webhook or send-alerts-relay URL)
  */
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.101.1";
-import { hasCronSecret } from "../_shared/auth.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, x-cron-secret",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
 type AlertRow = {
   id: string;
-  channel: string;
   event_type: string;
   severity: string;
   title: string;
   body: string | null;
   data: Record<string, unknown> | null;
+  channel: string | null;
 };
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-  const auth = req.headers.get("Authorization") ?? "";
-  const bearer = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
-  const isService = Boolean(serviceKey) && bearer === serviceKey;
-  if (!hasCronSecret(req) && !isService) {
-    return json({ error: "unauthorized" }, 401);
-  }
-
   const admin = createClient(
-    Deno.env.get("SUPABASE_URL")!,
-    serviceKey || Deno.env.get("SUPABASE_ANON_KEY")!,
+    Deno.env.get("SUPABASE_URL") ?? "",
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
   );
 
   const webhookUrl = Deno.env.get("ALERT_WEBHOOK_URL");
   if (!webhookUrl) {
-    // Not configured — mark pending rows as terminal so the queue doesn't grow.
     const { data: pending } = await admin.rpc("claim_alert_outbox", { p_limit: 50 });
     for (const row of (pending ?? []) as AlertRow[]) {
       await admin.rpc("complete_alert_send", {
@@ -67,11 +59,37 @@ Deno.serve(async (req) => {
   const rows = (pending ?? []) as AlertRow[];
   if (rows.length === 0) return json({ ok: true, drained: 0, sent: 0 });
 
+  // Owner ntfy: only support, new orders, and real problems (not store-open spam, poll_ok, etc.)
+  const NTFY_EVENT_ALLOWLIST = new Set([
+    "support_ticket",
+    "support_message",
+    "new_order",
+    "stuck_order",
+    "payment_amount_mismatch",
+    "webhook_error",
+    "card_refund_failed",
+    "poll_failed",
+    "status_push_failed",
+  ]);
+  function shouldNotifyOwner(row: AlertRow): boolean {
+    if (NTFY_EVENT_ALLOWLIST.has(row.event_type)) return true;
+    if (row.severity === "error" || row.severity === "critical") return true;
+    return false;
+  }
+
   let sent = 0;
   const errors: string[] = [];
 
   for (const row of rows) {
     try {
+      if (!shouldNotifyOwner(row)) {
+        await admin.rpc("complete_alert_send", {
+          p_id: row.id,
+          p_succeeded: true,
+          p_error: "skipped_not_owner_priority",
+        });
+        continue;
+      }
       const payload = row.channel === "slack" ? slackPayload(row) : webhookPayload(row);
       const res = await fetch(webhookUrl, {
         method: "POST",
@@ -127,11 +145,4 @@ function slackPayload(row: AlertRow) {
       row.body ? ` — ${row.body}` : ""
     }`,
   };
-}
-
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
 }
