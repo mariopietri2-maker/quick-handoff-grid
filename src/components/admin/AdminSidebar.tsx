@@ -134,7 +134,19 @@ export const NAV_SECTIONS = [
       { id: 'aade_compliance', label: 'ΑΑΔΕ / myDATA' },
     ],
   },
-];;
+] as const;
+
+/** Map any sub-tab id back to its parent section id (for highlighting). */
+export function findParentSection(tabId: string): string {
+  for (const sec of NAV_SECTIONS) {
+    if (sec.tabs.some(t => t.id === tabId)) return sec.id;
+  }
+  return 'dashboard';
+}
+
+/** Get tab list for a given parent section id. */
+export function getTabsForSection(sectionId: string) {
+  return NAV_SECTIONS.find(s => s.id === sectionId)?.tabs ?? [];
 }
 
 function SidebarBody({
