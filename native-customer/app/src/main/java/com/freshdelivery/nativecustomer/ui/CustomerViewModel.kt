@@ -1733,6 +1733,9 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             }
             val p = payload
             if (p == null || p.publishableKey.isBlank() || p.paymentIntentClientSecret.isBlank()) {
+                viewModelScope.launch {
+                    repo.reportPaymentTrace("sheet_create_failed", orderId, false, lastErr)
+                }
                 _state.value = _state.value.copy(
                     busy = false,
                     error = friendlyEdgeError(lastErr) + " Πάτα «Πλήρωσε» στις παραγγελίες για νέα προσπάθεια.",
@@ -1741,6 +1744,9 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             pendingPayOrderId = orderId
+            viewModelScope.launch {
+                repo.reportPaymentTrace("sheet_opened", orderId, true, null)
+            }
             _state.value = _state.value.copy(
                 busy = true,
                 paymentSheetRequest = PaymentSheetRequest(
@@ -1766,6 +1772,14 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             ?: _state.value.trackingOrder?.order?.id
         clearPaymentSheetRequest()
         _state.value = _state.value.copy(busy = false)
+        viewModelScope.launch {
+            repo.reportPaymentTrace(
+                if (success) "sheet_completed" else "sheet_failed",
+                orderId,
+                success,
+                message,
+            )
+        }
         if (success) {
             refreshSavedCards()
             _state.value = _state.value.copy(
@@ -1790,6 +1804,9 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     if (!confirmed) {
                         android.util.Log.w("PaySheet", "confirm slow for $orderId")
+                        repo.reportPaymentTrace("confirm_failed", orderId, false, "confirm retries exhausted")
+                    } else {
+                        repo.reportPaymentTrace("confirm_ok", orderId, true, null)
                     }
                 }
                 refreshSavedCards()

@@ -620,6 +620,43 @@ class CustomerRepository(
         }
     }
 
+    /**
+     * Trace card payment steps so admins can see why a customer failed.
+     * Writes to app_client_events (always) and app_errors (on failure).
+     */
+    suspend fun reportPaymentTrace(
+        step: String,
+        orderId: String?,
+        ok: Boolean,
+        detail: String? = null,
+        extra: Map<String, String> = emptyMap(),
+    ) {
+        val props = buildMap {
+            put("step", step)
+            put("ok", ok.toString())
+            if (!orderId.isNullOrBlank()) put("order_id", orderId.take(12))
+            if (!detail.isNullOrBlank()) put("detail", detail.take(200))
+            putAll(extra)
+        }
+        logClientEvent(if (ok) "card_pay_ok" else "card_pay_fail", props)
+        if (!ok) {
+            runCatching {
+                val uid = client.auth.currentSessionOrNull()?.user?.id
+                client.from("app_errors").insert(
+                    buildJsonObject {
+                        put("app", "customer")
+                        if (uid != null) put("user_id", uid)
+                        put("message", "card_pay: $step")
+                        put("context", buildString {
+                            append(detail ?: "")
+                            if (!orderId.isNullOrBlank()) append(" order=").append(orderId.take(12))
+                        }.take(500))
+                    },
+                )
+            }
+        }
+    }
+
     suspend fun placeOrder(
         storeId: String,
         items: List<CartLine>,
