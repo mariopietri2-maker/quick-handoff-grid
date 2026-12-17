@@ -1,5 +1,5 @@
 import {
-  LayoutDashboard, ShoppingBag, Store, Users, UserRound, Wallet, Settings2,
+  LayoutDashboard, ShoppingBag, Store, Users, UserRound, Wallet, Settings2, Settings,
   ChevronLeft, ChevronRight, LogOut, Shield, UserCircle, Repeat, Bike, ShoppingCart,
 } from 'lucide-react';
 import { Logo } from '@/components/brand/Logo';
@@ -37,7 +37,7 @@ export const NAV_SECTIONS = [
     tabs: [
       { id: 'overview', label: 'Ζωντανή λειτουργία' },
       { id: 'analytics', label: 'Αναλυτικά' },
-      { id: 'alerts', label: '🔔 Προβλήματα' },
+      { id: 'alerts', label: 'Προβλήματα' },
     ],
   },
   {
@@ -46,13 +46,11 @@ export const NAV_SECTIONS = [
     icon: ShoppingBag,
     accent: 'text-primary',
     accentBg: 'bg-primary/10',
-    defaultTab: 'delivery_control',
+    defaultTab: 'orders',
     tabs: [
-      { id: 'delivery_control', label: '🎛️ Έλεγχος παραδόσεων' },
       { id: 'orders', label: 'Ροή παραγγελιών' },
       { id: 'orders_table', label: 'Πίνακας' },
-      { id: 'external_orders', label: 'eFood / Wolt' },
-      { id: 'dispatch_debug', label: '🔧 Debug αποστολής' },
+      { id: 'delivery_control', label: 'Έλεγχος παραδόσεων' },
     ],
   },
   {
@@ -64,10 +62,9 @@ export const NAV_SECTIONS = [
     defaultTab: 'stores',
     tabs: [
       { id: 'stores', label: 'Καταστήματα' },
-      { id: 'store_registry', label: '📋 Μητρώο' },
-      { id: 'platform_mode', label: '🚚 Παράδοση Fresh2GO & ETA' },
-      { id: 'store_photos', label: '📷 Φωτογραφίες' },
-      { id: 'store_appearance', label: '🎨 Εμφάνιση' },
+      { id: 'store_registry', label: 'Μητρώο' },
+      { id: 'platform_mode', label: 'Παράδοση & ETA' },
+      { id: 'store_photos', label: 'Φωτογραφίες' },
       { id: 'promotions', label: 'Προωθήσεις' },
       { id: 'reviews', label: 'Κριτικές' },
     ],
@@ -81,12 +78,10 @@ export const NAV_SECTIONS = [
     defaultTab: 'drivers',
     tabs: [
       { id: 'drivers', label: 'Οδηγοί' },
-      { id: 'driver_registry', label: '📋 Μητρώο' },
-      { id: 'driver_approvals', label: 'Έγκριση οδηγών' },
-      { id: 'driver_messages', label: '✉️ Μηνύματα' },
-      { id: 'driver_offer_sounds', label: '🔊 Ήχοι προσφοράς' },
-      { id: 'drivers_ioannina_map', label: '🏍️ Χάρτης Ιωαννίνων' },
-      { id: 'service_zones', label: 'Ζώνες παράδοσης' },
+      { id: 'driver_registry', label: 'Μητρώο' },
+      { id: 'driver_approvals', label: 'Έγκριση' },
+      { id: 'drivers_ioannina_map', label: 'Χάρτης' },
+      { id: 'service_zones', label: 'Ζώνες' },
     ],
   },
   {
@@ -97,7 +92,7 @@ export const NAV_SECTIONS = [
     accentBg: 'bg-primary/10',
     defaultTab: 'customer_registry',
     tabs: [
-      { id: 'customer_registry', label: '📋 Μητρώο' },
+      { id: 'customer_registry', label: 'Μητρώο' },
     ],
   },
   {
@@ -106,18 +101,13 @@ export const NAV_SECTIONS = [
     icon: Wallet,
     accent: 'text-success',
     accentBg: 'bg-success/10',
-    defaultTab: 'buffer',
+    defaultTab: 'stripe_payments',
     tabs: [
-      { id: 'buffer', label: 'Buffer κινήτρων' },
-      { id: 'surge', label: 'Surge αιχμής' },
-      { id: 'refunds', label: '↩️ Επιστροφές' },
+      { id: 'stripe_payments', label: 'Stripe' },
+      { id: 'refunds', label: 'Επιστροφές' },
       { id: 'store_payables', label: 'Πληρωμές καταστημάτων' },
       { id: 'driver_payables', label: 'Πληρωμές οδηγών' },
       { id: 'pricing', label: 'Τιμολόγηση' },
-      { id: 'ai_pricing', label: '✨ Δυναμική τιμολόγηση AI' },
-      { id: 'stripe_payments', label: '💳 Stripe' },
-      { id: 'epsilon_invoicing', label: '🧾 Epsilon Τιμολόγηση' },
-      { id: 'store_billing', label: 'Χρέωση' },
       { id: 'tickets', label: 'Υποστήριξη', badgeKey: 'pendingTickets' as const },
     ],
   },
@@ -129,49 +119,18 @@ export const NAV_SECTIONS = [
     accentBg: 'bg-muted',
     defaultTab: 'settings_home',
     tabs: [
-      { id: 'settings_home', label: 'Όλες οι ρυθμίσεις' },
-      { id: 'ops_assistant', label: '🤖 Ops Assistant' },
-      { id: 'client_events', label: '📊 Client events' },
-      { id: 'app_health', label: '📱 Υγεία apps' },
+      { id: 'settings_home', label: 'Γενικά' },
       { id: 'users', label: 'Χρήστες' },
-      { id: 'call_roles', label: '👻 Ghost Stores / Riders' },
-      { id: 'store_calls', label: '📞 Κλήσεις καταστημάτων' },
+      { id: 'client_events', label: 'Συμβάντα εφαρμογής' },
+      { id: 'app_health', label: 'Υγεία εφαρμογών' },
       { id: 'admin_perms', label: 'Δικαιώματα' },
-      { id: 'support_roles', label: 'Πράκτορες support' },
-      { id: 'customer_app_config', label: '🎨 Εφαρμογή πελάτη' },
-      { id: 'ai_hero_cards', label: '✨ Κάρτες AI & κίνηση' },
-      { id: 'advertising', label: '📢 Διαφημίσεις' },
-      { id: 'aade_compliance', label: '🇬🇷 ΑΑΔΕ / myDATA' },
-      { id: 'api_connections', label: '🔗 API Συνδέσεις' },
-      { id: 'feature_flags', label: 'Διακόπτες λειτουργιών' },
-      { id: 'overrides', label: 'Παρακάμψεις λειτουργίας' },
-      { id: 'mission_control', label: '🛡️ Κέντρο ελέγχου' },
-      { id: 'system_doctor', label: '🩺 Διαγνωστικό συστήματος' },
-      { id: 'system_health', label: 'Κατάσταση συστήματος' },
-      { id: 'cloud_usage', label: '☁️ Χρήση cloud' },
-      { id: 'loyalty', label: '🎁 Πόντοι / Loyalty' },
-      { id: 'roulette-stores', label: '🎰 Ρουλέτα καταστήματα' },
-      { id: 'platform_cost', label: '💶 Κόστος πλατφόρμας' },
+      { id: 'support_roles', label: 'Support' },
       { id: 'announcements', label: 'Ανακοινώσεις' },
-      { id: 'canned_replies', label: 'Έτοιμες απαντήσεις' },
-      { id: 'audit', label: 'Αρχείο ενεργειών' },
-      { id: 'remote_actions', label: 'Απομακρυσμένες ενέργειες' },
-      { id: 'system_reset', label: '⚠ Επαναφορά συστήματος' },
+      { id: 'audit', label: 'Ιστορικό ενεργειών' },
+      { id: 'feature_flags', label: 'Διακόπτες' },
     ],
   },
-] as const;
-
-/** Map any sub-tab id back to its parent section id (for highlighting). */
-export function findParentSection(tabId: string): string {
-  for (const sec of NAV_SECTIONS) {
-    if (sec.tabs.some(t => t.id === tabId)) return sec.id;
-  }
-  return 'dashboard';
-}
-
-/** Get tab list for a given parent section id. */
-export function getTabsForSection(sectionId: string) {
-  return NAV_SECTIONS.find(s => s.id === sectionId)?.tabs ?? [];
+];;
 }
 
 function SidebarBody({
