@@ -1,6 +1,6 @@
 // Ops-alert relay: receives the payloads that send-alerts posts to
 // ALERT_WEBHOOK_URL and forwards them as push notifications to the owner's
-// phone via ntfy.sh. No third-party chat account needed.
+// phone via ntfy.sh.
 //
 // Setup secrets:
 //   ALERT_NTFY_TOPIC  e.g. fd-ops-a1b2c3d4   (subscribe in the ntfy app)
@@ -8,8 +8,6 @@
 //
 // Webhook URL form (set as ALERT_WEBHOOK_URL):
 //   https://<project>.supabase.co/functions/v1/send-alerts-relay?key=<ALERT_RELAY_KEY>
-
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -44,6 +42,7 @@ Deno.serve(async (req) => {
     "card_refund_failed",
     "poll_failed",
     "status_push_failed",
+    "daily_summary",
   ]);
   const eventType = typeof payload?.event_type === "string" ? payload.event_type : "";
   const severity = typeof payload?.severity === "string" ? payload.severity : "";
@@ -56,12 +55,11 @@ Deno.serve(async (req) => {
     return json({ ok: true, skipped: true, reason: "not_owner_priority", event_type: eventType });
   }
 
-  // Accept both slack-style ({text}) and structured webhook payloads.
   let title = typeof payload?.title === "string" ? payload.title : "";
   const body = typeof payload?.body === "string" ? payload.body : "";
   let text = typeof payload?.text === "string" ? payload.text : "";
 
-  if (!text && title) text = body ? `${title} \u2014 ${body}` : title;
+  if (!text && title) text = body ? `${title} — ${body}` : title;
   if (!text) {
     try {
       text = JSON.stringify(payload).slice(0, 800);
@@ -87,7 +85,7 @@ Deno.serve(async (req) => {
     const ntfyRes = await fetch(`https://ntfy.sh/${topic}`, {
       method: "POST",
       headers: {
-        Title: `fresh2go \u00b7 ${safeTitle}`,
+        Title: `fresh2go · ${safeTitle}`,
         Priority: prio,
         Tags: tags,
       },

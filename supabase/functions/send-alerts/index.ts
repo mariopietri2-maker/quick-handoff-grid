@@ -1,6 +1,6 @@
 /**
  * send-alerts — drain alert_outbox and deliver to a webhook (Slack or generic).
- * Owner ntfy only receives: support, new orders, real problems.
+ * Owner ntfy only receives: support, new orders, real problems, daily summary.
  *
  * Secrets:
  *   ALERT_WEBHOOK_URL (required — Slack incoming-webhook or send-alerts-relay URL)
@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
   const rows = (pending ?? []) as AlertRow[];
   if (rows.length === 0) return json({ ok: true, drained: 0, sent: 0 });
 
-  // Owner ntfy: only support, new orders, and real problems (not store-open spam, poll_ok, etc.)
+  // Owner ntfy: support, new orders, problems, daily summary
   const NTFY_EVENT_ALLOWLIST = new Set([
     "support_ticket",
     "support_message",
@@ -70,6 +70,7 @@ Deno.serve(async (req) => {
     "card_refund_failed",
     "poll_failed",
     "status_push_failed",
+    "daily_summary",
   ]);
   function shouldNotifyOwner(row: AlertRow): boolean {
     if (NTFY_EVENT_ALLOWLIST.has(row.event_type)) return true;
