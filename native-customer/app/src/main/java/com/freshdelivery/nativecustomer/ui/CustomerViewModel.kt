@@ -1,10 +1,10 @@
+package com.freshdelivery.nativecustomer.ui
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-package com.freshdelivery.nativecustomer.ui
 
 import android.app.Application
 import android.content.Context
