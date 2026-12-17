@@ -1,17 +1,4 @@
 # Build SIGNED Play Store AABs for the NATIVE (Kotlin + Compose) apps.
-# The GitHub release play-store-aabs-v1 contains Capacitor (WebView) AABs -
-# this workflow produces the true native builds, signed with the same Play
-# upload keystores already enrolled in Google Play App Signing.
-#
-# REQUIRED repo secrets (Settings > Secrets and variables > Actions):
-#   PLAY_CUSTOMER_KEYSTORE_B64  base64 of mobile-signing/fresh2go-customer-upload.jks
-#   PLAY_DRIVER_KEYSTORE_B64    base64 of mobile-signing/fresh2go-driver-upload.jks
-#   PLAY_STORE_PASSWORD         storePassword from mobile-signing/key.properties
-#   PLAY_KEY_PASSWORD           keyPassword from mobile-signing/key.properties
-#   MAPBOX_DOWNLOADS_TOKEN      (driver Mapbox Maps SDK Maven token)
-#
-# Aliases used: fresh2go-customer / fresh2go-driver (same as build-release-aabs.yml).
-
 name: Build Native Play Store AABs
 
 on:
@@ -20,11 +7,11 @@ on:
       version_code:
         description: "Android versionCode - MUST be higher than the last version in Play Console."
         required: false
-        default: "7241300"
+        default: "7241400"
       version_name:
         description: "Android versionName"
         required: false
-        default: "1.0.83"
+        default: "1.0.84"
   push:
     paths:
       - ".github/trigger-native-aab"
@@ -50,6 +37,11 @@ jobs:
         run: |
           python3 scripts/patch_receipt_notes_dedupe.py || true
           grep -n "Print base name + choices only once\|dashSplit\|buildOrderNotes" native-customer/app/src/main/java/com/freshdelivery/nativecustomer/data/CustomerRepository.kt | head -8
+
+      - name: Stay logged in (no transient session drop)
+        run: |
+          python3 scripts/patch_session_stay_logged_in.py || true
+          grep -n "lastKnownUserId\|clearSessionPrefs\|rememberUserId" native-customer/app/src/main/java/com/freshdelivery/nativecustomer/ui/CustomerViewModel.kt | head -8
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -208,8 +200,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release view native-play-aabs-v1 >/dev/null 2>&1 || \
-            gh release create native-play-aabs-v1 --title "Fresh2GO Native Play Store AABs (signed)" --notes "Native Kotlin + Compose AABs signed with the Play upload keystores. Upload each in Play Console > Internal testing or Production."
+            gh release create native-play-aabs-v1 --title "Fresh2GO Native Play Store AABs (signed)" --notes "Native Kotlin + Compose AABs signed with the Play upload keystores."
           gh release upload native-play-aabs-v1 store-bundles/*.aab --clobber
-          echo "Published to GitHub release native-play-aabs-v1:"
-          ls -lah store-bundles/
-          echo "versionCode=$VERSION_CODE versionName=$VERSION_NAME"
+          echo "Published versionCode=$VERSION_CODE versionName=$VERSION_NAME"
