@@ -58,6 +58,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.CreditCard
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.Delete
@@ -2851,8 +2852,15 @@ item {
                     Spacer(Modifier.height(8.dp))
                     val amt = "€" + "%.2f".format(state.grandTotal).replace('.', ',')
                     var showPaySheet by remember { mutableStateOf(false) }
-                    val methodLabel = if (state.paymentMethod == "card") "Google Pay / Κάρτα" else "Μετρητά"
-                    val methodSub = if (state.paymentMethod == "card") "Θα χρεωθείτε $amt" else "Πληρωμή στον διανομέα"
+                    val methodLabel = when (state.paymentMethod) {
+                        "card" -> "Google Pay / Κάρτα"
+                        "viva" -> "Viva Wallet"
+                        else -> "Μετρητά"
+                    }
+                    val methodSub = when (state.paymentMethod) {
+                        "card", "viva" -> "Θα χρεωθείτε $amt"
+                        else -> "Πληρωμή στον διανομέα"
+                    }
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = Color.White,
@@ -2905,6 +2913,26 @@ item {
                                             Text("Visa · Mastercard · Google Pay", style = MaterialTheme.typography.labelSmall, color = FreshMuted)
                                         }
                                         if (state.paymentMethod == "card") Text("✓", color = FreshGreen, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                // Viva Wallet
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        onSetPayment("viva")
+                                        showPaySheet = false
+                                    },
+                                    color = if (state.paymentMethod == "viva") FreshGreenSoft else Color.Transparent,
+                                    shape = RoundedCornerShape(12.dp),
+                                ) {
+                                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Outlined.AccountBalanceWallet, null, tint = FreshInk)
+                                        Spacer(Modifier.width(12.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text("Viva Wallet", fontWeight = FontWeight.SemiBold)
+                                            Text("Κάρτα · Google Pay · Apple Pay", style = MaterialTheme.typography.labelSmall, color = FreshMuted)
+                                        }
+                                        if (state.paymentMethod == "viva") Text("✓", color = FreshGreen, fontWeight = FontWeight.Bold)
                                     }
                                 }
                                 Spacer(Modifier.height(4.dp))

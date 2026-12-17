@@ -1,3 +1,9 @@
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 package com.freshdelivery.nativecustomer.ui
 
 import android.app.Application
@@ -1473,7 +1479,11 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                 if (store?.latitude != null && store.longitude != null && dLat != null && dLng != null) {
                     distanceKm = haversineKm(store.latitude, store.longitude, dLat, dLng)
                 }
-                val payMethod = if (s.paymentMethod == "card") "card" else "cash"
+                val payMethod = when (s.paymentMethod) {
+                    "card" -> "card"
+                    "viva" -> "viva"
+                    else -> "cash"
+                }
                 repo.placeOrder(
                     storeId = storeId,
                     items = s.cart,
@@ -1493,17 +1503,18 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                 val placed = placedId.trim().trim('"').takeIf { it.isNotBlank() }
                 val storeName = s.cartStoreName ?: store?.name
                 val wasCard = s.paymentMethod == "card"
+                val wasViva = s.paymentMethod == "viva"
                 val optimisticTrack = placed?.let { oid ->
                     OrderUi(
                         order = OrderRow(
                             id = oid,
                             store_id = storeId,
-                            status = if (wasCard) "pending" else "placed",
+                            status = if (wasCard || wasViva) "pending" else "placed",
                             delivery_address = s.deliveryAddress,
                             delivery_latitude = s.deliveryLat,
                             delivery_longitude = s.deliveryLng,
                             total_amount = s.cart.sumOf { line -> line.price * line.quantity },
-                            payment_method = if (wasCard) "card" else "cash",
+                            payment_method = if (wasCard) "card" else if (wasViva) "viva" else "cash",
                         ),
                         storeName = storeName,
                         storeLat = store?.latitude,
@@ -1545,7 +1556,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                             mapOf(
                                 "order_id" to placed,
                                 "store_id" to storeId,
-                                "payment" to if (wasCard) "card" else "cash",
+                                "payment" to if (wasCard) "card" else if (wasViva) "viva" else "cash",
                             ),
                         )
                     }
@@ -1667,6 +1678,38 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                 savedCards = cards,
                 paymentMethod = if (_state.value.paymentMethod.isBlank()) "card" else _state.value.paymentMethod
             )
+        }
+    }
+
+    private fun launchVivaCheckout(orderId: String) {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(busy = true, error = null, info = "Άνοιγμα Viva Wallet…")
+            runCatching {
+                val raw = repo.client.functions.invoke(
+                    function = "create-viva-checkout",
+                    body = buildJsonObject { put("orderId", orderId) },
+                )
+                val el = Json.parseToJsonElement(raw.bodyAsText()).jsonObject
+                el["error"]?.jsonPrimitive?.contentOrNull?.let { error(it) }
+                val url = el["checkoutUrl"]?.jsonPrimitive?.contentOrNull
+                    ?: error("Δεν δημιουργήθηκε σύνδεσμος Viva")
+                val context = getApplication<Application>().applicationContext
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(intent)
+            }.onSuccess {
+                _state.value = _state.value.copy(
+                    busy = false,
+                    tab = CustomerTab.Track,
+                    showCart = false,
+                    info = "Άνοιξε η σελίδα πληρωμής Viva. Μετά την πληρωμή η παραγγελία θα ενημερωθεί.",
+                )
+                refreshOrders()
+            }.onFailure { e ->
+                _state.value = _state.value.copy(
+                    busy = false,
+                    error = friendlyEdgeError(e.message) ?: "Αποτυχία Viva Wallet",
+                )
+            }
         }
     }
 
@@ -1803,7 +1846,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         // Optimistically show the new order's map right away; the next
         // refreshOrders() replaces it with the authoritative server row.
         val s = _state.value
-        val status = if (wasCard) "pending" else "placed"
+        val status = if (wasCard || wasViva) "pending" else "placed"
         val hint = OrderUi(
             order = OrderRow(
                 id = orderId,
