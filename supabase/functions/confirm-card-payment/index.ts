@@ -73,6 +73,7 @@ Deno.serve(async (req) => {
       .from("orders")
       .update({
         status: "placed",
+        payment_status: "paid",
         paid_amount_cents: paid,
         stripe_payment_intent_id: intent.id,
       })
@@ -80,7 +81,20 @@ Deno.serve(async (req) => {
       .eq("status", "pending");
     if (updErr) return json({ error: updErr.message }, 500);
 
-    return json({ ok: true, status: "placed" });
+    try {
+      await admin.rpc("enqueue_alert", {
+        p_event_type: "new_order",
+        p_severity: "info",
+        p_title: "Νέα παραγγελία (κάρτα πληρωμένη)",
+        p_body: `Order ${orderId.slice(0, 8)} · πληρώθηκε`,
+        p_data: { order_id: orderId },
+        p_dedupe_key: `new_order_paid:${orderId}`,
+      });
+    } catch {
+      /* optional */
+    }
+
+    return json({ ok: true, status: "placed", payment_status: "paid" });
   } catch (e) {
     console.error("confirm-card-payment", e);
     return json({ error: e instanceof Error ? e.message : "Unknown error" }, 500);
