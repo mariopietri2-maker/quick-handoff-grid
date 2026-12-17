@@ -7,11 +7,11 @@ on:
       version_code:
         description: "Android versionCode - MUST be higher than the last version in Play Console."
         required: false
-        default: "7241400"
+        default: "7241500"
       version_name:
         description: "Android versionName"
         required: false
-        default: "1.0.84"
+        default: "1.0.85"
   push:
     paths:
       - ".github/trigger-native-aab"
@@ -36,12 +36,14 @@ jobs:
       - name: Apply receipt notes dedupe (kitchen ticket)
         run: |
           python3 scripts/patch_receipt_notes_dedupe.py || true
-          grep -n "Print base name + choices only once\|dashSplit\|buildOrderNotes" native-customer/app/src/main/java/com/freshdelivery/nativecustomer/data/CustomerRepository.kt | head -8
 
       - name: Stay logged in (no transient session drop)
         run: |
           python3 scripts/patch_session_stay_logged_in.py || true
-          grep -n "lastKnownUserId\|clearSessionPrefs\|rememberUserId" native-customer/app/src/main/java/com/freshdelivery/nativecustomer/ui/CustomerViewModel.kt | head -8
+
+      - name: Fix card pay confirm order id
+        run: |
+          python3 scripts/patch_card_pay_confirm_orderid.py || true
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -60,7 +62,7 @@ jobs:
         run: |
           TOKEN="${MAPBOX_DOWNLOADS_TOKEN:-}"
           if [ -z "$TOKEN" ]; then
-            echo "::warning::MAPBOX_DOWNLOADS_TOKEN secret not set - driver build may fail resolving Mapbox Maps SDK"
+            echo "::warning::MAPBOX_DOWNLOADS_TOKEN secret not set"
           fi
           mkdir -p ~/.gradle
           {
@@ -85,7 +87,6 @@ jobs:
           mkdir -p mobile-signing
           echo "$PLAY_CUSTOMER_KEYSTORE_B64" | base64 -d > mobile-signing/fresh2go-customer-upload.jks
           echo "$PLAY_DRIVER_KEYSTORE_B64" | base64 -d > mobile-signing/fresh2go-driver-upload.jks
-          ls -la mobile-signing/
 
       - name: Set versionCode / versionName in native apps
         env:
@@ -104,7 +105,7 @@ jobs:
           CODE_INT=$((CODE))
           MIN=7241200
           if [ "$CODE_INT" -lt "$MIN" ]; then
-            echo "::error::versionCode $CODE_INT is below $MIN - use $MIN or higher"
+            echo "::error::versionCode $CODE_INT is below $MIN"
             exit 1
           fi
           if [ -z "$NAME" ]; then NAME="1.0.$CODE"; fi
@@ -112,7 +113,6 @@ jobs:
           echo "VERSION_NAME=$NAME" >> "$GITHUB_ENV"
           export VERSION_CODE="$CODE"
           export VERSION_NAME="$NAME"
-          echo "Using versionCode=$CODE versionName=$NAME"
           python3 - <<'PY'
           import os, re, pathlib
           code = os.environ["VERSION_CODE"]
@@ -120,17 +120,13 @@ jobs:
           for path in [
               "native-customer/app/build.gradle.kts",
               "native-driver/app/build.gradle.kts",
-              "native-customer/app/build.gradle",
-              "native-driver/app/build.gradle",
           ]:
               p = pathlib.Path(path)
               if not p.exists():
                   continue
               text = p.read_text()
               text = re.sub(r"versionCode\s*=\s*\d+", f"versionCode = {code}", text, count=1)
-              text = re.sub(r"versionCode\s+\d+", f"versionCode {code}", text, count=1)
               text = re.sub(r'versionName\s*=\s*"[^"]*"', f'versionName = "{name}"', text, count=1)
-              text = re.sub(r'versionName\s+"[^"]*"', f'versionName "{name}"', text, count=1)
               p.write_text(text)
               print(f"bumped -> {path}: versionCode={code} versionName={name}")
           PY
@@ -176,8 +172,6 @@ jobs:
           ls -lah store-bundles/
 
       - name: Verify signatures
-        env:
-          PLAY_STORE_PASSWORD: ${{ secrets.PLAY_STORE_PASSWORD }}
         run: |
           set -euo pipefail
           for aab in store-bundles/*.aab; do
@@ -200,6 +194,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release view native-play-aabs-v1 >/dev/null 2>&1 || \
-            gh release create native-play-aabs-v1 --title "Fresh2GO Native Play Store AABs (signed)" --notes "Native Kotlin + Compose AABs signed with the Play upload keystores."
+            gh release create native-play-aabs-v1 --title "Fresh2GO Native Play Store AABs (signed)" --notes "Native AABs signed for Play."
           gh release upload native-play-aabs-v1 store-bundles/*.aab --clobber
           echo "Published versionCode=$VERSION_CODE versionName=$VERSION_NAME"
