@@ -404,6 +404,17 @@ class CustomerRepository(
         }
     }
 
+    suspend fun createVivaCheckoutUrl(orderId: String): String {
+        val raw = client.functions.invoke(
+            function = "create-viva-checkout",
+            body = buildJsonObject { put("orderId", orderId) },
+        )
+        val el = Json.parseToJsonElement(raw.bodyAsText()).jsonObject
+        el["error"]?.jsonPrimitive?.contentOrNull?.let { error(it) }
+        return el["checkoutUrl"]?.jsonPrimitive?.contentOrNull
+            ?: error("Δεν δημιουργήθηκε σύνδεσμος Viva")
+    }
+
     suspend fun createPaymentSheet(orderId: String): PaymentSheetPayload {
         val env = getStripeEnvironment()
         val raw = client.functions.invoke(

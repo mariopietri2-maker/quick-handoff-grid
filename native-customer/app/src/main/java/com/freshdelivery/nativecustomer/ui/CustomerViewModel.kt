@@ -1704,14 +1704,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _state.value = _state.value.copy(busy = true, error = null, info = "Άνοιγμα Viva Wallet…")
             runCatching {
-                val raw = repo.client.functions.invoke(
-                    function = "create-viva-checkout",
-                    body = buildJsonObject { put("orderId", orderId) },
-                )
-                val el = Json.parseToJsonElement(raw.bodyAsText()).jsonObject
-                el["error"]?.jsonPrimitive?.contentOrNull?.let { error(it) }
-                val url = el["checkoutUrl"]?.jsonPrimitive?.contentOrNull
-                    ?: error("Δεν δημιουργήθηκε σύνδεσμος Viva")
+                val url = repo.createVivaCheckoutUrl(orderId)
                 val context = getApplication<Application>().applicationContext
                 val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 context.startActivity(intent)
@@ -1890,6 +1883,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         storeLat: Double?,
         storeLng: Double?,
         wasCard: Boolean,
+        wasViva: Boolean = false,
     ) {
         // Optimistically show the new order's map right away; the next
         // refreshOrders() replaces it with the authoritative server row.
