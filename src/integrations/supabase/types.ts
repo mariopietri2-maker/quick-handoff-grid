@@ -3213,6 +3213,39 @@ store_wallets: {
         }
         Relationships: []
       }
+      live_chat_sessions: {
+        Row: {
+          closed_at: string | null
+          created_at: string
+          customer_id: string | null
+          driver_id: string | null
+          id: string
+          status: string
+          topic: string | null
+          updated_at: string
+        }
+        Insert: {
+          closed_at?: string | null
+          created_at?: string
+          customer_id?: string | null
+          driver_id?: string | null
+          id?: string
+          status?: string
+          topic?: string | null
+          updated_at?: string
+        }
+        Update: {
+          closed_at?: string | null
+          created_at?: string
+          customer_id?: string | null
+          driver_id?: string | null
+          id?: string
+          status?: string
+          topic?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       support_team_messages: {
         Row: {
           attachment_type: string | null
