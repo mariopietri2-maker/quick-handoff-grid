@@ -104,6 +104,7 @@ export const NAV_SECTIONS = [
     defaultTab: 'stripe_payments',
     tabs: [
       { id: 'stripe_payments', label: 'Stripe' },
+      { id: 'epsilon_invoicing', label: 'Epsilon Τιμολόγηση' },
       { id: 'refunds', label: 'Επιστροφές' },
       { id: 'store_payables', label: 'Πληρωμές καταστημάτων' },
       { id: 'driver_payables', label: 'Πληρωμές οδηγών' },
@@ -128,6 +129,9 @@ export const NAV_SECTIONS = [
       { id: 'announcements', label: 'Ανακοινώσεις' },
       { id: 'audit', label: 'Ιστορικό ενεργειών' },
       { id: 'feature_flags', label: 'Διακόπτες' },
+      { id: 'loyalty', label: 'Πόντοι / Loyalty' },
+      { id: 'roulette-stores', label: 'Ρουλέτα καταστήματα' },
+      { id: 'aade_compliance', label: 'ΑΑΔΕ / myDATA' },
     ],
   },
 ];;
