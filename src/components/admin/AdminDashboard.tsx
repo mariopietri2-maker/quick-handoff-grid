@@ -133,6 +133,24 @@ export default function AdminDashboard(props: Props) {
     refetchInterval: 30_000,
   });
   const adminBal = Number(treasuryBal?.admin_balance ?? 0);
+
+  const { data: orderHealth } = useQuery({
+    queryKey: ['admin-order-health'],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('admin_order_health' as never);
+      if (error) throw error;
+      return data as {
+        last_order_at: string | null;
+        stores_open: number;
+        stores_forced_closed: number;
+        guards_ok: boolean;
+        can_place: boolean;
+        recent_errors: { message: string; created_at: string; app: string }[];
+      };
+    },
+    refetchInterval: 20_000,
+  });
+
   const platformPool = Number(treasuryBal?.platform_pool ?? 0);
 
   const driverNames = useMemo(() => new Map(profiles.map((p) => [p.user_id, p.full_name])), [profiles]);
@@ -188,6 +206,16 @@ export default function AdminDashboard(props: Props) {
 
   return (
     <div className="space-y-4">
+      <div className={`rounded-xl border p-3 ${orderHealth?.guards_ok ? 'border-emerald-500/40 bg-emerald-500/5' : 'border-red-500/40 bg-red-500/5'}`}>
+        <div className="flex items-center justify-between gap-2">
+          <div className="text-sm font-bold">{orderHealth?.guards_ok ? 'Πελάτες μπορούν να παραγγείλουν' : 'Πρόβλημα στις παραγγελίες'}</div>
+          <span className="text-[11px] text-muted-foreground">{orderHealth?.stores_open ?? '—'} ανοιχτά καταστήματα</span>
+        </div>
+        <div className="mt-1 text-xs text-muted-foreground">
+          Τελευταία παραγγελία: {orderHealth?.last_order_at ? new Date(orderHealth.last_order_at).toLocaleString('el-GR') : 'καμία'}
+          {orderHealth?.recent_errors?.length ? ` · ${orderHealth.recent_errors.length} σφάλματα 24ω` : ''}
+        </div>
+      </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-xl border bg-card p-3">
           <div className="text-[11px] font-semibold text-muted-foreground">Καταστήματα</div>
