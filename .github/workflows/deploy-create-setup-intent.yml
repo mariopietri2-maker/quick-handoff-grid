@@ -2,6 +2,8 @@ name: Deploy create-setup-intent
 on:
   workflow_dispatch:
   push:
+    # Production deploys only from main — never from a feature branch.
+    branches: [main]
     paths:
       - "supabase/functions/create-setup-intent/**"
       - "supabase/functions/_shared/stripe.ts"

@@ -56,7 +56,12 @@ Deno.serve(async (req) => {
   // Allow internal callers: CRON_SECRET or admin user only.
   // Do NOT trust the public anon JWT as a cron credential.
   const authHeader = req.headers.get("Authorization") ?? "";
-  if (!hasCronSecret(req)) {
+  // pg_cron sends the project's service-role key as Bearer (same as send-push /
+  // process-refunds). Accept an EXACT match only — never an unverified JWT payload.
+  // Without this, every cron run got 401 and no driver was ever offered an order.
+  const bearer = authHeader.toLowerCase().startsWith("bearer ") ? authHeader.slice(7).trim() : "";
+  const isService = Boolean(serviceKey) && bearer === serviceKey;
+  if (!hasCronSecret(req) && !isService) {
     const user = await getAuthedUser(req);
     if (!user?.isAdmin) {
       console.warn("auto-dispatch unauthorized", {
@@ -67,7 +72,7 @@ Deno.serve(async (req) => {
     }
   }
 
-  const isInternalCron = hasCronSecret(req);
+  const isInternalCron = hasCronSecret(req) || isService;
   const admin = createClient(supabaseUrl, serviceKey);
   const startedAt = new Date();
   const source = isInternalCron ? "cron" : "manual";
@@ -113,7 +118,7 @@ Deno.serve(async (req) => {
     // 1) Load settings
     const { data: settings } = await admin
       .from("platform_settings")
-      .select("assignment_mode, dist_offer_timeout_seconds, dist_wave_size, dist_max_waves, auto_dispatch_enabled, dist_search_radius_km, max_cash_cap")
+      .select("assignment_mode, dist_offer_timeout_seconds, dist_wave_size, dist_max_waves, auto_dispatch_enabled, delivery_enabled, dist_search_radius_km, max_cash_cap")
       .eq("id", 1)
       .single();
 
@@ -148,13 +153,16 @@ Deno.serve(async (req) => {
     }
 
     // Admin kill-switch: cron-driven calls early-exit when disabled (after expire).
-    if (isInternalCron && settings && (settings as { auto_dispatch_enabled?: boolean }).auto_dispatch_enabled === false) {
+    // Fresh2GO delivery off (marketplace / store-delivery launch): never offer orders to drivers,
+    // for cron AND manual calls.
+    const fleetOff = (settings as { delivery_enabled?: boolean } | null)?.delivery_enabled === false;
+    if (fleetOff || (isInternalCron && settings && (settings as { auto_dispatch_enabled?: boolean }).auto_dispatch_enabled === false)) {
       drainPush();
       const payload = {
         ok: true,
         dispatched: 0,
         expired: expired?.length ?? 0,
-        skipped: "auto_dispatch_disabled",
+        skipped: fleetOff ? "fresh2go_delivery_disabled" : "auto_dispatch_disabled",
       };
       await logFinish(payload, true);
       return new Response(JSON.stringify(payload), {
@@ -244,7 +252,7 @@ Deno.serve(async (req) => {
     const storeIds = [...new Set(ordersToDispatch.map((o) => o.store_id))];
     const orderIdsToDispatch = ordersToDispatch.map((o) => o.id);
     const [{ data: stores }, { data: orderLocs }] = await Promise.all([
-      admin.from("stores").select("id, latitude, longitude").in("id", storeIds),
+      admin.from("stores").select("id, latitude, longitude, fulfilment_mode").in("id", storeIds),
       admin
         .from("orders")
         .select("id, delivery_latitude, delivery_longitude")
@@ -265,6 +273,11 @@ Deno.serve(async (req) => {
 
     for (const order of ordersToDispatch) {
       const store = storeMap.get(order.store_id);
+      // Stores with their own courier never get Fresh2GO drivers.
+      if ((store as { fulfilment_mode?: string } | undefined)?.fulfilment_mode === "store") {
+        dispatchResults.push({ order: order.id, skipped: "store delivers itself" });
+        continue;
+      }
       const dropoff = orderLocMap.get(order.id);
       const anchorLat = store?.latitude ?? dropoff?.lat ?? null;
       const anchorLng = store?.longitude ?? dropoff?.lng ?? null;

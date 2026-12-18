@@ -92,6 +92,12 @@ export type CustomerAppConfig = {
   }[];
   hero_cards: HeroCard[];
   games: GameConfig;
+  /**
+   * Native customer app payments. Google Pay stays OFF until the app is approved
+   * in the Google Pay & Wallet Console (integration type: Gateway) and shipped as a
+   * release-signed Play build. While off, customers see card + cash only.
+   */
+  payments?: { google_pay?: boolean };
   sections: {
     show_tiles: boolean;
     show_promos: boolean;

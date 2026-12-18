@@ -80,9 +80,10 @@ export default function PlatformModeSettings() {
 
     setSavingSettings(true);
     const patch = { ...settings, eta_max_cap_minutes: cap };
+    // Fresh2GO drivers off ⇒ never offer orders to drivers. Dispatch follows this switch.
     const { error } = await (supabase as any)
       .from('platform_settings')
-      .update(patch)
+      .update({ ...patch, auto_dispatch_enabled: patch.delivery_enabled })
       .eq('id', 1);
     setSavingSettings(false);
     if (error) { toast.error(error.message); return; }
@@ -92,7 +93,11 @@ export default function PlatformModeSettings() {
       p_target_type: 'platform',
       p_description: `delivery_enabled=${patch.delivery_enabled}, ETA ${patch.eta_min_minutes}-${patch.eta_max_minutes} λεπτά, όριο ${patch.eta_max_cap_minutes}`,
     });
-    toast.success(patch.delivery_enabled ? 'Αποθηκεύτηκε — το delivery είναι ενεργό' : 'Αποθηκεύτηκε — λειτουργία μόνο marketplace');
+    toast.success(
+      patch.delivery_enabled
+        ? 'Αποθηκεύτηκε — οι οδηγοί Fresh2GO είναι ενεργοί'
+        : 'Αποθηκεύτηκε — χωρίς οδηγούς Fresh2GO, τα καταστήματα παραδίδουν μόνα τους',
+    );
   };
 
   const toggleDelivery = async (checked: boolean) => {
@@ -129,9 +134,10 @@ export default function PlatformModeSettings() {
                 Λειτουργία Delivery
               </h2>
               <p className="text-sm text-muted-foreground leading-relaxed">
-                Απενεργοποίησε το για να ξεκινήσεις ως marketplace χωρίς παράδοση.
-                Οι πελάτες βλέπουν μόνο κατάστημα/παραλαβή — χωρίς χρεώσεις ή χρόνους delivery.
-                Μπορείς να το ενεργοποιήσεις ξανά οποιαδήποτε στιγμή.
+                Οδηγοί Fresh2GO. Όταν είναι κλειστό, δεν στέλνεται καμία παραγγελία σε οδηγούς
+                (το auto-dispatch σβήνει μαζί) και δεν χρεώνεται χρέωση παράδοσης Fresh2GO.
+                Τα καταστήματα με «Παράδοση καταστήματος» συνεχίζουν να παραδίδουν με δικό τους
+                διανομέα — ο πελάτης δίνει διεύθυνση κανονικά.
               </p>
             </div>
             <Switch checked={settings.delivery_enabled} onCheckedChange={toggleDelivery} />
@@ -144,8 +150,8 @@ export default function PlatformModeSettings() {
           }`}>
             <Info className="h-3.5 w-3.5 shrink-0" />
             {settings.delivery_enabled
-              ? 'Delivery ενεργό σε όλη την πλατφόρμα.'
-              : 'Marketplace-only mode: κρυμμένα χρεώση παράδοσης, ETA και "Delivered by Fresh2GO.GR".'}
+              ? 'Οδηγοί Fresh2GO ενεργοί — αυτόματη ανάθεση σε οδηγούς.'
+              : 'Χωρίς οδηγούς Fresh2GO: παραδίδουν τα καταστήματα με δικό τους διανομέα.'}
           </div>
         </CardContent>
       </Card>

@@ -257,6 +257,8 @@ fun CustomerShell(
     onPlaceOrder: () -> Unit,
     onTrack: (OrderUi?) -> Unit,
     onPayOrder: (String) -> Unit = {},
+    onPayCashInstead: (String) -> Unit = {},
+    onCancelUnpaid: (String) -> Unit = {},
     onToggleOrderDetail: (String?) -> Unit = {},
     onRefresh: () -> Unit,
     onSignOut: () -> Unit,
@@ -549,11 +551,15 @@ fun CustomerShell(
                     },
                     onReorderOrder = onReorderOrder,
                     onPayOrder = onPayOrder,
+                    onPayCashInstead = onPayCashInstead,
+                    onCancelUnpaid = onCancelUnpaid,
                 )
                 CustomerTab.Track -> TrackTab(
                     state,
                     onRefresh = onRefresh,
                     onPay = onPayOrder,
+                    onPayCashInstead = onPayCashInstead,
+                    onCancelUnpaid = onCancelUnpaid,
                     onGoOrders = { onTab(CustomerTab.Orders) },
                     onGoHome = { onTab(CustomerTab.Home) },
                     onReorderOrder = onReorderOrder,
@@ -2851,115 +2857,29 @@ item {
                     Text("Πληρωμή", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(8.dp))
                     val amt = "€" + "%.2f".format(state.grandTotal).replace('.', ',')
-                    var showPaySheet by remember { mutableStateOf(false) }
-                    val methodLabel = when (state.paymentMethod) {
-                        "card" -> "Google Pay / Κάρτα"
-                        "viva" -> "Viva Wallet"
-                        else -> "Μετρητά"
-                    }
-                    val methodSub = when (state.paymentMethod) {
-                        "card" -> "Google Pay · κάρτα · $amt"
-                        "viva" -> "Θα χρεωθείτε $amt"
-                        else -> "Πληρωμή στον διανομέα"
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = Color.White,
-                        border = androidx.compose.foundation.BorderStroke(1.5.dp, FreshChip),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { showPaySheet = true },
-                    ) {
-                        Row(
-                            Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                if (state.paymentMethod == "card") Icons.Outlined.CreditCard else Icons.Outlined.Wallet,
-                                contentDescription = null,
-                                tint = FreshInk,
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(methodLabel, fontWeight = FontWeight.Bold, color = FreshInk)
-                                Text(methodSub, style = MaterialTheme.typography.labelSmall, color = FreshMuted)
-                            }
-                            Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = FreshMuted)
-                        }
-                    }
-                    if (showPaySheet) {
-                        ModalBottomSheet(
-                            onDismissRequest = { showPaySheet = false },
-                            sheetState = rememberModalBottomSheetState(),
-                        ) {
-                            Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp).padding(bottom = 24.dp)) {
-                                Text("Τρόποι πληρωμής", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                                Spacer(Modifier.height(16.dp))
-                                Text("Άλλες μέθοδοι", style = MaterialTheme.typography.labelMedium, color = FreshMuted)
-                                Spacer(Modifier.height(8.dp))
-                                // Google Pay / Card
-                                Surface(
-                                    modifier = Modifier.fillMaxWidth().clickable {
-                                        onSetPayment("card")
-                                        showPaySheet = false
-                                    },
-                                    color = if (state.paymentMethod == "card") FreshGreenSoft else Color.Transparent,
-                                    shape = RoundedCornerShape(12.dp),
-                                ) {
-                                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Outlined.CreditCard, null, tint = FreshInk)
-                                        Spacer(Modifier.width(12.dp))
-                                        Column(Modifier.weight(1f)) {
-                                            Text("Google Pay / Κάρτα", fontWeight = FontWeight.SemiBold)
-                                            Text("Visa · Mastercard · Google Pay", style = MaterialTheme.typography.labelSmall, color = FreshMuted)
-                                        }
-                                        if (state.paymentMethod == "card") Text("✓", color = FreshGreen, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                                Spacer(Modifier.height(4.dp))
-                                // Viva Wallet
-                                Surface(
-                                    modifier = Modifier.fillMaxWidth().clickable {
-                                        onSetPayment("viva")
-                                        showPaySheet = false
-                                    },
-                                    color = if (state.paymentMethod == "viva") FreshGreenSoft else Color.Transparent,
-                                    shape = RoundedCornerShape(12.dp),
-                                ) {
-                                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Outlined.AccountBalanceWallet, null, tint = FreshInk)
-                                        Spacer(Modifier.width(12.dp))
-                                        Column(Modifier.weight(1f)) {
-                                            Text("Viva Wallet", fontWeight = FontWeight.SemiBold)
-                                            Text("Κάρτα · Google Pay · Apple Pay", style = MaterialTheme.typography.labelSmall, color = FreshMuted)
-                                        }
-                                        if (state.paymentMethod == "viva") Text("✓", color = FreshGreen, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                                Spacer(Modifier.height(4.dp))
-                                // Cash
-                                Surface(
-                                    modifier = Modifier.fillMaxWidth().clickable {
-                                        onSetPayment("cash")
-                                        onSetTip(0.0)
-                                        tipText = "0"
-                                        showPaySheet = false
-                                    },
-                                    color = if (state.paymentMethod == "cash") FreshGreenSoft else Color.Transparent,
-                                    shape = RoundedCornerShape(12.dp),
-                                ) {
-                                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Outlined.Wallet, null, tint = FreshInk)
-                                        Spacer(Modifier.width(12.dp))
-                                        Column(Modifier.weight(1f)) {
-                                            Text("Μετρητά", fontWeight = FontWeight.SemiBold)
-                                            Text("Πληρωμή στον διανομέα", style = MaterialTheme.typography.labelSmall, color = FreshMuted)
-                                        }
-                                        if (state.paymentMethod == "cash") Text("✓", color = FreshGreen, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                            }
-                        }
+                    // Both methods visible at once — one tap to choose (was hidden behind a sheet,
+                    // and offered Viva, which the native app never opened).
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        PaymentChoice(
+                            selected = state.paymentMethod == "card",
+                            icon = Icons.Outlined.CreditCard,
+                            title = if (state.appConfig.googlePay) "Κάρτα / Google Pay" else "Κάρτα",
+                            subtitle = "Πληρωμή τώρα · $amt",
+                            modifier = Modifier.weight(1f),
+                            onClick = { onSetPayment("card") },
+                        )
+                        PaymentChoice(
+                            selected = state.paymentMethod != "card",
+                            icon = Icons.Outlined.Wallet,
+                            title = "Μετρητά",
+                            subtitle = "Στον διανομέα",
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                onSetPayment("cash")
+                                onSetTip(0.0)
+                                tipText = "0"
+                            },
+                        )
                     }
                     if (state.paymentMethod == "card") {
                         Spacer(Modifier.height(10.dp))
@@ -2972,7 +2892,10 @@ item {
                                 Text("Αποθήκευση κάρτας", fontWeight = FontWeight.SemiBold, color = FreshInk)
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    "Στο παράθυρο πληρωμής μπορείς να αποθηκεύσεις την κάρτα για την επόμενη φορά. Visa, Mastercard, Google Pay, Apple Pay ή Link.",
+                                    if (state.appConfig.googlePay)
+                                        "Πληρώνεις με κάρτα Visa / Mastercard ή Google Pay. Η κάρτα αποθηκεύεται με ασφάλεια (Stripe) για την επόμενη φορά."
+                                    else
+                                        "Πληρώνεις με κάρτα Visa / Mastercard. Η κάρτα αποθηκεύεται με ασφάλεια (Stripe) για την επόμενη φορά.",
                                     color = FreshMuted,
                                     style = MaterialTheme.typography.bodySmall,
                                 )
@@ -3851,6 +3774,8 @@ private fun OrdersTab(
     onReorderStore: (String) -> Unit = {},
     onReorderOrder: (String, String) -> Unit = { _, _ -> },
     onPayOrder: (String) -> Unit = {},
+    onPayCashInstead: (String) -> Unit = {},
+    onCancelUnpaid: (String) -> Unit = {},
 ) {
     var refreshing by remember { mutableStateOf(false) }
     val pullState = rememberPullToRefreshState()
@@ -4057,16 +3982,12 @@ private fun OrdersTab(
                 }
                 HorizontalDivider(Modifier.padding(vertical = 12.dp), color = FreshDivider)
                 if (item.order.status == "pending" && item.order.payment_method == "card") {
-                    Button(
-                        onClick = { onPayOrder(item.order.id) },
-                        colors = ButtonDefaults.buttonColors(containerColor = FreshGreen),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Icon(Icons.Outlined.CreditCard, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Πλήρωσε · Google Pay", fontWeight = FontWeight.Bold)
-                    }
+                    UnpaidOrderActions(
+                        busy = state.busy,
+                        onPayCard = { onPayOrder(item.order.id) },
+                        onPayCash = { onPayCashInstead(item.order.id) },
+                        onCancel = { onCancelUnpaid(item.order.id) },
+                    )
                     Spacer(Modifier.height(8.dp))
                 }
                 Row {
@@ -4088,7 +4009,7 @@ private fun OrdersTab(
 }
 
 @Composable
-private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: (String) -> Unit = {}, onGoOrders: () -> Unit = {}, onGoHome: () -> Unit = {}, onReorderOrder: (String, String) -> Unit = { _, _ -> }) {
+private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: (String) -> Unit = {}, onPayCashInstead: (String) -> Unit = {}, onCancelUnpaid: (String) -> Unit = {}, onGoOrders: () -> Unit = {}, onGoHome: () -> Unit = {}, onReorderOrder: (String, String) -> Unit = { _, _ -> }) {
     val order = state.trackingOrder
 
     // Platform does not operate delivery fleet — map shows store + customer only.
@@ -4353,8 +4274,12 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
                         )
                     }
                 }
-                val needsPay = !isOrderPaid(order.order.payment_method, order.order.payment_status, order.order.status) &&
-                    (order.order.payment_method == "card" || order.order.status == "pending")
+                // Unpaid card order: card retry, switch to cash, or cancel. The sheet is opened
+                // once by placeOrder(); it is NOT auto-reopened here (that caused a duplicate
+                // sheet and re-opened it every time the customer came back to this screen).
+                val needsPay = order.order.payment_method == "card" &&
+                    order.order.status == "pending" &&
+                    !isOrderPaid(order.order.payment_method, order.order.payment_status, order.order.status)
                 if (needsPay) {
                     Spacer(Modifier.height(12.dp))
                     Surface(
@@ -4364,27 +4289,108 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
                     ) {
                         Column(Modifier.padding(14.dp)) {
                             Text("Η παραγγελία δεν στάλθηκε ακόμα", fontWeight = FontWeight.Bold, color = FreshInk)
-                            Text("Πλήρωσε με Google Pay ή κάρτα για να πάει στο κατάστημα.", color = FreshMuted, style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                "Ολοκλήρωσε την πληρωμή ή πλήρωσε με μετρητά στον διανομέα.",
+                                color = FreshMuted,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
                             Spacer(Modifier.height(10.dp))
-                            Button(
-                                onClick = { onPay(order.order.id) },
-                                colors = ButtonDefaults.buttonColors(containerColor = FreshGreen),
-                                shape = RoundedCornerShape(16.dp),
-                                modifier = Modifier.fillMaxWidth().height(52.dp),
-                            ) {
-                                Icon(Icons.Outlined.CreditCard, contentDescription = null)
-                                Spacer(Modifier.width(8.dp))
-                                Text("Πλήρωσε τώρα · Google Pay", fontWeight = FontWeight.Bold)
-                            }
+                            UnpaidOrderActions(
+                                busy = state.busy,
+                                onPayCard = { onPay(order.order.id) },
+                                onPayCash = { onPayCashInstead(order.order.id) },
+                                onCancel = { onCancelUnpaid(order.order.id) },
+                            )
                         }
-                    }
-                    val payId = order.order.id
-                    androidx.compose.runtime.LaunchedEffect(payId) {
-                        onPay(payId)
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PaymentChoice(
+    selected: Boolean,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = if (selected) FreshGreenSoft else Color.White,
+        border = androidx.compose.foundation.BorderStroke(
+            if (selected) 2.dp else 1.5.dp,
+            if (selected) FreshGreen else FreshChip,
+        ),
+        modifier = modifier.clickable(onClick = onClick),
+    ) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(icon, contentDescription = null, tint = FreshInk)
+                Spacer(Modifier.weight(1f))
+                if (selected) Text("✓", color = FreshGreen, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(title, fontWeight = FontWeight.Bold, color = FreshInk, style = MaterialTheme.typography.bodyMedium)
+            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = FreshMuted)
+        }
+    }
+}
+
+/** Card retry · switch to cash · cancel — for a card order that was never paid. */
+@Composable
+private fun UnpaidOrderActions(
+    busy: Boolean,
+    onPayCard: () -> Unit,
+    onPayCash: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    var confirmCancel by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(
+            onClick = onPayCard,
+            enabled = !busy,
+            colors = ButtonDefaults.buttonColors(containerColor = FreshGreen),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+        ) {
+            Icon(Icons.Outlined.CreditCard, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Πλήρωσε με κάρτα", fontWeight = FontWeight.Bold)
+        }
+        OutlinedButton(
+            onClick = onPayCash,
+            enabled = !busy,
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+        ) {
+            Icon(Icons.Outlined.Wallet, contentDescription = null, tint = FreshInk)
+            Spacer(Modifier.width(8.dp))
+            Text("Πληρωμή με μετρητά στον διανομέα", fontWeight = FontWeight.Bold, color = FreshInk)
+        }
+        TextButton(
+            onClick = { confirmCancel = true },
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("Ακύρωση παραγγελίας", color = FreshMuted)
+        }
+    }
+    if (confirmCancel) {
+        AlertDialog(
+            onDismissRequest = { confirmCancel = false },
+            title = { Text("Ακύρωση παραγγελίας;") },
+            text = { Text("Η παραγγελία δεν έχει πληρωθεί, οπότε δεν θα γίνει καμία χρέωση.") },
+            confirmButton = {
+                TextButton(onClick = { confirmCancel = false; onCancel() }) { Text("Ακύρωση παραγγελίας") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmCancel = false }) { Text("Πίσω") }
+            },
+        )
     }
 }
 

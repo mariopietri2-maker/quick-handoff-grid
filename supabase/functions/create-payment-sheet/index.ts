@@ -115,7 +115,9 @@ Deno.serve(async (req) => {
       try {
         const existing = await stripe.paymentIntents.retrieve(order.stripe_payment_intent_id);
         const reusable = ["requires_payment_method", "requires_confirmation", "requires_action"].includes(existing.status);
-        if (reusable && existing.amount === expectedCents && existing.currency === "eur") {
+        const cardOnly = Array.isArray(existing.payment_method_types) &&
+          existing.payment_method_types.length === 1 && existing.payment_method_types[0] === "card";
+        if (reusable && cardOnly && existing.amount === expectedCents && existing.currency === "eur") {
           paymentIntent = existing;
         }
       } catch {
@@ -124,12 +126,14 @@ Deno.serve(async (req) => {
     }
 
     if (!paymentIntent) {
-      // Simpler PI: no forced card-save (fewer bank declines), no redirects (breaks native sheet).
+      // Card only: one simple form (+ Google Pay, which is a card wallet, when enabled).
+      // Link / Klarna / Revolut Pay etc. added extra steps and redirects that fail in the
+      // native sheet. No forced card-save (fewer bank declines).
       paymentIntent = await stripe.paymentIntents.create({
         amount: expectedCents,
         currency: "eur",
         customer: customerId,
-        automatic_payment_methods: { enabled: true, allow_redirects: "never" },
+        payment_method_types: ["card"],
         description: `Fresh2GO order ${order.id.slice(0, 8)}`,
         statement_descriptor_suffix: "FRESH2GO",
         receipt_email: userEmail || undefined,
@@ -158,6 +162,20 @@ Deno.serve(async (req) => {
     if (!publishableKey) return jsonError("Stripe publishable key missing", 500);
     if (!paymentIntent.client_secret) return jsonError("Stripe did not return client secret", 500);
 
+    // Google Pay is switched on from Admin → Customer app → Πληρωμές, only after the
+    // app is approved in the Google Pay & Wallet Console. Default: off (card + cash).
+    let googlePay = false;
+    try {
+      const { data: cfgRow } = await admin
+        .from("customer_app_config")
+        .select("published_config")
+        .limit(1)
+        .maybeSingle();
+      googlePay = Boolean((cfgRow as any)?.published_config?.payments?.google_pay);
+    } catch {
+      googlePay = false;
+    }
+
     const { count: savedCount } = await admin
       .from("customer_payment_methods")
       .select("id", { count: "exact", head: true })
@@ -173,6 +191,7 @@ Deno.serve(async (req) => {
         environment,
         amountCents: expectedCents,
         savedCards: savedCount ?? 0,
+        googlePay,
       }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );

@@ -153,6 +153,8 @@ data class PlatformFees(
     val platform_service_fee: Double? = 0.0,
     val customer_base_fee: Double? = null,
     val customer_per_km_fee: Double? = null,
+    /** platform_settings.delivery_enabled — Fresh2GO driver fleet on/off. */
+    val delivery_enabled: Boolean = true,
 )
 
 data class OrderUi(
@@ -212,6 +214,8 @@ data class CustomerAppConfig(
     /** Food-only launch flag: when false, retail verticals (Supermarkets/Καταστήματα/Takeaway) stay hidden. Flip to true when you sign supply. */
     val showRetailVerticals: Boolean = false,
     val games: GameConfig = defaultGameConfig(),
+    /** Admin → Customer app → Πληρωμές. Off until approved in Google Pay & Wallet Console. */
+    val googlePay: Boolean = false,
 )
 
 @Serializable

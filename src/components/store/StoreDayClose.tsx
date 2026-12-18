@@ -8,6 +8,7 @@ type Row = {
   payment_method: string | null;
   total_amount: number | null;
   store_charge: number | null;
+  refunded_amount: number | null;
 };
 
 export function StoreDayClose({
@@ -24,18 +25,23 @@ export function StoreDayClose({
     start.setHours(0, 0, 0, 0);
     void supabase
       .from('orders')
-      .select('status, payment_method, total_amount, store_charge')
+      .select('status, payment_method, total_amount, store_charge, refunded_amount')
       .eq('store_id', storeId)
       .gte('created_at', start.toISOString())
       .then(({ data }) => setRows((data as Row[]) ?? []));
   }, [storeId]);
 
-  const done = rows.filter((r) => !['cancelled', 'rejected', 'pending'].includes(String(r.status)));
+  // Only delivered orders count as money in. Orders still being prepared or on the
+  // road are shown separately so the day's totals don't include unfinished orders.
+  const done = rows.filter((r) => r.status === 'delivered');
+  const inProgress = rows.filter((r) => !['delivered', 'cancelled', 'rejected', 'pending'].includes(String(r.status)));
   const cancelled = rows.filter((r) => r.status === 'cancelled');
   const cash = done.filter((r) => String(r.payment_method).toLowerCase() === 'cash');
   const card = done.filter((r) => String(r.payment_method).toLowerCase() !== 'cash');
-  const sum = (list: Row[], key: 'total_amount' | 'store_charge') =>
+  const sum = (list: Row[], key: 'total_amount' | 'store_charge' | 'refunded_amount') =>
     list.reduce((s, r) => s + Number(r[key] ?? 0), 0);
+  // Card money kept after partial refunds on delivered orders.
+  const cardNet = Math.max(0, sum(card, 'total_amount') - sum(card, 'refunded_amount'));
   const euro = (n: number) => `${n.toFixed(2)}€`;
 
   const exportMonth = async () => {
@@ -91,9 +97,10 @@ export function StoreDayClose({
           Κλείσιμο ημέρας
         </Button>
       </div>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm">
-        <Stat label="Μετρητά" value={euro(sum(cash, 'total_amount'))} />
-        <Stat label="Κάρτα" value={euro(sum(card, 'total_amount'))} />
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-sm">
+        <Stat label="Μετρητά (παραδόθηκαν)" value={euro(sum(cash, 'total_amount'))} />
+        <Stat label="Κάρτα (μετά επιστροφές)" value={euro(cardNet)} />
+        <Stat label="Σε εξέλιξη" value={String(inProgress.length)} />
         <Stat label="Ακυρώσεις" value={String(cancelled.length)} />
         <Stat label="Οφειλή Fresh2GO" value={euro(sum(done, 'store_charge'))} />
       </div>

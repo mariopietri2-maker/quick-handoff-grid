@@ -145,6 +145,7 @@ export default function CustomerAppCustomization() {
           <TabsTrigger value="promos">Promo banners</TabsTrigger>
           <TabsTrigger value="sections">Ενότητες</TabsTrigger>
           <TabsTrigger value="games">Παιχνίδια</TabsTrigger>
+          <TabsTrigger value="payments">Πληρωμές</TabsTrigger>
         </TabsList>
 
         <TabsContent value="branding">
@@ -390,6 +391,33 @@ export default function CustomerAppCustomization() {
                   />
                 </div>
               ))}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="payments">
+          <Card>
+            <CardContent className="p-3 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-heading font-bold">Google Pay στο customer app</p>
+                  <p className="text-xs text-muted-foreground">
+                    Άνοιξέ το μόνο αφού εγκριθεί η εφαρμογή στο Google Pay &amp; Wallet Console
+                    (τύπος «Gateway») και κυκλοφορεί υπογεγραμμένη έκδοση από το Google Play.
+                    Όσο είναι κλειστό, οι πελάτες βλέπουν μόνο κάρτα και μετρητά.
+                  </p>
+                </div>
+                <Switch
+                  checked={Boolean(draft.payments?.google_pay)}
+                  onCheckedChange={(v) =>
+                    setDraft({ ...draft, payments: { ...(draft.payments ?? {}), google_pay: v } })
+                  }
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Ισχύει μετά το «Δημοσίευση». Η εφαρμογή ελέγχει επίσης αν η συσκευή του πελάτη
+                υποστηρίζει Google Pay — αν όχι, δείχνει μόνο κάρτα.
+              </p>
             </CardContent>
           </Card>
         </TabsContent>

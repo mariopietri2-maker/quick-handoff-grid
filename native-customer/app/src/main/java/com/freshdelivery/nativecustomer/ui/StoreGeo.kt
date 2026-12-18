@@ -173,12 +173,19 @@ internal fun storeDeliveryFeeLabel(store: StoreRow): String {
 }
 
 /** Who delivers this store — shown so customers know Fresh2GO vs store courier. */
-internal fun storeFulfilmentLabel(store: StoreRow): String {
-    val mode = store.fulfilment_mode?.trim()?.lowercase().orEmpty()
-    return if (mode in setOf("store", "merchant", "self")) "Παράδοση καταστήματος" else "Παράδοση Fresh2GO"
-}
+internal fun storeFulfilmentLabel(store: StoreRow): String =
+    if (isPlatformFulfilment(store)) "Παράδοση Fresh2GO" else "Παράδοση καταστήματος"
+
+/**
+ * Fresh2GO driver fleet master switch (platform_settings.delivery_enabled), set at sign-in.
+ * Off → every store delivers with its own courier, whatever its fulfilment_mode says,
+ * so the app never promises a Fresh2GO driver that won't come.
+ */
+@Volatile
+internal var fresh2goFleetEnabled: Boolean = true
 
 internal fun isPlatformFulfilment(store: StoreRow): Boolean {
+    if (!fresh2goFleetEnabled) return false
     val mode = store.fulfilment_mode?.trim()?.lowercase().orEmpty()
     return mode !in setOf("store", "merchant", "self")
 }

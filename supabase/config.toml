@@ -54,3 +54,6 @@ verify_jwt = false
 
 [functions.confirm-card-payment]
 verify_jwt = false
+
+[functions.resolve-unpaid-order]
+verify_jwt = false

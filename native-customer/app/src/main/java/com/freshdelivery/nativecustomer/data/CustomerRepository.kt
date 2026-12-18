@@ -112,6 +112,7 @@ class CustomerRepository(
                 platform_service_fee = num("platform_service_fee") ?: 0.0,
                 customer_base_fee = num("customer_base_fee"),
                 customer_per_km_fee = num("customer_per_km_fee"),
+                delivery_enabled = row["delivery_enabled"]?.jsonPrimitive?.booleanOrNull ?: true,
             )
         }.getOrDefault(PlatformFees(platform_service_fee = 0.0))
     }
@@ -166,6 +167,7 @@ class CustomerRepository(
                 // Food-only launch: explicit opt-in. Set customer_app_config.published_config
                 // { layout: { show_retail_verticals: true } } when supermarkets go live.
                 showRetailVerticals = layoutBool("show_retail_verticals", "showRetailVerticals") ?: false,
+                googlePay = cfg["payments"]?.jsonObject?.get("google_pay")?.jsonPrimitive?.booleanOrNull ?: false,
             )
         }.getOrDefault(defaults)
     }
@@ -433,6 +435,7 @@ class CustomerRepository(
             ephemeralKey = el["ephemeralKey"]?.jsonPrimitive?.content,
             customerId = el["customer"]?.jsonPrimitive?.content,
             publishableKey = el["publishableKey"]?.jsonPrimitive?.content.orEmpty(),
+            googlePay = el["googlePay"]?.jsonPrimitive?.booleanOrNull ?: false,
         )
     }
 
@@ -447,6 +450,24 @@ class CustomerRepository(
         el["error"]?.jsonPrimitive?.contentOrNull?.let { error(it) }
         return el["status"]?.jsonPrimitive?.contentOrNull == "placed" ||
             el["ok"]?.jsonPrimitive?.booleanOrNull == true
+    }
+
+    /**
+     * Resolve an unpaid card order: action = "cash" (send to store as cash on delivery)
+     * or "cancel". Returns the order status after the change ("placed", "cancelled", …).
+     * If Stripe shows the card was actually charged, the server places it as paid instead.
+     */
+    suspend fun resolveUnpaidOrder(orderId: String, action: String): String {
+        val raw = client.functions.invoke(
+            function = "resolve-unpaid-order",
+            body = buildJsonObject {
+                put("orderId", orderId)
+                put("action", action)
+            },
+        )
+        val el = Json.parseToJsonElement(raw.bodyAsText()).jsonObject
+        el["error"]?.jsonPrimitive?.contentOrNull?.let { error(it) }
+        return el["status"]?.jsonPrimitive?.contentOrNull ?: "unknown"
     }
 
     suspend fun createSetupIntent(): PaymentSheetPayload {
@@ -1068,12 +1089,14 @@ class CustomerRepository(
 
 
 private fun buildOrderNotes(notes: String?, items: List<CartLine>): String? {
+    // Cart name embeds choices after an em-dash. Print base name + choices only once.
     val modLines = items.mapNotNull { line ->
+        val baseName = Regex("\\s+[\\u2014\\u2013\\-]\\s+").split(line.name, limit = 2).first().trim().ifBlank { line.name }
         val parts = listOfNotNull(
             line.modifierLabel.takeIf { it.isNotBlank() },
-            line.note.takeIf { it.isNotBlank() }?.let { "Σημ: $it" },
+            line.note.takeIf { it.isNotBlank() }?.let { "Note: $it" },
         )
-        if (parts.isEmpty()) null else "${line.name}: ${parts.joinToString(" · ")}"
+        if (parts.isEmpty()) null else "$baseName: ${parts.joinToString(" | ")}"
     }
     val parts = listOfNotNull(notes?.takeIf { it.isNotBlank() }, modLines.takeIf { it.isNotEmpty() }?.joinToString("\n"))
     return parts.takeIf { it.isNotEmpty() }?.joinToString("\n")
@@ -1086,4 +1109,6 @@ data class PaymentSheetPayload(
     val ephemeralKey: String? = null,
     val customerId: String? = null,
     val publishableKey: String = "",
+    /** Server switch (customer_app_config.payments.google_pay). */
+    val googlePay: Boolean = false,
 )

@@ -50,6 +50,18 @@ class MainActivity : ComponentActivity() {
             val msg = when (result) {
                 is PaymentSheetResult.Failed -> {
                     val err = result.error
+                    // Record the technical cause (e.g. Google Pay / Stripe error code) so
+                    // failures can be diagnosed from app_errors instead of guessing.
+                    val se = (err as? com.stripe.android.core.exception.StripeException)?.stripeError
+                    vm.reportPaymentErrorDetail(
+                        listOfNotNull(
+                            err.javaClass.simpleName,
+                            se?.type?.let { "type=$it" },
+                            se?.code?.let { "code=$it" },
+                            se?.declineCode?.let { "decline=$it" },
+                            err.message,
+                        ).joinToString(" | "),
+                    )
                     err.localizedMessage ?: err.message ?: "Αποτυχία πληρωμής"
                 }
                 is PaymentSheetResult.Canceled -> "Η πληρωμή ακυρώθηκε"
@@ -75,8 +87,10 @@ class MainActivity : ComponentActivity() {
                             PaymentSheet.CustomerConfiguration(req.customerId, req.ephemeralKey),
                         )
                     }
-                    // Google Pay (EUR) — Test env when using pk_test_ keys
-                    runCatching {
+                    // Google Pay only when switched on in admin (after Google approval).
+                    // PaymentSheet also hides it on devices without Google Pay — then the
+                    // customer just sees the card form.
+                    if (req.googlePay) runCatching {
                         val gpEnv =
                             if (req.publishableKey.startsWith("pk_test"))
                                 PaymentSheet.GooglePayConfiguration.Environment.Test
@@ -230,6 +244,8 @@ class MainActivity : ComponentActivity() {
                             onToggleOrderDetail = vm::toggleOrderDetail,
                             onTrack = vm::trackOrder,
                             onPayOrder = vm::payForOrder,
+                            onPayCashInstead = vm::payCashInstead,
+                            onCancelUnpaid = vm::cancelUnpaidOrder,
                             onRefresh = vm::refreshAll,
                             onSignOut = vm::signOut,
                             onSearch = vm::setSearchQuery,

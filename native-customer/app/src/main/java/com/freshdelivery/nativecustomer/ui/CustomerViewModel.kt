@@ -103,6 +103,8 @@ data class PaymentSheetRequest(
     val publishableKey: String,
     val ephemeralKey: String? = null,
     val customerId: String? = null,
+    /** Offer Google Pay in the sheet (server switch). The sheet itself hides it if the device can't pay. */
+    val googlePay: Boolean = false,
 )
 
 data class CustomerUiState(
@@ -246,6 +248,8 @@ data class CustomerUiState(
 
 val TERMINAL_STATUSES = listOf("delivered", "cancelled", "rejected", "refunded")
 
+private const val PREF_LAST_PAYMENT = "last_payment_method"
+
 class CustomerViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = CustomerRepository()
     private val _state = MutableStateFlow(CustomerUiState())
@@ -284,6 +288,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                 when (status) {
                     is SessionStatus.Authenticated -> {
                         val uid = status.session.user?.id
+                        if (uid != null) rememberUserId(uid)
                         _state.value = _state.value.copy(
                             bootstrapping = false,
                             signedIn = true,
@@ -293,33 +298,9 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     is SessionStatus.NotAuthenticated -> {
                         // ONLY explicit sign-out may clear the session UI.
-                        // Startup, refresh, airplane mode, and storage reload all emit
-                        // NotAuthenticated briefly — never treat those as logout.
                         val explicitSignOut = runCatching { status.isSignOut }.getOrDefault(false)
-                        if (!explicitSignOut) {
-                            if (_state.value.signedIn) {
-                                // Already signed in: never clear on a transient NotAuthenticated.
-                                // Just try to recover the session in the background.
-                                viewModelScope.launch {
-                                    kotlinx.coroutines.delay(1500)
-                                    runCatching { SupabaseModule.client.auth.refreshCurrentSession() }
-                                    kotlinx.coroutines.delay(3000)
-                                    runCatching { SupabaseModule.client.auth.refreshCurrentSession() }
-                                }
-                            } else if (_state.value.bootstrapping) {
-                                viewModelScope.launch {
-                                    kotlinx.coroutines.delay(800)
-                                    runCatching { SupabaseModule.client.auth.refreshCurrentSession() }
-                                    kotlinx.coroutines.delay(2500)
-                                    val still = SupabaseModule.client.auth.currentSessionOrNull()
-                                    if (still == null && _state.value.bootstrapping) {
-                                        _state.value = _state.value.copy(bootstrapping = false, signedIn = false)
-                                    }
-                                }
-                            } else {
-                                _state.value = _state.value.copy(bootstrapping = false, signedIn = false)
-                            }
-                        } else {
+                        if (explicitSignOut) {
+                            clearSessionPrefs()
                             pollJob?.cancel()
                             ordersRealtimeJob?.cancel()
                             driverRealtimeJob?.cancel()
@@ -338,14 +319,51 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                                 cards = cards,
                                 gameShow = rollDailyGameShow(),
                             )
+                        } else {
+                            if (_state.value.signedIn || lastKnownUserId() != null) {
+                                val cachedUid = _state.value.userId ?: lastKnownUserId()
+                                if (!_state.value.signedIn && cachedUid != null) {
+                                    _state.value = _state.value.copy(
+                                        signedIn = true,
+                                        userId = cachedUid,
+                                        bootstrapping = false,
+                                    )
+                                }
+                                viewModelScope.launch {
+                                    kotlinx.coroutines.delay(800)
+                                    runCatching { SupabaseModule.client.auth.refreshCurrentSession() }
+                                    kotlinx.coroutines.delay(2000)
+                                    runCatching { SupabaseModule.client.auth.refreshCurrentSession() }
+                                    kotlinx.coroutines.delay(4000)
+                                    runCatching { SupabaseModule.client.auth.refreshCurrentSession() }
+                                }
+                            } else if (_state.value.bootstrapping) {
+                                viewModelScope.launch {
+                                    kotlinx.coroutines.delay(1200)
+                                    runCatching { SupabaseModule.client.auth.refreshCurrentSession() }
+                                    kotlinx.coroutines.delay(2500)
+                                    val still = SupabaseModule.client.auth.currentSessionOrNull()
+                                    if (still == null && _state.value.bootstrapping && lastKnownUserId() == null) {
+                                        _state.value = _state.value.copy(bootstrapping = false, signedIn = false)
+                                    } else if (still == null && lastKnownUserId() != null) {
+                                        val uid = lastKnownUserId()
+                                        _state.value = _state.value.copy(
+                                            bootstrapping = false,
+                                            signedIn = true,
+                                            userId = uid,
+                                        )
+                                        kotlinx.coroutines.delay(8000)
+                                        runCatching { SupabaseModule.client.auth.refreshCurrentSession() }
+                                    }
+                                }
+                            }
                         }
                     }
                     is SessionStatus.RefreshFailure -> {
-                        // Keep the user signed in. Retry a few times.
                         _state.value = _state.value.copy(bootstrapping = false)
                         viewModelScope.launch {
-                            repeat(3) {
-                                kotlinx.coroutines.delay(2000L * (it + 1))
+                            repeat(5) {
+                                kotlinx.coroutines.delay(1500L * (it + 1))
                                 runCatching { SupabaseModule.client.auth.refreshCurrentSession() }
                             }
                         }
@@ -363,6 +381,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         runCatching {
             val profile = repo.loadProfile(userId)
             val fees = repo.platformFees()
+            fresh2goFleetEnabled = fees.delivery_enabled
             val base = fees.customer_base_fee ?: fees.platform_service_fee ?: 0.0
             val perKm = fees.customer_per_km_fee ?: 0.0
             val prefs = getApplication<Application>().getSharedPreferences("fresh_customer", Context.MODE_PRIVATE)
@@ -389,6 +408,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                 deliveryLat = dLat ?: _state.value.deliveryLat,
                 deliveryLng = dLng ?: _state.value.deliveryLng,
                 savedAddresses = saved,
+                paymentMethod = restoredPaymentMethod(prefs.getString(PREF_LAST_PAYMENT, null)),
             )
             recomputeDeliveryFee()
         }
@@ -811,8 +831,23 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         }.getOrElse { emptyList() }
     }
 
-    fun signOut() {
+    private fun sessionPrefs() =
+        getApplication<Application>().getSharedPreferences("fresh_customer", Context.MODE_PRIVATE)
+
+    private fun rememberUserId(uid: String) {
+        sessionPrefs().edit().putString("last_user_id", uid).apply()
+    }
+
+    private fun lastKnownUserId(): String? =
+        sessionPrefs().getString("last_user_id", null)?.takeIf { it.isNotBlank() }
+
+    private fun clearSessionPrefs() {
+        sessionPrefs().edit().remove("last_user_id").apply()
+    }
+
+        fun signOut() {
         viewModelScope.launch {
+            clearSessionPrefs()
             runCatching { repo.signOut() }
             // Clear UI immediately even if sessionStatus is slow/missed.
             pollJob?.cancel()
@@ -1264,8 +1299,18 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setPaymentMethod(method: String) {
-        _state.value = _state.value.copy(paymentMethod = method)
+        // Viva is not wired in the native app (and is off in admin) — never select it here.
+        val m = if (method == "card") "card" else "cash"
+        _state.value = _state.value.copy(paymentMethod = m)
+        runCatching {
+            getApplication<Application>().getSharedPreferences("fresh_customer", Context.MODE_PRIVATE)
+                .edit().putString(PREF_LAST_PAYMENT, m).apply()
+        }
     }
+
+    private fun restoredPaymentMethod(saved: String?): String =
+        if (saved == "cash") "cash" else "card"
+
 
     fun setPromoCodeInput(code: String) {
         _state.value = _state.value.copy(promoCodeInput = code, promoCodeMessage = null)
@@ -1536,7 +1581,8 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                     notes = "",
                     doorbell = "",
                     addressSuggestions = emptyList(),
-                    paymentMethod = "cash",
+                    // Keep the customer's chosen method for the next order (one-tap reorder).
+                    paymentMethod = if (wasCard) "card" else "cash",
                     info = if (wasCard) {
                         "Παραγγελία καταχωρίστηκε! Παρακολούθησε την παράδοση."
                     } else {
@@ -1619,6 +1665,42 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
     /** Pay or retry a pending card order (checkout + Track/Orders). */
     fun payForOrder(orderId: String) {
         launchNativePaymentSheet(orderId)
+    }
+
+    /** Unpaid card order → send it to the store as cash on delivery (no cart re-entry). */
+    fun payCashInstead(orderId: String) = resolveUnpaid(orderId, "cash")
+
+    /** Unpaid card order → cancel it so the customer can order again. */
+    fun cancelUnpaidOrder(orderId: String) = resolveUnpaid(orderId, "cancel")
+
+    private fun resolveUnpaid(orderId: String, action: String) {
+        if (paymentSheetInFlight) return
+        viewModelScope.launch {
+            _state.value = _state.value.copy(busy = true, error = null)
+            runCatching { repo.resolveUnpaidOrder(orderId, action) }
+                .onSuccess { status ->
+                    runCatching {
+                        repo.logClientEvent(
+                            "unpaid_order_resolved",
+                            mapOf("order_id" to orderId.take(12), "action" to action, "status" to status),
+                        )
+                    }
+                    val msg = when {
+                        status == "cancelled" -> "Η παραγγελία ακυρώθηκε. Δεν έγινε χρέωση."
+                        action == "cash" && status != "pending" -> "Η παραγγελία στάλθηκε στο κατάστημα · Πληρωμή με μετρητά στον διανομέα."
+                        status != "pending" -> "Η πληρωμή είχε ήδη ολοκληρωθεί ✓ Η παραγγελία στάλθηκε."
+                        else -> "Δοκίμασε ξανά σε λίγα δευτερόλεπτα."
+                    }
+                    if (action == "cash") setPaymentMethod("cash")
+                    _state.value = _state.value.copy(busy = false, info = msg)
+                    refreshOrders()
+                }
+                .onFailure { e ->
+                    _state.value = _state.value.copy(busy = false, error = friendlyEdgeError(e.message))
+                    refreshOrders()
+                }
+            scheduleBannerClear()
+        }
     }
 
 
@@ -1728,32 +1810,38 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** True while a PaymentIntent is being prepared or the sheet is on screen. */
+    private var paymentSheetInFlight = false
+
     private fun launchNativePaymentSheet(orderId: String) {
+        // One sheet at a time — a second launch used to open a duplicate sheet.
+        if (paymentSheetInFlight || _state.value.paymentSheetRequest != null) return
+        paymentSheetInFlight = true
         viewModelScope.launch {
             _state.value = _state.value.copy(busy = true, error = null, info = "Άνοιγμα πληρωμής…")
-            // No artificial delay — open the sheet as soon as the PaymentIntent is ready (Wolt-style).
             var lastErr: String? = null
             var payload: com.freshdelivery.nativecustomer.data.PaymentSheetPayload? = null
-            repeat(3) { attempt ->
+            // Up to 3 attempts, stop at the first success.
+            for (attempt in 0 until 3) {
                 val result = runCatching { repo.createPaymentSheet(orderId) }
-                result.onSuccess { payload = it }
-                result.onFailure {
-                    lastErr = it.message
-                    android.util.Log.w("PaySheet", "createPaymentSheet attempt ${attempt + 1}: ${it.message}")
-                    kotlinx.coroutines.delay(700L * (attempt + 1))
-                }
-                if (payload != null) return@repeat
+                payload = result.getOrNull()
+                if (payload != null) break
+                lastErr = result.exceptionOrNull()?.message
+                android.util.Log.w("PaySheet", "createPaymentSheet attempt ${attempt + 1}: $lastErr")
+                if (attempt < 2) kotlinx.coroutines.delay(700L * (attempt + 1))
             }
             val p = payload
             if (p == null || p.publishableKey.isBlank() || p.paymentIntentClientSecret.isBlank()) {
+                paymentSheetInFlight = false
                 viewModelScope.launch {
                     repo.reportPaymentTrace("sheet_create_failed", orderId, false, lastErr)
                 }
                 _state.value = _state.value.copy(
                     busy = false,
-                    error = friendlyEdgeError(lastErr) + " Πάτα «Πλήρωσε» στις παραγγελίες για νέα προσπάθεια.",
+                    error = friendlyEdgeError(lastErr),
+                    info = "Η πληρωμή με κάρτα δεν άνοιξε. Δοκίμασε ξανά ή πλήρωσε με μετρητά.",
                 )
-                openCardPaymentInBrowser(orderId)
+                refreshOrders()
                 return@launch
             }
             pendingPayOrderId = orderId
@@ -1768,9 +1856,18 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                     publishableKey = p.publishableKey,
                     ephemeralKey = p.ephemeralKey,
                     customerId = p.customerId,
+                    googlePay = p.googlePay,
                 ),
-                info = "Ολοκλήρωσε την πληρωμή στο παράθυρο Stripe…",
+                info = "Ολοκλήρωσε την πληρωμή στο ασφαλές παράθυρο…",
             )
+        }
+    }
+
+    /** Technical failure detail from PaymentSheet (Google Pay / Stripe codes) for diagnostics. */
+    fun reportPaymentErrorDetail(detail: String) {
+        val orderId = _state.value.paymentSheetRequest?.orderId ?: pendingPayOrderId
+        viewModelScope.launch {
+            runCatching { repo.reportPaymentTrace("sheet_error_detail", orderId, false, detail) }
         }
     }
 
@@ -1779,6 +1876,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun onPaymentSheetResult(success: Boolean, message: String?) {
+        paymentSheetInFlight = false
         // Capture order id BEFORE clearing the sheet request.
         val orderId = _state.value.paymentSheetRequest?.orderId
             ?: pendingPayOrderId
@@ -1833,7 +1931,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             val friendly = when {
                 message.contains("cancel", ignoreCase = true) ||
                     message.contains("ακυρ", ignoreCase = true) ->
-                    "Η πληρωμή ακυρώθηκε. Πάτα «Πλήρωσε» για νέα προσπάθεια."
+                    "Η πληρωμή ακυρώθηκε. Μπορείς να ξαναδοκιμάσεις ή να πληρώσεις με μετρητά."
                 message.contains("card_declined", ignoreCase = true) ||
                     message.contains("insufficient_funds", ignoreCase = true) ->
                     "Η κάρτα απορρίφθηκε. Δοκίμασε άλλη κάρτα ή μετρητά."
@@ -1852,7 +1950,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             }
             _state.value = _state.value.copy(
                 error = friendly,
-                info = "Η παραγγελία είναι ακόμα σε αναμονή. Πάτα «Πλήρωσε» για νέα προσπάθεια.",
+                info = "Η παραγγελία δεν στάλθηκε ακόμα. Πλήρωσε με κάρτα ή άλλαξε σε μετρητά.",
             )
         }
     }
@@ -1868,14 +1966,6 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             } else {
                 _state.value = _state.value.copy(error = "Αποτυχία υποβολής κριτικής")
             }
-        }
-    }
-
-    private fun openCardPaymentInBrowser(orderId: String) {
-        runCatching {
-            val uri = Uri.parse("https://freshdelivery.app/order-tracking/$orderId?pay=1")
-            val intent = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            getApplication<Application>().startActivity(intent)
         }
     }
 

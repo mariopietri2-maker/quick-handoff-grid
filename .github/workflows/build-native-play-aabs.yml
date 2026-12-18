@@ -47,18 +47,6 @@ jobs:
           fi
           echo "Ship gate passed. Safe to build."
 
-      - name: Apply receipt notes dedupe (kitchen ticket)
-        run: |
-          python3 scripts/patch_receipt_notes_dedupe.py || true
-
-      - name: Stay logged in (no transient session drop)
-        run: |
-          python3 scripts/patch_session_stay_logged_in.py || true
-
-      - name: Fix card pay confirm order id
-        run: |
-          python3 scripts/patch_card_pay_confirm_orderid.py || true
-
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
