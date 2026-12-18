@@ -220,9 +220,9 @@ export default function AdminDashboard(props: Props) {
         <div className="rounded-xl border bg-card p-3">
           <div className="text-[11px] font-semibold text-muted-foreground">Καταστήματα</div>
           <div className="mt-1 flex items-baseline gap-3">
-            <span className="text-lg font-bold text-emerald-600">{stores.filter((s: any) => s.status_override === 'open').length}</span>
+            <span className="text-lg font-bold text-emerald-600">{orderHealth?.stores_open ?? 0}</span>
             <span className="text-xs text-muted-foreground">ανοιχτά</span>
-            <span className="text-lg font-bold text-red-600">{stores.filter((s: any) => s.status_override === 'closed').length}</span>
+            <span className="text-lg font-bold text-red-600">{orderHealth?.stores_forced_closed ?? 0}</span>
             <span className="text-xs text-muted-foreground">κλειστά</span>
           </div>
         </div>
