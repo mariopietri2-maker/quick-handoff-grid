@@ -39,11 +39,17 @@ async function markOrderPaid(
 
   const { data: order, error: loadErr } = await getSupabase()
     .from("orders")
-    .select("id, status, expected_charge_cents, stripe_session_id, total_amount, delivery_fee, tip_amount")
+    .select("id, status, customer_id, expected_charge_cents, stripe_session_id, stripe_environment, total_amount, delivery_fee, tip_amount, refunded_amount")
     .eq("id", orderId)
     .maybeSingle();
   if (loadErr || !order) {
     console.error("markOrderPaid load failed:", loadErr);
+    return;
+  }
+  if (order.status === "cancelled" && paymentIntentId) {
+    // Charged AFTER the order was cancelled (customer paid while support/the app
+    // cancelled it). Never keep that money: queue a full refund and alert ops.
+    await refundPaidButCancelled(order, paidCents, paymentIntentId);
     return;
   }
   if (order.status !== "pending") return;
@@ -108,14 +114,96 @@ async function markOrderPaid(
   if (error) console.error("markOrderPaid failed:", error);
 }
 
-async function markOrderFailed(orderId: string) {
+/**
+ * A failed attempt is NOT a cancelled order: PaymentSheet lets the customer retry
+ * with another card / Google Pay, or switch the order to cash. Cancelling here used
+ * to cancel orders mid-checkout, and a later successful retry was then charged for
+ * a cancelled order without a refund. Unpaid orders are cleaned up by the app
+ * (resolve-unpaid-order) or by support.
+ */
+async function markOrderFailed(orderId: string, obj: any) {
   if (!orderId) return;
-  const { error } = await getSupabase()
+  const err = obj?.last_payment_error;
+  console.warn("payment attempt failed", {
+    orderId,
+    code: err?.code ?? null,
+    decline: err?.decline_code ?? null,
+    type: err?.payment_method?.type ?? null,
+  });
+}
+
+async function refundPaidButCancelled(order: any, paidCents: number | null, paymentIntentId: string) {
+  const sb = getSupabase();
+  const { data: existing } = await sb
+    .from("refunds")
+    .select("id")
+    .eq("order_id", order.id)
+    .eq("refund_type", "original_payment")
+    .in("status", ["pending", "processing", "completed", "succeeded"])
+    .limit(1);
+  if (existing && existing.length) return;
+
+  const cents = paidCents ?? order.expected_charge_cents ??
+    Math.round((Number(order.total_amount) + Number(order.delivery_fee || 0) + Number(order.tip_amount || 0)) * 100);
+  const amount = Math.round(cents) / 100;
+  if (amount <= 0) return;
+
+  await sb.from("orders").update({
+    payment_status: "paid",
+    paid_amount_cents: cents,
+    stripe_payment_intent_id: paymentIntentId,
+    refunded_amount: Number(order.refunded_amount || 0) + amount,
+    refund_reason: "Paid after cancellation — auto refund",
+  }).eq("id", order.id);
+
+  const { error } = await sb.from("refunds").insert({
+    order_id: order.id,
+    customer_id: order.customer_id,
+    amount,
+    reason: "Paid after cancellation",
+    refund_type: "original_payment",
+    notes: "payments-webhook: charge succeeded on a cancelled order",
+    status: "pending",
+    stripe_payment_intent_id: paymentIntentId,
+    stripe_env: order.stripe_environment || "live",
+  });
+  if (error) console.error("refundPaidButCancelled insert failed:", error);
+
+  await enqueueAlert(sb, {
+    event_type: "paid_after_cancel",
+    severity: "critical",
+    title: "Χρέωση σε ακυρωμένη παραγγελία — αυτόματη επιστροφή",
+    body: `Order ${order.id.slice(0, 8)} charged ${cents}¢ after cancel; refund queued.`,
+    data: { order_id: order.id, payment_intent: paymentIntentId, cents },
+    dedupe_key: `paid_after_cancel:${order.id}`,
+  });
+}
+
+/** Refunds made anywhere (Stripe dashboard included) → mirror onto the order + refunds rows. */
+async function syncChargeRefunded(charge: any) {
+  const pi = typeof charge?.payment_intent === "string" ? charge.payment_intent : charge?.payment_intent?.id;
+  if (!pi) return;
+  const sb = getSupabase();
+  const { data: order } = await sb
     .from("orders")
-    .update({ status: "cancelled", refund_reason: "Payment failed" })
-    .eq("id", orderId)
-    .eq("status", "pending");
-  if (error) console.error("markOrderFailed failed:", error);
+    .select("id, refunded_amount")
+    .eq("stripe_payment_intent_id", pi)
+    .maybeSingle();
+  if (!order) return;
+
+  const refundedEur = Math.round(Number(charge.amount_refunded || 0)) / 100;
+  if (refundedEur > Number(order.refunded_amount || 0)) {
+    await sb.from("orders").update({ refunded_amount: refundedEur }).eq("id", order.id);
+  }
+  // Fully refunded: any open/failed card refund rows for this payment are settled.
+  if (charge.refunded === true || Number(charge.amount_refunded) >= Number(charge.amount)) {
+    await sb
+      .from("refunds")
+      .update({ status: "succeeded", failure_message: null, processed_at: new Date().toISOString() })
+      .eq("stripe_payment_intent_id", pi)
+      .eq("refund_type", "original_payment")
+      .in("status", ["pending", "failed"]);
+  }
 }
 
 /**
@@ -195,7 +283,11 @@ async function handleWebhook(req: Request, env: StripeEnv) {
     case "payment_intent.payment_failed":
     case "transaction.payment_failed": {
       const orderId = event.data.object?.metadata?.orderId;
-      if (orderId) await markOrderFailed(String(orderId));
+      if (orderId) await markOrderFailed(String(orderId), event.data.object);
+      break;
+    }
+    case "charge.refunded": {
+      await syncChargeRefunded(event.data.object);
       break;
     }
     default:

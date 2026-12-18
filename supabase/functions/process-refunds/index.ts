@@ -74,9 +74,25 @@ Deno.serve(async (req) => {
 
       const stripe = createStripeClient(env);
       // Skip if the PaymentIntent was never paid (no charge to refund).
-      const pi = await stripe.paymentIntents.retrieve(row.stripe_payment_intent_id);
+      const pi = await stripe.paymentIntents.retrieve(row.stripe_payment_intent_id, {
+        expand: ["latest_charge"],
+      });
       if (pi.status !== "succeeded" && !pi.latest_charge) {
         await complete(admin, row.id, null, false, "PaymentIntent was never charged — nothing to refund");
+        continue;
+      }
+      // Already refunded (e.g. from the Stripe dashboard): record it, don't call it a failure.
+      const charge = typeof pi.latest_charge === "object" ? pi.latest_charge : null;
+      if (charge && charge.amount - (charge.amount_refunded ?? 0) < cents) {
+        if ((charge.amount_refunded ?? 0) >= cents) {
+          await complete(admin, row.id, null, true, null);
+          processed++;
+        } else {
+          await complete(
+            admin, row.id, null, false,
+            `Only ${charge.amount - (charge.amount_refunded ?? 0)} cents left to refund on ${charge.id}`,
+          );
+        }
         continue;
       }
       const refund = await stripe.refunds.create(
