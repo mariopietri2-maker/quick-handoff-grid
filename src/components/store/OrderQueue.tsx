@@ -319,16 +319,14 @@ export function OrderQueue({
         return next;
       });
       try { stopOrderAlertLoop(); } catch { /* ignore */ }
-      toast.success('Ενημερώθηκε', {
-        action: {
-          label: 'Αναίρεση',
-          onClick: () => {
-            void onStatusUpdate(order.id, from);
-            setLastAction(null);
-            toast.message('Αναιρέθηκε');
-          },
-        },
-      });
+      // No "undo": the order lifecycle only moves forward for stores (the DB rejects
+      // e.g. accepted → placed), and undoing a cancellation would revive an order
+      // whose card refund was already sent to Stripe.
+      toast.success(
+        nextStatus === 'cancelled' && order.payment_method === 'card'
+          ? 'Ακυρώθηκε — ο πελάτης παίρνει πίσω τα χρήματα στην κάρτα'
+          : 'Ενημερώθηκε',
+      );
     } finally {
       setBusyLocal((p) => {
         const next = { ...p };
