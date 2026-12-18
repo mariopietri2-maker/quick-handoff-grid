@@ -112,6 +112,7 @@ class CustomerRepository(
                 platform_service_fee = num("platform_service_fee") ?: 0.0,
                 customer_base_fee = num("customer_base_fee"),
                 customer_per_km_fee = num("customer_per_km_fee"),
+                delivery_enabled = row["delivery_enabled"]?.jsonPrimitive?.booleanOrNull ?: true,
             )
         }.getOrDefault(PlatformFees(platform_service_fee = 0.0))
     }

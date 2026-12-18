@@ -52,7 +52,12 @@ export default function CheckoutPage() {
   const [storeCenter, setStoreCenter] = useState<[number, number] | null>(null);
 
   const [cardPaymentsAllowed, setCardPaymentsAllowed] = useState(true);
+  /** Fresh2GO driver fleet (platform_settings.delivery_enabled). */
   const [deliveryEnabled, setDeliveryEnabled] = useState(true);
+  /** Store delivers with its own courier (stores.fulfilment_mode = 'store'). */
+  const [storeDelivers, setStoreDelivers] = useState(false);
+  // An address is needed whenever someone delivers — Fresh2GO or the store itself.
+  const needsAddress = deliveryEnabled || storeDelivers;
   const [storeCoversDelivery, setStoreCoversDelivery] = useState(false);
   const [baseDeliveryFee, setBaseDeliveryFee] = useState(0);
   const [vivaPaymentsAllowed, setVivaPaymentsAllowed] = useState(false);
@@ -94,16 +99,18 @@ export default function CheckoutPage() {
     if (!storeId) {
       setStoreCenter(null);
       setStoreCoversDelivery(false);
+      setStoreDelivers(false);
       return;
     }
     let cancelled = false;
     supabase
       .from('stores')
-      .select('latitude, longitude, covers_delivery_fee')
+      .select('latitude, longitude, covers_delivery_fee, fulfilment_mode')
       .eq('id', storeId)
       .maybeSingle()
       .then(({ data }) => {
         if (cancelled || !data) return;
+        setStoreDelivers((data as any).fulfilment_mode === 'store');
         if (data.latitude != null && data.longitude != null) {
           setStoreCenter([Number(data.longitude), Number(data.latitude)]);
         }
@@ -324,15 +331,15 @@ export default function CheckoutPage() {
       navigate('/auth?next=/checkout');
       return;
     }
-    if (!address.trim() && deliveryEnabled) {
+    if (!address.trim() && needsAddress) {
       toast.error('Παρακαλώ εισάγετε διεύθυνση παράδοσης');
       return;
     }
-    if (deliveryEnabled && (!deliveryCoords?.lat || !deliveryCoords?.lon)) {
+    if (needsAddress && (!deliveryCoords?.lat || !deliveryCoords?.lon)) {
       toast.error('Επίλεξε διεύθυνση από τη λίστα ή σημείωσέ την στον χάρτη.');
       return;
     }
-    if (deliveryEnabled && !isWithinIoanninaServiceArea(deliveryCoords.lat, deliveryCoords.lon)) {
+    if (needsAddress && !isWithinIoanninaServiceArea(deliveryCoords.lat, deliveryCoords.lon)) {
       toast.error(OUT_OF_ZONE_MESSAGE);
       return;
     }
@@ -660,8 +667,8 @@ export default function CheckoutPage() {
         )}
 
 
-        {/* Delivery Address — hidden in marketplace-only mode */}
-        {deliveryEnabled && (
+        {/* Delivery Address — shown when Fresh2GO or the store itself delivers */}
+        {needsAddress && (
         <Card className="rounded-3xl border-border/60 shadow-[0_4px_18px_-8px_hsl(0_0%_0%/0.10)]">
           <CardContent className="p-4 space-y-3">
             <div className="flex items-center gap-2">

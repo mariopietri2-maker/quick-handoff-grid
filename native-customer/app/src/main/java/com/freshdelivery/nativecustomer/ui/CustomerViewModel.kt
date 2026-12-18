@@ -367,6 +367,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         runCatching {
             val profile = repo.loadProfile(userId)
             val fees = repo.platformFees()
+            fresh2goFleetEnabled = fees.delivery_enabled
             val base = fees.customer_base_fee ?: fees.platform_service_fee ?: 0.0
             val perKm = fees.customer_per_km_fee ?: 0.0
             val prefs = getApplication<Application>().getSharedPreferences("fresh_customer", Context.MODE_PRIVATE)

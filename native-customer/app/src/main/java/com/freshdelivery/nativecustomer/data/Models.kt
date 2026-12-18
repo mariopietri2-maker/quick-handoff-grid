@@ -153,6 +153,8 @@ data class PlatformFees(
     val platform_service_fee: Double? = 0.0,
     val customer_base_fee: Double? = null,
     val customer_per_km_fee: Double? = null,
+    /** platform_settings.delivery_enabled — Fresh2GO driver fleet on/off. */
+    val delivery_enabled: Boolean = true,
 )
 
 data class OrderUi(
