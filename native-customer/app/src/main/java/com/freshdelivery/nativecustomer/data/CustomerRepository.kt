@@ -1089,12 +1089,14 @@ class CustomerRepository(
 
 
 private fun buildOrderNotes(notes: String?, items: List<CartLine>): String? {
+    // Cart name embeds choices after an em-dash. Print base name + choices only once.
     val modLines = items.mapNotNull { line ->
+        val baseName = Regex("\\s+[\\u2014\\u2013\\-]\\s+").split(line.name, limit = 2).first().trim().ifBlank { line.name }
         val parts = listOfNotNull(
             line.modifierLabel.takeIf { it.isNotBlank() },
-            line.note.takeIf { it.isNotBlank() }?.let { "Σημ: $it" },
+            line.note.takeIf { it.isNotBlank() }?.let { "Note: $it" },
         )
-        if (parts.isEmpty()) null else "${line.name}: ${parts.joinToString(" · ")}"
+        if (parts.isEmpty()) null else "$baseName: ${parts.joinToString(" | ")}"
     }
     val parts = listOfNotNull(notes?.takeIf { it.isNotBlank() }, modLines.takeIf { it.isNotEmpty() }?.joinToString("\n"))
     return parts.takeIf { it.isNotEmpty() }?.joinToString("\n")
