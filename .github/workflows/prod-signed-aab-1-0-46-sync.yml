@@ -1,11 +1,9 @@
 name: Production signed AAB 1.0.46 synced
+# Manual only. On push it rewrote native versions back to 1.0.46 / 7236600 on ANY
+# branch that touched apk-downloads.ts (a downgrade Android refuses to install over
+# 1.0.85+), and it uploads to the public mobile-apks-v1 release from any branch.
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - ".github/workflows/prod-signed-aab-1-0-46-sync.yml"
-      - "scripts/sync-native-versions-1-0-46.py"
-      - "src/lib/apk-downloads.ts"
 jobs:
   build:
     runs-on: ubuntu-latest
