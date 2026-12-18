@@ -15,7 +15,7 @@ export interface OrderWithItems extends OrderRow {
   store_name?: string;
   store_address?: string | null;
   customer_name?: string | null;
-  customer_phone?: string | null;
+  // customer_phone is a real orders column (OrderRow) — no override needed.
 }
 
 /** Store orders hook — suppressSound always defined to avoid ReferenceError. */

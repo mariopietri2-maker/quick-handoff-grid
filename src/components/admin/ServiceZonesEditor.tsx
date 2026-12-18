@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import type { Json } from '@/integrations/supabase/types';
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import { useMapboxToken } from '@/hooks/useMapboxToken';
@@ -172,7 +173,7 @@ export default function ServiceZonesEditor() {
       .select('*')
       .order('city');
     if (error) { toast.error('Αποτυχία φόρτωσης ζωνών'); return; }
-    const list = ((data ?? []) as ServiceZone[]).map(z => ({ ...z, area: (z.area ?? null) as GeoJSON.Polygon | null }));
+    const list = ((data ?? []) as unknown as ServiceZone[]).map(z => ({ ...z, area: (z.area ?? null) as GeoJSON.Polygon | null }));
     setZones(list);
     markSaved(list);
     setSelectedId(prev => prev ?? (list[0]?.id ?? null));
@@ -597,7 +598,7 @@ export default function ServiceZonesEditor() {
         center_longitude: selected.center_longitude,
         radius_km: selected.radius_km,
         is_active: selected.is_active,
-        area: selected.area,
+        area: selected.area as unknown as Json,
       })
       .eq('id', selected.id);
     setSaving(false);
@@ -704,7 +705,7 @@ export default function ServiceZonesEditor() {
     setCreating(false);
     if (error) { toast.error(error.message.includes('duplicate') ? 'Η πόλη υπάρχει ήδη' : 'Αποτυχία'); return; }
     setNewCity('');
-    const created = { ...(data as ServiceZone), area: ((data as ServiceZone).area ?? null) as GeoJSON.Polygon | null };
+    const created = { ...(data as unknown as ServiceZone), area: ((data as unknown as ServiceZone).area ?? null) as GeoJSON.Polygon | null };
     setZones(prev => [...prev, created].sort((a, b) => a.city.localeCompare(b.city)));
     markSaved([...zonesRef.current, created]);
     setSelectedId(created.id);
