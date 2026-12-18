@@ -144,7 +144,9 @@ export function openPushPath(path: string) {
 
 async function upsertToken(userId: string, token: string, app: MobileAppFlavor) {
   // Only persist for dedicated shells — shared/web browser skips remote push tokens.
-  if (app !== 'customer' && app !== 'driver') return;
+  // 'store' was missing: the store shell never saved a token, so store owners could
+  // never receive "Νέα παραγγελία" pushes (send-push targets app='store' tokens).
+  if (app !== 'customer' && app !== 'driver' && app !== 'store') return;
   const platform = Capacitor.getPlatform(); // ios | android | web
   const { error } = await (supabase as any).from('push_tokens').upsert(
     {
