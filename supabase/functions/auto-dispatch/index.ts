@@ -56,7 +56,12 @@ Deno.serve(async (req) => {
   // Allow internal callers: CRON_SECRET or admin user only.
   // Do NOT trust the public anon JWT as a cron credential.
   const authHeader = req.headers.get("Authorization") ?? "";
-  if (!hasCronSecret(req)) {
+  // pg_cron sends the project's service-role key as Bearer (same as send-push /
+  // process-refunds). Accept an EXACT match only — never an unverified JWT payload.
+  // Without this, every cron run got 401 and no driver was ever offered an order.
+  const bearer = authHeader.toLowerCase().startsWith("bearer ") ? authHeader.slice(7).trim() : "";
+  const isService = Boolean(serviceKey) && bearer === serviceKey;
+  if (!hasCronSecret(req) && !isService) {
     const user = await getAuthedUser(req);
     if (!user?.isAdmin) {
       console.warn("auto-dispatch unauthorized", {
@@ -67,7 +72,7 @@ Deno.serve(async (req) => {
     }
   }
 
-  const isInternalCron = hasCronSecret(req);
+  const isInternalCron = hasCronSecret(req) || isService;
   const admin = createClient(supabaseUrl, serviceKey);
   const startedAt = new Date();
   const source = isInternalCron ? "cron" : "manual";
