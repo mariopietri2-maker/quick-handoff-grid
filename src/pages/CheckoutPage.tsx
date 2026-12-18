@@ -105,12 +105,13 @@ export default function CheckoutPage() {
     let cancelled = false;
     supabase
       .from('stores')
-      .select('latitude, longitude, covers_delivery_fee, fulfilment_mode')
+      .select('latitude, longitude, covers_delivery_fee, fulfilment_mode' as any)
       .eq('id', storeId)
       .maybeSingle()
-      .then(({ data }) => {
+      .then(({ data: raw }) => {
+        const data = raw as any;
         if (cancelled || !data) return;
-        setStoreDelivers((data as any).fulfilment_mode === 'store');
+        setStoreDelivers(data.fulfilment_mode === 'store');
         if (data.latitude != null && data.longitude != null) {
           setStoreCenter([Number(data.longitude), Number(data.latitude)]);
         }
