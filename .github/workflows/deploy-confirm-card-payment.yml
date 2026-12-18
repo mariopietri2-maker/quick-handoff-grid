@@ -2,9 +2,14 @@ name: Deploy confirm-card-payment
 on:
   workflow_dispatch:
   push:
+    # Production deploys only from main — never from a feature branch.
+    branches: [main]
     paths:
       - "supabase/functions/confirm-card-payment/**"
       - "supabase/functions/payments-webhook/**"
+      - "supabase/functions/process-refunds/**"
+      - "supabase/functions/resolve-unpaid-order/**"
+      - "supabase/functions/_shared/**"
       - ".github/workflows/deploy-confirm-card-payment.yml"
 jobs:
   deploy:
@@ -26,4 +31,6 @@ jobs:
           fi
           supabase functions deploy confirm-card-payment --project-ref "$PROJECT_REF" --no-verify-jwt
           supabase functions deploy payments-webhook --project-ref "$PROJECT_REF" --no-verify-jwt
-          echo "Deployed confirm-card-payment and payments-webhook"
+          supabase functions deploy process-refunds --project-ref "$PROJECT_REF" --no-verify-jwt
+          supabase functions deploy resolve-unpaid-order --project-ref "$PROJECT_REF" --no-verify-jwt
+          echo "Deployed payment functions"
