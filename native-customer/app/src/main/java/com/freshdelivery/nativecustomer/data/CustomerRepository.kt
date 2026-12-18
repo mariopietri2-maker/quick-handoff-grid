@@ -166,6 +166,7 @@ class CustomerRepository(
                 // Food-only launch: explicit opt-in. Set customer_app_config.published_config
                 // { layout: { show_retail_verticals: true } } when supermarkets go live.
                 showRetailVerticals = layoutBool("show_retail_verticals", "showRetailVerticals") ?: false,
+                googlePay = cfg["payments"]?.jsonObject?.get("google_pay")?.jsonPrimitive?.booleanOrNull ?: false,
             )
         }.getOrDefault(defaults)
     }
@@ -433,6 +434,7 @@ class CustomerRepository(
             ephemeralKey = el["ephemeralKey"]?.jsonPrimitive?.content,
             customerId = el["customer"]?.jsonPrimitive?.content,
             publishableKey = el["publishableKey"]?.jsonPrimitive?.content.orEmpty(),
+            googlePay = el["googlePay"]?.jsonPrimitive?.booleanOrNull ?: false,
         )
     }
 
@@ -1104,4 +1106,6 @@ data class PaymentSheetPayload(
     val ephemeralKey: String? = null,
     val customerId: String? = null,
     val publishableKey: String = "",
+    /** Server switch (customer_app_config.payments.google_pay). */
+    val googlePay: Boolean = false,
 )

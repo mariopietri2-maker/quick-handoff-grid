@@ -103,6 +103,8 @@ data class PaymentSheetRequest(
     val publishableKey: String,
     val ephemeralKey: String? = null,
     val customerId: String? = null,
+    /** Offer Google Pay in the sheet (server switch). The sheet itself hides it if the device can't pay. */
+    val googlePay: Boolean = false,
 )
 
 data class CustomerUiState(
@@ -1824,8 +1826,9 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                     publishableKey = p.publishableKey,
                     ephemeralKey = p.ephemeralKey,
                     customerId = p.customerId,
+                    googlePay = p.googlePay,
                 ),
-                info = "Ολοκλήρωσε την πληρωμή στο παράθυρο Stripe…",
+                info = "Ολοκλήρωσε την πληρωμή στο ασφαλές παράθυρο…",
             )
         }
     }

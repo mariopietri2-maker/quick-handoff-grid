@@ -77,9 +77,9 @@ Deno.serve(async (req) => {
           name: `${storeName} — ${it.name}`,
         },
         unit_amount: Math.round(Number(it.unit_price) * 100),
-        // Greek standard food-VAT is 13%. Stripe's automatic_tax will correct
-        // this if a different rate applies based on the buyer's location.
-        tax_behavior: 'exclusive',
+        // Menu prices already include VAT (Greek retail prices are VAT-inclusive).
+        // Charge exactly what the customer saw — same as the native app.
+        tax_behavior: 'inclusive',
       },
       quantity: it.quantity ?? 1,
     }));
@@ -90,7 +90,7 @@ Deno.serve(async (req) => {
           currency: 'eur',
           product_data: { name: 'Έξοδα παράδοσης' },
           unit_amount: Math.round(Number(order.delivery_fee) * 100),
-          tax_behavior: 'exclusive',
+          tax_behavior: 'inclusive',
         },
         quantity: 1,
       });
@@ -102,7 +102,7 @@ Deno.serve(async (req) => {
           product_data: { name: 'Φιλοδώρημα οδηγού' },
           unit_amount: Math.round(Number(order.tip_amount) * 100),
           // Tips aren't taxable in most jurisdictions
-          tax_behavior: 'exclusive',
+          tax_behavior: 'inclusive',
         },
         quantity: 1,
       });
@@ -155,19 +155,17 @@ Deno.serve(async (req) => {
     const session = await stripe.checkout.sessions.create({
       line_items: lineItems,
       mode: 'payment',
-      ui_mode: 'embedded_page',
+      // Pinned API version (2024-11-20.acacia) names this mode 'embedded'.
+      ui_mode: 'embedded',
       return_url: body.returnUrl,
-      customer_email: claims.claims.email,
+      // Existing Stripe customer → saved card prefilled. (customer_email and
+      // customer_creation can't be combined with customer.)
       customer: customerId,
-      customer_creation: 'always',
       ...(discounts ? { discounts } : {}),
-      // Cards, Link, Google Pay, Apple Pay, and any method enabled in Stripe.
-      automatic_payment_methods: { enabled: true },
-      // Show saved cards + let the customer save this card for next time.
-      payment_method_collection: 'always',
-      // Stripe calculates and collects the correct VAT for the buyer's
-      // location (user picked "calculation only" mode at setup time).
-      automatic_tax: { enabled: true },
+      // Card only (Google Pay / Apple Pay appear inside the card option in browsers
+      // that support them). The previous automatic_payment_methods.enabled and
+      // payment_method_collection (subscription-only) made Stripe reject EVERY session.
+      payment_method_types: ['card'],
       metadata: {
         orderId: order.id,
         userId,

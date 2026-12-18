@@ -2863,7 +2863,7 @@ item {
                         PaymentChoice(
                             selected = state.paymentMethod == "card",
                             icon = Icons.Outlined.CreditCard,
-                            title = "Κάρτα / Google Pay",
+                            title = if (state.appConfig.googlePay) "Κάρτα / Google Pay" else "Κάρτα",
                             subtitle = "Πληρωμή τώρα · $amt",
                             modifier = Modifier.weight(1f),
                             onClick = { onSetPayment("card") },
@@ -2892,7 +2892,10 @@ item {
                                 Text("Αποθήκευση κάρτας", fontWeight = FontWeight.SemiBold, color = FreshInk)
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    "Στο παράθυρο πληρωμής μπορείς να αποθηκεύσεις την κάρτα για την επόμενη φορά. Visa, Mastercard, Google Pay, Apple Pay ή Link.",
+                                    if (state.appConfig.googlePay)
+                                        "Πληρώνεις με κάρτα Visa / Mastercard ή Google Pay. Η κάρτα αποθηκεύεται με ασφάλεια (Stripe) για την επόμενη φορά."
+                                    else
+                                        "Πληρώνεις με κάρτα Visa / Mastercard. Η κάρτα αποθηκεύεται με ασφάλεια (Stripe) για την επόμενη φορά.",
                                     color = FreshMuted,
                                     style = MaterialTheme.typography.bodySmall,
                                 )
@@ -4356,7 +4359,7 @@ private fun UnpaidOrderActions(
         ) {
             Icon(Icons.Outlined.CreditCard, contentDescription = null)
             Spacer(Modifier.width(8.dp))
-            Text("Πλήρωσε με κάρτα / Google Pay", fontWeight = FontWeight.Bold)
+            Text("Πλήρωσε με κάρτα", fontWeight = FontWeight.Bold)
         }
         OutlinedButton(
             onClick = onPayCash,

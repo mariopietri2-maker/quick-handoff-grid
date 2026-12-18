@@ -65,7 +65,8 @@ Deno.serve(async (req) => {
     const setupIntent = await stripe.setupIntents.create({
       customer: customerId,
       usage: "off_session",
-      automatic_payment_methods: { enabled: true },
+      // "Save a card" saves a card — no Link/wallet sign-up steps.
+      payment_method_types: ["card"],
       metadata: { userId, purpose: "save_card" },
     });
 

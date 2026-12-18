@@ -87,8 +87,10 @@ class MainActivity : ComponentActivity() {
                             PaymentSheet.CustomerConfiguration(req.customerId, req.ephemeralKey),
                         )
                     }
-                    // Google Pay (EUR) — Test env when using pk_test_ keys
-                    runCatching {
+                    // Google Pay only when switched on in admin (after Google approval).
+                    // PaymentSheet also hides it on devices without Google Pay — then the
+                    // customer just sees the card form.
+                    if (req.googlePay) runCatching {
                         val gpEnv =
                             if (req.publishableKey.startsWith("pk_test"))
                                 PaymentSheet.GooglePayConfiguration.Environment.Test

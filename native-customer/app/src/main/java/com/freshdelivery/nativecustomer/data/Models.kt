@@ -212,6 +212,8 @@ data class CustomerAppConfig(
     /** Food-only launch flag: when false, retail verticals (Supermarkets/Καταστήματα/Takeaway) stay hidden. Flip to true when you sign supply. */
     val showRetailVerticals: Boolean = false,
     val games: GameConfig = defaultGameConfig(),
+    /** Admin → Customer app → Πληρωμές. Off until approved in Google Pay & Wallet Console. */
+    val googlePay: Boolean = false,
 )
 
 @Serializable
