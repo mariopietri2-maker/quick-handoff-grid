@@ -449,6 +449,24 @@ class CustomerRepository(
             el["ok"]?.jsonPrimitive?.booleanOrNull == true
     }
 
+    /**
+     * Resolve an unpaid card order: action = "cash" (send to store as cash on delivery)
+     * or "cancel". Returns the order status after the change ("placed", "cancelled", …).
+     * If Stripe shows the card was actually charged, the server places it as paid instead.
+     */
+    suspend fun resolveUnpaidOrder(orderId: String, action: String): String {
+        val raw = client.functions.invoke(
+            function = "resolve-unpaid-order",
+            body = buildJsonObject {
+                put("orderId", orderId)
+                put("action", action)
+            },
+        )
+        val el = Json.parseToJsonElement(raw.bodyAsText()).jsonObject
+        el["error"]?.jsonPrimitive?.contentOrNull?.let { error(it) }
+        return el["status"]?.jsonPrimitive?.contentOrNull ?: "unknown"
+    }
+
     suspend fun createSetupIntent(): PaymentSheetPayload {
         val env = getStripeEnvironment()
         val raw = client.functions.invoke(
