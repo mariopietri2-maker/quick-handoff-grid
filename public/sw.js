@@ -1,5 +1,5 @@
 /* fresh2go — PWA service worker (customer / store / driver). */
-const CACHE = 'fresh-pwa-v6';
+const CACHE = 'fresh-pwa-v7';
 const PRECACHE = [
   '/',
   '/order',
@@ -70,6 +70,44 @@ self.addEventListener('fetch', (event) => {
         })
         .catch(() => cached);
       return cached || networked;
+    }),
+  );
+});
+
+/* ---- Web Push (store "Νέα παραγγελία" alerts when the page is closed) ---- */
+self.addEventListener('push', (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch {
+    payload = { title: 'Fresh2GO', body: event.data ? event.data.text() : '' };
+  }
+  const title = payload.title || 'Fresh2GO';
+  const data = payload.data || {};
+  const options = {
+    body: payload.body || '',
+    icon: '/icons/store-192.png',
+    badge: '/icons/store-192.png',
+    tag: payload.tag || data.order_id || undefined,
+    renotify: true,
+    requireInteraction: data.type === 'new_order',
+    vibrate: [300, 150, 300, 150, 300],
+    data: { url: payload.url || '/store', ...data },
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = (event.notification.data && event.notification.data.url) || '/store';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const c of clients) {
+        if (new URL(c.url).pathname.startsWith('/store') && 'focus' in c) {
+          return c.focus();
+        }
+      }
+      return self.clients.openWindow(target);
     }),
   );
 });

@@ -2,6 +2,7 @@ import { Component, ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { AlertTriangle } from 'lucide-react';
 import { isStaleChunkError, reloadForStaleChunk } from '@/lib/lazyWithRetry';
+import { reportError } from '@/lib/report-error';
 
 interface State { error: Error | null }
 
@@ -18,6 +19,13 @@ export class RouteErrorBoundary extends Component<{ children: ReactNode }, State
 
   componentDidCatch(error: Error, info: unknown) {
     console.error('Route crashed:', error, info);
+    if (!isStaleChunkError(error)) {
+      void reportError(`crash: ${error?.message ?? 'unknown'}`, {
+        kind: 'route_crash',
+        stack: String(error?.stack ?? '').slice(0, 800),
+        component: String((info as { componentStack?: string })?.componentStack ?? '').slice(0, 600),
+      });
+    }
     if (isStaleChunkError(error)) {
       reloadForStaleChunk(error);
       return;

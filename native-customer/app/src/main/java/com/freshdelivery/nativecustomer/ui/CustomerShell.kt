@@ -620,7 +620,7 @@ private fun HomeTab(
         }
         return keys.any { blob.contains(it) }
     }
-    val stores = remember(filter, base, hasLocation, state.favoriteStoreIds, cuisine) {
+    val stores = remember(filter, base, hasLocation, state.deliveryLat, state.deliveryLng, state.favoriteStoreIds, cuisine) {
         val open = base.filter { isStoreOpenNow(it) }
         val near = if (hasLocation) {
             base.sortedBy { storeDistanceKm(state.deliveryLat!!, state.deliveryLng!!, it) }

@@ -13,10 +13,12 @@ import "./index.css";
 import { initNativeStatusBar } from "./lib/native-status-bar";
 import { initNativeShell, markNativeDocument } from "./lib/native-shell";
 import { initPwaInstallCapture, registerStorePwa } from "@/lib/pwa";
+import { installGlobalErrorReporting } from "@/lib/report-error";
 
 // Apply native CSS classes before React paints (avoids web-chrome flash).
 // redeploy-20260929-uber-eats-home
 markNativeDocument();
+installGlobalErrorReporting();
 void initNativeStatusBar();
 void initNativeShell();
 initPwaInstallCapture();

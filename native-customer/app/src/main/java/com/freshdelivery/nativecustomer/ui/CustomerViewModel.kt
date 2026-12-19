@@ -59,6 +59,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
@@ -275,6 +277,10 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         _state.value = _state.value.copy(gameShow = rollDailyGameShow())
+        // Store free-delivery thresholds depend on the cart subtotal.
+        viewModelScope.launch {
+            _state.map { it.cart to it.cartStoreId }.distinctUntilChanged().collect { recomputeDeliveryFee() }
+        }
         loadAdminState()
         startNetworkMonitor()
         PushTokenHolder.listener = { token ->
@@ -759,6 +765,8 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                 if (minFree != null && minFree > 0 && s.cartSubtotal >= minFree) 0.0
                 else store.delivery_fee.coerceAtLeast(0.0)
             }
+            // No store fee and Fresh2GO delivery off → nothing to charge (matches place_order).
+            !fresh2goFleetEnabled -> 0.0
             store.latitude != null && store.longitude != null && dLat != null && dLng != null -> {
                 val km = haversineKm(store.latitude ?: 0.0, store.longitude ?: 0.0, dLat, dLng)
                 (s.feeBase + s.feePerKm * km).coerceAtLeast(s.feeBase)
@@ -1628,6 +1636,13 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             }.onFailure { e ->
                 val raw = e.message.orEmpty()
                 val msg = when {
+                    raw.contains("Menu item unavailable", ignoreCase = true) -> {
+                        val item = raw.substringAfter("unavailable:", "").substringBefore("URL:").trim()
+                        if (item.isNotEmpty())
+                            "Το «$item» δεν είναι διαθέσιμο τώρα. Αφαίρεσέ το από το καλάθι και δοκίμασε ξανά."
+                        else
+                            "Κάποιο προϊόν δεν είναι διαθέσιμο τώρα. Έλεγξε το καλάθι και δοκίμασε ξανά."
+                    }
                     raw.contains("Store is closed", ignoreCase = true) ->
                         "Το κατάστημα είναι κλειστό — δοκίμασε όταν ανοίξει"
                     raw.contains("ενεργή παραγγελία", ignoreCase = true) ->

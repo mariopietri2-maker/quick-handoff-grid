@@ -10,6 +10,7 @@
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.101.1";
 import { hasCronSecret } from "../_shared/auth.ts";
+import webpush from "npm:web-push@3.6.7";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -77,7 +78,26 @@ Deno.serve(async (req) => {
         .eq("app", row.app)
         .order("updated_at", { ascending: false });
 
-      const list = (tokens ?? []) as TokenRow[];
+      const all = (tokens ?? []) as TokenRow[];
+      // Browser subscriptions (store website / PWA) go via Web Push; the rest via FCM.
+      const webSubs = all.filter((t) => t.platform === "web");
+      const list = all.filter((t) => t.platform !== "web");
+
+      let webOk = false;
+      for (const w of webSubs) {
+        const r = await sendWebPush(w.token, row);
+        if (r === "ok") webOk = true;
+        else if (r === "gone") await admin.from("push_tokens").delete().eq("token", w.token);
+      }
+      if (webOk && (list.length === 0 || !fcmReady)) {
+        sent++;
+        await admin
+          .from("push_outbox")
+          .update({ sent_at: new Date().toISOString(), error: null })
+          .eq("id", row.id);
+        continue;
+      }
+
       if (!fcmReady) {
         // Leave unsent so a later drain retries once FCM is configured.
         await admin
@@ -98,7 +118,8 @@ Deno.serve(async (req) => {
         continue;
       }
 
-      let anyOk = false;
+      let anyOk = webOk;
+      if (webOk) sent++;
       // Freshest token first — avoid stale installs winning.
       const primary = list[0]!;
       const extras = list.slice(1);
@@ -480,4 +501,48 @@ function json(body: unknown, status = 200) {
     status,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
+}
+
+/**
+ * Web Push to a browser subscription (JSON from PushSubscription.toJSON()).
+ * Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (mailto:...).
+ * Returns "gone" when the browser unsubscribed (404/410) so the token is removed.
+ */
+let vapidReady: boolean | null = null;
+async function sendWebPush(token: string, row: OutboxRow): Promise<"ok" | "gone" | "fail"> {
+  if (vapidReady === null) {
+    const pub = Deno.env.get("VAPID_PUBLIC_KEY");
+    const priv = Deno.env.get("VAPID_PRIVATE_KEY");
+    const subject = Deno.env.get("VAPID_SUBJECT") || "mailto:support@fresh2go.gr";
+    vapidReady = Boolean(pub && priv);
+    if (vapidReady) webpush.setVapidDetails(subject, pub!, priv!);
+  }
+  if (!vapidReady) return "fail";
+  let sub: unknown;
+  try {
+    sub = JSON.parse(token);
+  } catch {
+    return "gone";
+  }
+  const data = row.data ?? {};
+  const orderId = typeof data.order_id === "string" ? data.order_id : undefined;
+  try {
+    await webpush.sendNotification(
+      sub as any,
+      JSON.stringify({
+        title: row.title,
+        body: row.body,
+        tag: orderId,
+        url: row.app === "store" ? "/store" : "/",
+        data,
+      }),
+      { TTL: 600, urgency: "high" },
+    );
+    return "ok";
+  } catch (e) {
+    const code = (e as { statusCode?: number })?.statusCode;
+    if (code === 404 || code === 410) return "gone";
+    console.warn("web push failed", code, e instanceof Error ? e.message : e);
+    return "fail";
+  }
 }

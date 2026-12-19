@@ -44,6 +44,7 @@ import { toast } from 'sonner';
 import AnnouncementsBanner from '@/components/AnnouncementsBanner';
 import { StorePwaInstallBanner } from '@/components/store/StorePwaInstallBanner';
 import { tryRestorePrinter } from '@/lib/printer-devices';
+import { enableStoreWebPush, getStoreWebPushState } from '@/lib/web-push';
 
 type ViewMode = 'portal' | 'manage' | 'create';
 
@@ -70,6 +71,12 @@ export default function StoreApp() {
     }
   }, []);
 
+  // Keep this browser's push subscription saved/fresh while the store page is used,
+  // so new-order pushes reach the owner with the page closed.
+  useEffect(() => {
+    void getStoreWebPushState().catch(() => {});
+  }, []);
+
   // Keep the bell in sync when the user grants/blocks from browser settings and comes back.
   useEffect(() => {
     void syncNotifPermission();
@@ -88,6 +95,12 @@ export default function StoreApp() {
     const granted = await requestNotificationPermission();
     if (granted) {
       setNotifPermission('granted');
+      // Browser push: new-order alerts even when this page/tab is closed.
+      try {
+        await enableStoreWebPush();
+      } catch (e) {
+        console.warn('web push subscribe failed', e);
+      }
       toast.success('Ειδοποιήσεις ενεργές');
       // Proof it works — real OS notification, not just a toast.
       void showOsNotification({

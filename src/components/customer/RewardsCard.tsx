@@ -43,7 +43,7 @@ export function RewardsCard({ rewards: rewardsProp, onUpdated }: { rewards?: Rew
     let cancelled = false;
     (async () => {
       try {
-        const { data } = await (supabase as any).rpc('my_loyalty_status');
+        const { data } = await (supabase as any).rpc('get_loyalty_status');
         if (!cancelled && data) {
           setInternalRewards({
             points: Number(data.points ?? 0),
