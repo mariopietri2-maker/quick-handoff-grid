@@ -222,6 +222,14 @@ class CustomerRepository(
     suspend fun unsubscribeAll() {
         runCatching { client.realtime.removeAllChannels() }
     }
+    /** Stop this phone receiving the account's notifications (called before signing out). */
+    suspend fun deletePushToken(token: String) {
+        if (token.isBlank()) return
+        runCatching {
+            client.from("push_tokens").delete { filter { eq("token", token) } }
+        }
+    }
+
     suspend fun upsertPushToken(userId: String, token: String) {
         if (token.isBlank()) return
         runCatching {
