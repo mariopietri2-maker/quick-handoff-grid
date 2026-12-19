@@ -59,6 +59,9 @@ export default function CheckoutPage() {
   // An address is needed whenever someone delivers — Fresh2GO or the store itself.
   const needsAddress = deliveryEnabled || storeDelivers;
   const [storeCoversDelivery, setStoreCoversDelivery] = useState(false);
+  // Store's own delivery fee + free-delivery threshold (place_order applies the same rules).
+  const [storeFee, setStoreFee] = useState<number | null>(null);
+  const [storeFreeMin, setStoreFreeMin] = useState<number | null>(null);
   const [baseDeliveryFee, setBaseDeliveryFee] = useState(0);
   const [vivaPaymentsAllowed, setVivaPaymentsAllowed] = useState(false);
 
@@ -100,12 +103,14 @@ export default function CheckoutPage() {
       setStoreCenter(null);
       setStoreCoversDelivery(false);
       setStoreDelivers(false);
+      setStoreFee(null);
+      setStoreFreeMin(null);
       return;
     }
     let cancelled = false;
     supabase
       .from('stores')
-      .select('latitude, longitude, covers_delivery_fee, fulfilment_mode' as any)
+      .select('latitude, longitude, covers_delivery_fee, fulfilment_mode, delivery_fee, delivery_free_min' as any)
       .eq('id', storeId)
       .maybeSingle()
       .then(({ data: raw }) => {
@@ -118,6 +123,8 @@ export default function CheckoutPage() {
         const covers = !!(data as any).covers_delivery_fee;
         setStoreCoversDelivery(covers);
         if (covers) setDeliveryFee(0);
+        setStoreFee(data.delivery_fee != null ? Math.max(0, Number(data.delivery_fee) || 0) : null);
+        setStoreFreeMin(data.delivery_free_min != null ? Number(data.delivery_free_min) || 0 : null);
       });
     return () => { cancelled = true; };
   }, [storeId]);
@@ -198,10 +205,14 @@ export default function CheckoutPage() {
   const couponDisc = promoDiscountAmount(appliedPromo, afterRoulette);
   const discount = rouletteDisc + couponDisc;
   const subtotalAfterDiscount = Math.max(0, total - discount);
+  // Same order as place_order: promo free delivery → store covers → store fee
+  // (free at/above its threshold) → platform fee (0 while Fresh2GO delivery is off).
   const effectiveDeliveryFee =
-    (roulettePromo as any)?.free_delivery || (appliedPromo as any)?.free_delivery
+    (roulettePromo as any)?.free_delivery || (appliedPromo as any)?.free_delivery || storeCoversDelivery
       ? 0
-      : deliveryFee;
+      : storeFee != null
+        ? (storeFreeMin != null && storeFreeMin > 0 && total >= storeFreeMin ? 0 : storeFee)
+        : deliveryFee;
 
   const tipAmount = paymentMethod !== 'card'
     ? 0
@@ -213,13 +224,13 @@ export default function CheckoutPage() {
 
   const grandTotal = subtotalAfterDiscount + effectiveDeliveryFee + tipAmount;
   // Soft upsell only when customer still pays delivery (store does not cover it)
-  const freeDeliveryThreshold = storeCoversDelivery ? 0 : 15;
+  const freeDeliveryThreshold = storeCoversDelivery || storeFee == null ? 0 : (storeFreeMin ?? 0);
   const freeDeliveryHint =
     !storeCoversDelivery &&
     effectiveDeliveryFee > 0 &&
     freeDeliveryThreshold > 0 &&
-    subtotalAfterDiscount < freeDeliveryThreshold
-      ? Math.max(0, freeDeliveryThreshold - subtotalAfterDiscount)
+    total < freeDeliveryThreshold
+      ? Math.max(0, freeDeliveryThreshold - total)
       : 0;
 
 
@@ -656,7 +667,7 @@ export default function CheckoutPage() {
             <div className="mt-1.5 h-1.5 rounded-full bg-muted overflow-hidden">
               <div
                 className="h-full rounded-full bg-primary transition-all"
-                style={{ width: `${Math.min(100, (subtotalAfterDiscount / freeDeliveryThreshold) * 100)}%` }}
+                style={{ width: `${Math.min(100, (total / freeDeliveryThreshold) * 100)}%` }}
               />
             </div>
             <p className="text-[10px] text-muted-foreground mt-1">
