@@ -39,9 +39,9 @@ const STATUS_HEADLINE: Record<string, { emoji: string; title: string; sub: strin
   placed:     { emoji: '📋', title: 'Στείλαμε την παραγγελία σου', sub: 'Περιμένουμε επιβεβαίωση από το κατάστημα' },
   accepted:   { emoji: '👨‍🍳', title: 'Το κατάστημα την αποδέχτηκε', sub: 'Ξεκινάει η ετοιμασία' },
   preparing:  { emoji: '🔥', title: 'Ετοιμάζεται φρέσκο', sub: 'Σύντομα θα είναι έτοιμη' },
-  ready:      { emoji: '✅', title: 'Έτοιμη για παραλαβή', sub: 'Ψάχνουμε οδηγό' },
+  ready:      { emoji: '✅', title: 'Έτοιμη', sub: 'Φεύγει σύντομα από το κατάστημα' },
   arrived:    { emoji: '🛵', title: 'Ο οδηγός παρέλαβε από το κατάστημα', sub: 'Ζωντανή παρακολούθηση στον χάρτη' },
-  picked_up:  { emoji: '🛵', title: 'Ο οδηγός έρχεται!', sub: 'Ακολούθησε το μικρό scooter ζωντανά' },
+  picked_up:  { emoji: '🛵', title: 'Έρχεται!', sub: 'Το κατάστημα τη φέρνει στην πόρτα σου' },
   delivered:  { emoji: '🎉', title: 'Παραδόθηκε', sub: 'Καλή όρεξη!' },
   cancelled:  { emoji: '❌', title: 'Ακυρώθηκε', sub: 'Η παραγγελία ακυρώθηκε' },
 };

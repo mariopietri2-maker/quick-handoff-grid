@@ -40,7 +40,7 @@ export function useStoreOrders(
   const refetchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const burstCount = useRef(0);
   const burstToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const ACTIVE_STATUSES = useRef(new Set(['placed', 'accepted', 'preparing', 'ready']));
+  const ACTIVE_STATUSES = useRef(new Set(['placed', 'accepted', 'preparing', 'ready', 'picked_up']));
 
   useEffect(() => {
     if (!storeId) { setAutoAcceptEnabled(false); return; }
@@ -60,7 +60,7 @@ export function useStoreOrders(
       .from('orders')
       .select('*, order_items(*)')
       .eq('store_id', storeId)
-      .in('status', ['placed', 'accepted', 'preparing', 'ready'])
+      .in('status', ['placed', 'accepted', 'preparing', 'ready', 'picked_up'])
       .order('created_at', { ascending: false })
       .limit(100);
     if (!error && data) {
