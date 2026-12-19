@@ -266,9 +266,21 @@ export default function RestaurantPage() {
       c === 'Προσφορές' || /προσφορ|offer|deal|1\s*\+\s*1|έκπτ|εκπτ|promo/i.test(c);
     // Προσφορές always first
     const offers = cats.filter(isOffer);
-    const rest = cats.filter((c) => !isOffer(c)).sort((a, b) => a.localeCompare(b, 'el'));
+    // Store-defined order first (admin / Wolt order), then the rest alphabetically.
+    const order: string[] = Array.isArray((store as any)?.menu_category_order) ? (store as any).menu_category_order : [];
+    const rank = new Map(order.map((c, i) => [c.trim().toLowerCase(), i] as const));
+    const rest = cats
+      .filter((c) => !isOffer(c))
+      .sort((a, b) => {
+        const ra = rank.get(a.trim().toLowerCase());
+        const rb = rank.get(b.trim().toLowerCase());
+        if (ra != null && rb != null) return ra - rb;
+        if (ra != null) return -1;
+        if (rb != null) return 1;
+        return a.localeCompare(b, 'el');
+      });
     return [...offers, ...rest];
-  }, [filteredItems]);
+  }, [filteredItems, store]);
 
   useEffect(() => {
     if (visibleCategories.length === 0) return;
