@@ -1,0 +1,5 @@
+-- Health check alerted the same store-notification warning every hour (11 duplicates
+-- in Admin → Προβλήματα). Setup warnings now go out once per day as 'warn'; real
+-- failures still alert at most hourly. Undelivered pushes with error 'no_tokens'
+-- (store has no token yet) are reported by the warning, not as a failure.
+-- Function body: see applied migration health_check_daily_dedupe (identical).
