@@ -750,6 +750,8 @@ private fun CleanMenuRow(item: MenuItemRow, highlighted: Boolean, offer: Boolean
             }
         }
         Box(contentAlignment = Alignment.BottomEnd) {
+            // Same 96dp tile for every item so rows and + buttons line up,
+            // with or without a photo.
             if (!item.image_url.isNullOrBlank()) {
                 AsyncImage(
                     item.image_url,
@@ -757,11 +759,18 @@ private fun CleanMenuRow(item: MenuItemRow, highlighted: Boolean, offer: Boolean
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.size(96.dp).clip(RoundedCornerShape(14.dp)).background(Peach),
                 )
+            } else {
+                Box(
+                    Modifier.size(96.dp).clip(RoundedCornerShape(14.dp)).background(Peach),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("\uD83C\uDF7D\uFE0F", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.alpha(0.45f))
+                }
             }
             if (available) {
                 Box(
                     Modifier
-                        .then(if (!item.image_url.isNullOrBlank()) Modifier.offset(6.dp, 6.dp) else Modifier)
+                        .offset(6.dp, 6.dp)
                         .size(32.dp)
                         .shadow(3.dp, CircleShape)
                         .clip(CircleShape)
