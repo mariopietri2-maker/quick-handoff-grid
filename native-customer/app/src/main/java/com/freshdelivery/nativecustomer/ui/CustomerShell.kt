@@ -5006,6 +5006,14 @@ private fun StreakLoyaltyCard(state: CustomerUiState) {
     }
 }
 
+/** "Δώρο αναψυκτικό 330ml (με 30cm)" → "30cm": the option that must be picked first. */
+private fun modifierGroupNeeds(groupName: String): String? =
+    Regex("""\(με\s+([^)]+)\)\s*$""", RegexOption.IGNORE_CASE).find(groupName)?.groupValues?.get(1)?.trim()?.lowercase()
+
+/** Group title without the "(με …)" condition. */
+private fun modifierGroupTitle(groupName: String): String =
+    groupName.replace(Regex("""\s*\(με\s+[^)]+\)\s*$""", RegexOption.IGNORE_CASE), "").trim().ifEmpty { groupName }
+
 @Composable
 private fun ModifierPickerDialog(
     item: MenuItemRow,
@@ -5013,12 +5021,20 @@ private fun ModifierPickerDialog(
     onDismiss: () -> Unit,
     onConfirm: (List<com.freshdelivery.nativecustomer.data.MenuModifierRow>) -> Unit,
 ) {
-    val groups = modifiers
+    val allGroups = modifiers
         .groupBy { it.group_name }
         .toList()
         .sortedBy { (_, opts) -> opts.minOfOrNull { it.sort_order } ?: 0 }
     val selected = remember {
         mutableStateMapOf<String, com.freshdelivery.nativecustomer.data.MenuModifierRow>()
+    }
+    // A group named "… (με 30cm)" only shows once the option "30cm" is picked
+    // (the free drink comes with a 30cm pizza only).
+    val pickedNames = selected.values.map { it.option_name.trim().lowercase() }.toSet()
+    val groups = allGroups.filter { (g, _) -> modifierGroupNeeds(g)?.let { it in pickedNames } ?: true }
+    val visibleNames = groups.map { it.first }.toSet()
+    LaunchedEffect(visibleNames) {
+        selected.values.filter { it.group_name !in visibleNames }.forEach { selected.remove(it.id) }
     }
     val listState = rememberScrollState()
     val isOffer = run {
@@ -5069,7 +5085,7 @@ private fun ModifierPickerDialog(
                     val groupFilled = opts.any { selected.containsKey(it.id) }
                     Text(
                         buildString {
-                            append(group)
+                            append(modifierGroupTitle(group))
                             if (required) append(if (groupFilled) " ✓" else " *")
                         },
                         fontWeight = FontWeight.SemiBold,
@@ -5113,7 +5129,7 @@ private fun ModifierPickerDialog(
             TextButton(
                 onClick = {
                     if (missing) return@TextButton
-                    onConfirm(selected.values.toList())
+                    onConfirm(selected.values.filter { it.group_name in visibleNames })
                 },
                 enabled = !missing,
             ) {
