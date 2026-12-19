@@ -129,7 +129,8 @@ export default function SupportTicketsManager() {
   const liveChats = useQuery({
     queryKey: ['admin-live-chats'],
     queryFn: async () => {
-      const { data, error } = await supabase
+      // live_chat_sessions is not in the generated Supabase types yet.
+      const { data, error } = await (supabase as any)
         .from('live_chat_sessions')
         .select('id, customer_id, status, topic, created_at, closed_at')
         .order('created_at', { ascending: false })
