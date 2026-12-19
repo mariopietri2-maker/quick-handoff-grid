@@ -935,6 +935,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                     menuModifiers = byItem,
                     busy = false,
                 )
+                startMenuLive(fresh.id)
                 runCatching {
                     repo.logClientEvent(
                         "open_store",
@@ -947,8 +948,63 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private var menuLiveJob: Job? = null
+    private var menuReloadJob: Job? = null
+
+    /** Keep the open store's menu in sync with what the store/admin changes. */
+    private fun startMenuLive(storeId: String) {
+        menuLiveJob?.cancel()
+        menuLiveJob = viewModelScope.launch {
+            runCatching {
+                repo.subscribeMenu(storeId).collect { scheduleMenuReload(storeId) }
+            }
+        }
+    }
+
+    private fun stopMenuLive() {
+        menuLiveJob?.cancel()
+        menuLiveJob = null
+        menuReloadJob?.cancel()
+        viewModelScope.launch { runCatching { repo.unsubscribeMenu() } }
+    }
+
+    /** Several rows often change at once (bulk edits) — reload once, shortly after. */
+    private fun scheduleMenuReload(storeId: String) {
+        menuReloadJob?.cancel()
+        menuReloadJob = viewModelScope.launch {
+            delay(600)
+            reloadMenuSilently(storeId)
+        }
+    }
+
+    private suspend fun reloadMenuSilently(storeId: String) {
+        runCatching {
+            val menu = repo.fetchMenu(storeId)
+            val mods = repo.fetchModifiers(menu.map { it.id }).groupBy { it.menu_item_id }
+            if (_state.value.selectedStore?.id == storeId) {
+                _state.value = _state.value.copy(menu = menu, menuModifiers = mods)
+            }
+        }
+    }
+
+    /** App back in the foreground: stores (open/closed, photos) and the open menu may have changed. */
+    fun onAppResumed() {
+        refreshStores(force = true)
+        val open = _state.value.selectedStore ?: return
+        viewModelScope.launch {
+            runCatching { repo.fetchStoreById(open.id) }.getOrNull()?.let { fresh ->
+                if (_state.value.selectedStore?.id == fresh.id) {
+                    _state.value = _state.value.copy(selectedStore = fresh)
+                }
+            }
+            reloadMenuSilently(open.id)
+            startMenuLive(open.id)
+        }
+    }
+
     fun closeStore() {
         _state.value = _state.value.copy(selectedStore = null, menu = emptyList(), menuModifiers = emptyMap(), modifierPickerItem = null)
+        stopMenuLive()
     }
 
     fun addToCart(item: MenuItemRow) {
@@ -1165,6 +1221,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                     tab = com.freshdelivery.nativecustomer.data.CustomerTab.Home,
                     recentStoreIds = recent,
                 )
+                startMenuLive(storeId)
             }
         }
     }

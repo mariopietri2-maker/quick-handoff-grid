@@ -43,6 +43,11 @@ class MainActivity : ComponentActivity() {
 
     private val vm: CustomerViewModel by viewModels()
 
+    override fun onResume() {
+        super.onResume()
+        vm.onAppResumed()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         paymentSheet = PaymentSheet(this) { result ->
