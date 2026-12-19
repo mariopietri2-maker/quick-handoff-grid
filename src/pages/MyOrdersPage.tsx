@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { customerHomePath } from '@/lib/customer-home';
 import { useNavigate } from 'react-router-dom';
 import { Package, RotateCcw } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -117,7 +118,7 @@ export default function MyOrdersPage() {
             <Button onClick={() => navigate('/auth?next=/orders')} className="font-heading">
               Σύνδεση
             </Button>
-            <button type="button" onClick={() => navigate('/order')} className="block mx-auto text-sm text-muted-foreground underline">
+            <button type="button" onClick={() => navigate(customerHomePath())} className="block mx-auto text-sm text-muted-foreground underline">
               Συνέχεια χωρίς λογαριασμό
             </button>
           </div>
@@ -130,7 +131,7 @@ export default function MyOrdersPage() {
             <p className="text-sm text-muted-foreground mt-1.5 max-w-xs mx-auto">Διάλεξε κατάστημα, πρόσθεσε προϊόντα και παράδοση σε λίγα λεπτά.</p>
             <button
               type="button"
-              onClick={() => navigate('/order')}
+              onClick={() => navigate(customerHomePath())}
               className="mt-5 h-11 px-6 rounded-full bg-primary text-primary-foreground font-heading font-bold text-sm"
             >
               Δες καταστήματα

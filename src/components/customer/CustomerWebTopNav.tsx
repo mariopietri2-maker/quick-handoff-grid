@@ -1,4 +1,5 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { customerHomePath } from '@/lib/customer-home';
 import { Home, Search, ClipboardList, CircleUser, ShoppingBag, Languages } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useCart } from '@/hooks/useCart';
@@ -45,7 +46,7 @@ export default function CustomerWebTopNav() {
     <div className="w-full border-b border-[hsl(var(--c-border))] bg-[hsl(var(--c-surface))] hidden lg:block">
       <div className="mx-auto w-full max-w-[1400px] px-6 flex items-center gap-6 h-16">
         {cfg.branding.show_header_brand !== false && (
-          <Link to="/order" className="flex items-center gap-2.5 shrink-0">
+          <Link to={customerHomePath()} className="flex items-center gap-2.5 shrink-0">
             <div className="h-9 w-9 shrink-0 shadow-[0_6px_16px_-8px_hsl(var(--c-accent)/0.55)]">
               <Logo size={36} />
             </div>
@@ -66,7 +67,7 @@ export default function CustomerWebTopNav() {
           <button
             type="button"
             className={linkClass(onHome && !browsing)}
-            onClick={() => navigate('/order')}
+            onClick={() => navigate(customerHomePath())}
           >
             <Home className="h-[19px] w-[19px]" strokeWidth={2.25} />
             {t('customer.tab_home')}
