@@ -2,6 +2,8 @@ import Foundation
 import CoreLocation
 import Supabase
 
+enum AppTab: Hashable { case home, orders, profile }
+
 @MainActor
 final class AppModel: ObservableObject {
     // Session
@@ -34,6 +36,22 @@ final class AppModel: ObservableObject {
 
     @Published var errorMessage: String?
 
+    // Guest browsing: login is asked only at checkout / orders / profile.
+    @Published var showLogin = false
+    @Published var selectedTab: AppTab = .home
+
+    // Card payment waiting for the customer (sheet closed or failed).
+    @Published var unpaidOrder: UnpaidOrder?
+    private var unpaidCartBackup: (Store, [CartLine])?
+
+    /// Launch arguments used by the CI screenshot job (`-f2gScreen store`).
+    let screenshotScreen: String? = {
+        let a = ProcessInfo.processInfo.arguments
+        guard let i = a.firstIndex(of: "-f2gScreen"), i + 1 < a.count else { return nil }
+        return a[i + 1]
+    }()
+    var pushToken: String?
+
     private var menuChannel: RealtimeChannelV2?
     private var menuTask: Task<Void, Never>?
     private var authTask: Task<Void, Never>?
@@ -45,7 +63,12 @@ final class AppModel: ObservableObject {
                 self.userID = session?.user.id.uuidString.lowercased()
                 self.userEmail = session?.user.email
                 self.authChecked = true
-                if self.userID != nil { await self.refreshOrders() }
+                if let uid = self.userID {
+                    self.showLogin = false
+                    await self.refreshOrders()
+                    PushManager.shared.requestPermission()
+                    if let t = self.pushToken { await Repository.savePushToken(t, userID: uid) }
+                }
             }
         }
     }
@@ -123,6 +146,21 @@ final class AppModel: ObservableObject {
         return groups.keys.sorted { key($0) < key($1) }.map { ($0, groups[$0] ?? []) }
     }
 
+    func deleteAccount() async -> String? {
+        if let msg = await Repository.deleteAccount() { return msg }
+        if let t = pushToken { await Repository.deletePushToken(t) }
+        await Repository.signOut()
+        cart = []
+        cartStore = nil
+        orders = []
+        return nil
+    }
+
+    func pushTokenReceived(_ token: String) async {
+        pushToken = token
+        if let uid = userID { await Repository.savePushToken(token, userID: uid) }
+    }
+
     func appeared() async {
         await refreshStores()
         if let s = openStore { await reloadMenu(storeID: s.id) }
@@ -190,17 +228,50 @@ final class AppModel: ObservableObject {
     }
 
     // MARK: Checkout
-    func placeCashOrder(notes: String) async -> String? {
+    var cardAvailable: Bool { platform?.cardAvailable ?? false }
+
+    /// Creates the order on the server (prices re-checked by place_order). For card orders the
+    /// cart is kept aside so it can come back if the customer cancels the payment.
+    func placeOrder(payment: String, notes: String) async -> (id: String, total: Double)? {
         guard let store = cartStore, !cart.isEmpty else { return nil }
+        let total = subtotal + deliveryFee
         do {
             let id = try await Repository.placeOrder(
                 store: store, lines: cart, address: address, lat: addressLat, lng: addressLng,
-                payment: "cash", deliveryFee: deliveryFee, notes: notes
+                payment: payment, deliveryFee: deliveryFee, notes: notes
             )
+            if payment == "card" { unpaidCartBackup = (store, cart) }
             cart = []
             cartStore = nil
             await refreshOrders()
-            return id
+            return (id, total)
+        } catch {
+            errorMessage = Repository.friendly(error)
+            return nil
+        }
+    }
+
+    func cardPaid(orderID: String) async {
+        unpaidOrder = nil
+        unpaidCartBackup = nil
+        await Repository.confirmCardPayment(orderID: orderID)
+        await refreshOrders()
+    }
+
+    /// "cash" → the store gets it as a cash order; "cancel" → the order is cancelled and the cart restored.
+    /// Returns the server status (placed / cancelled / paid).
+    func resolveUnpaid(action: String) async -> String? {
+        guard let u = unpaidOrder else { return nil }
+        do {
+            let status = try await Repository.resolveUnpaid(orderID: u.id, action: action)
+            unpaidOrder = nil
+            if status == "cancelled", let (store, lines) = unpaidCartBackup, cart.isEmpty {
+                cartStore = store
+                cart = lines
+            }
+            unpaidCartBackup = nil
+            await refreshOrders()
+            return status
         } catch {
             errorMessage = Repository.friendly(error)
             return nil
@@ -217,6 +288,7 @@ final class AppModel: ObservableObject {
     }
 
     func signOut() async {
+        if let t = pushToken { await Repository.deletePushToken(t) }
         await Repository.signOut()
         cart = []
         cartStore = nil

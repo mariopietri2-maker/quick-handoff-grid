@@ -102,6 +102,7 @@ enum Repository {
     /// Server recalculates every price and fee; returns the new order id.
     static func placeOrder(store: Store, lines: [CartLine], address: String, lat: Double?, lng: Double?,
                            payment: String, deliveryFee: Double, notes: String?) async throws -> String {
+        precondition(payment == "cash" || payment == "card")
         let items = lines.map { l in
             PlaceOrderItem(
                 menu_item_id: l.item.id,
@@ -138,6 +139,96 @@ enum Repository {
             .limit(50)
             .execute()
             .value
+    }
+
+    // MARK: Card payments (same edge functions as Android)
+    private struct OrderBody: Encodable { let orderId: String; var environment: String? = nil; var action: String? = nil }
+    private struct StatusReply: Decodable { let status: String?; let ok: Bool?; let error: String? }
+
+    static func createPaymentSheet(orderID: String, live: Bool) async throws -> PaymentSheetPayload {
+        try await supabase.functions.invoke(
+            "create-payment-sheet",
+            options: FunctionInvokeOptions(body: OrderBody(orderId: orderID, environment: live ? "live" : "sandbox"))
+        )
+    }
+
+    /// Webhook is the source of truth; this just nudges the order to "placed" right away.
+    static func confirmCardPayment(orderID: String) async {
+        let _: StatusReply? = try? await supabase.functions.invoke(
+            "confirm-card-payment", options: FunctionInvokeOptions(body: OrderBody(orderId: orderID))
+        )
+    }
+
+    /// action "cash" (send to store as cash) or "cancel". If the card was actually charged,
+    /// the server places the order as paid instead.
+    static func resolveUnpaid(orderID: String, action: String) async throws -> String {
+        let r: StatusReply = try await supabase.functions.invoke(
+            "resolve-unpaid-order", options: FunctionInvokeOptions(body: OrderBody(orderId: orderID, action: action))
+        )
+        if let e = r.error { throw NSError(domain: "Fresh2GO", code: 1, userInfo: [NSLocalizedDescriptionKey: e]) }
+        return r.status ?? "unknown"
+    }
+
+    // MARK: Account
+    private struct Empty: Encodable {}
+    private struct DeleteReply: Decodable { let ok: Bool?; let message: String?; let error: String? }
+
+    /// Returns nil on success, or a message to show (e.g. order in progress).
+    static func deleteAccount() async -> String? {
+        do {
+            let r: DeleteReply = try await supabase.functions.invoke("delete-account", options: FunctionInvokeOptions(body: Empty()))
+            return r.ok == true ? nil : (r.message ?? "Δεν ήταν δυνατή η διαγραφή.")
+        } catch let FunctionsError.httpError(_, data) {
+            let r = try? JSONDecoder().decode(DeleteReply.self, from: data)
+            return r?.message ?? "Δεν ήταν δυνατή η διαγραφή. Δοκίμασε ξανά."
+        } catch {
+            return friendly(error)
+        }
+    }
+
+    private struct ResetRequest: Encodable { let email: String }
+    private struct ResetConfirm: Encodable { let email: String; let otp: String; let password: String }
+    private struct ResetReply: Decodable { let ok: Bool?; let message: String?; let error: String? }
+
+    static func requestPasswordReset(email: String) async -> String {
+        let r: ResetReply? = try? await supabase.functions.invoke(
+            "request-password-reset", options: FunctionInvokeOptions(body: ResetRequest(email: email))
+        )
+        return r?.message ?? "Αν υπάρχει λογαριασμός, στάλθηκε κωδικός στο email σου."
+    }
+
+    static func confirmPasswordReset(email: String, code: String, password: String) async -> String? {
+        do {
+            let r: ResetReply = try await supabase.functions.invoke(
+                "confirm-password-reset",
+                options: FunctionInvokeOptions(body: ResetConfirm(email: email, otp: code, password: password))
+            )
+            return r.ok == true ? nil : (r.error ?? r.message ?? "Λάθος ή ληγμένος κωδικός.")
+        } catch let FunctionsError.httpError(_, data) {
+            let r = try? JSONDecoder().decode(ResetReply.self, from: data)
+            return r?.error ?? r?.message ?? "Λάθος ή ληγμένος κωδικός."
+        } catch {
+            return friendly(error)
+        }
+    }
+
+    // MARK: Push
+    private struct PushTokenRow: Encodable {
+        let user_id: String
+        let token: String
+        let platform: String
+        let app: String
+        let updated_at: String
+    }
+
+    static func savePushToken(_ token: String, userID: String) async {
+        let row = PushTokenRow(user_id: userID, token: token, platform: "ios", app: "customer",
+                               updated_at: ISO8601DateFormatter().string(from: Date()))
+        _ = try? await supabase.from("push_tokens").upsert(row, onConflict: "token").execute()
+    }
+
+    static func deletePushToken(_ token: String) async {
+        _ = try? await supabase.from("push_tokens").delete().eq("token", value: token).execute()
     }
 
     // MARK: Live menu

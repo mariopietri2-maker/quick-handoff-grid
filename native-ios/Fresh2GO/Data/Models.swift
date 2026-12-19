@@ -137,13 +137,36 @@ struct PlatformSettings: Decodable {
     let customerBaseFee: Double?
     let customerPerKmFee: Double?
     let cardPaymentsEnabled: Bool?
+    let stripePublishableKey: String?
+    let maintenanceMode: Bool?
+    let maintenanceMessage: String?
 
     enum CodingKeys: String, CodingKey {
         case deliveryEnabled = "delivery_enabled"
         case customerBaseFee = "customer_base_fee"
         case customerPerKmFee = "customer_per_km_fee"
         case cardPaymentsEnabled = "card_payments_enabled"
+        case stripePublishableKey = "stripe_publishable_key"
+        case maintenanceMode = "maintenance_mode"
+        case maintenanceMessage = "maintenance_message"
     }
+
+    var cardAvailable: Bool {
+        cardPaymentsEnabled != false && (stripePublishableKey?.hasPrefix("pk_") ?? false)
+    }
+}
+
+struct PaymentSheetPayload: Decodable {
+    let paymentIntent: String
+    let ephemeralKey: String?
+    let customer: String?
+    let publishableKey: String?
+}
+
+/// Card order waiting for payment (sheet closed or failed): retry, pay cash, or cancel.
+struct UnpaidOrder: Identifiable, Equatable {
+    let id: String
+    let total: Double
 }
 
 struct OrderRow: Decodable, Identifiable, Hashable {
