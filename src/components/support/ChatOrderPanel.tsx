@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { openRealtimeChannel } from '@/lib/realtime-channel';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -78,8 +79,7 @@ export function ChatOrderPanel({ customerId, orderId, className }: { customerId:
   // Live status changes (store accepts, delivers, cancels…)
   useEffect(() => {
     if (!effectiveId) return;
-    const ch = supabase
-      .channel(`chat-panel-order-${effectiveId}`)
+    const ch = openRealtimeChannel(`chat-panel-order-${effectiveId}`)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'orders', filter: `id=eq.${effectiveId}` }, () => {
         void qc.invalidateQueries({ queryKey: ['chat-panel-order', effectiveId] });
       })

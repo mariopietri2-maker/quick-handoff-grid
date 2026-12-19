@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { openRealtimeChannel } from '@/lib/realtime-channel';
 import { useAuth } from '@/hooks/useAuth';
 import { LiveChatThread, TOPIC_LABELS } from '@/components/support/LiveChatThread';
 import { ChatOrderPanel } from '@/components/support/ChatOrderPanel';
@@ -75,6 +76,14 @@ export function LiveChatConsole() {
   const [active, setActive] = useState<Conversation | null>(null);
   const [closing, setClosing] = useState(false);
   const [showOrder, setShowOrder] = useState(false);
+  // Only one order panel is mounted: side column on wide screens, toggle panel otherwise.
+  const [isWide, setIsWide] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1280px)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1280px)');
+    const on = () => setIsWide(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
   const [muted, setMuted] = useState(() => {
     try { return localStorage.getItem('support_chat_muted') === '1'; } catch { return false; }
   });
@@ -113,14 +122,12 @@ export function LiveChatConsole() {
 
   // Realtime: refresh list on new live messages
   useEffect(() => {
-    const channel = supabase
-      .channel('live-chat-conversations')
+    const channel = openRealtimeChannel('live-chat-conversations')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'live_chat_messages' }, () => {
         queryClient.invalidateQueries({ queryKey: ['live-chat-conversations'] });
       })
       .subscribe();
-    const sessionChannel = supabase
-      .channel('live-chat-conversation-sessions')
+    const sessionChannel = openRealtimeChannel('live-chat-conversation-sessions')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'live_chat_sessions' }, () => {
         queryClient.invalidateQueries({ queryKey: ['live-chat-conversations'] });
       })
@@ -445,7 +452,7 @@ export function LiveChatConsole() {
                 {closing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MessageSquareOff className="h-3.5 w-3.5" />}
               </button>
             </div>
-            {showOrder && active.participant_role === 'customer' && (
+            {!isWide && showOrder && active.participant_role === 'customer' && (
               <ChatOrderPanel
                 customerId={active.participant_id}
                 orderId={active.last_order_id ?? active.order_id}
@@ -478,7 +485,7 @@ export function LiveChatConsole() {
       </section>
 
       {/* ── Order panel (wide screens) ─────────────────── */}
-      {active?.participant_role === 'customer' && (
+      {isWide && active?.participant_role === 'customer' && (
         <ChatOrderPanel
           customerId={active.participant_id}
           orderId={active.last_order_id ?? active.order_id}
