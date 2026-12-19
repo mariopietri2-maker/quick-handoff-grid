@@ -10,7 +10,7 @@ import {
   PAYMENT_LABELS,
   type PrintOrderExtras,
 } from '@/lib/print-order-escpos';
-import { formatMoneyPlain, lineTotal, orderMoney } from '@/lib/money';
+import { formatMoneyPlain, lineTotal, orderMoney, splitOrderNotes } from '@/lib/money';
 
 export type { PrintOrderExtras };
 
@@ -29,7 +29,8 @@ export function printOrderTicket(
   const paperWidth: 58 | 80 = prefs.paperWidth === 58 ? 58 : 80;
   const narrow = paperWidth === 58;
   const pageMm = paperWidth;
-  const bodyMm = narrow ? 54 : 72;
+  // Printable area: 58mm rolls print ~48mm wide, 80mm rolls ~72mm. Wider pages get cut on the right.
+  const bodyMm = narrow ? 48 : 72;
   const win = window.open('', 'PRINT', narrow ? 'height=760,width=360' : 'height=760,width=480');
   if (!win) return;
   const e = escapeHtml;
@@ -55,6 +56,8 @@ export function printOrderTicket(
       ? 'ΠΑΡΑΛΑΒΗ'
       : 'ΠΑΡΑΔΟΣΗ';
   const itemList = order.order_items ?? [];
+  const noteParts = splitOrderNotes(order.notes, itemList.map((i) => String(i.name ?? '')));
+  const byOrdinal = (a: string, b: string) => (parseInt(a, 10) || 99) - (parseInt(b, 10) || 99);
   const itemsHtml = itemList
     .map((i, idx) => {
       const qty = Number(i.quantity) || 0;
@@ -78,15 +81,19 @@ export function printOrderTicket(
         })
         .join('');
       const note = String((i as any).notes ?? (i as any).note ?? '').trim();
+      const choices = (noteParts.itemChoices[String(i.name ?? '')] ?? []).slice().sort(byOrdinal);
+      const shownName = choices.length ? String(i.name ?? '').replace(/\s*\([^)]*\)\s*$/, '') : String(i.name ?? 'Προϊόν');
+      const choicesHtml = choices.map((c) => `<div class="mod">• ${e(c)}</div>`).join('');
       return `
         <div class="item">
           <div class="row-main">
             <span class="idx">#${idx + 1}</span>
             <span class="qty">${qty}×</span>
-            <span class="name">${e(String(i.name ?? 'Προϊόν'))}</span>
+            <span class="name">${e(shownName)}</span>
             <span class="price">${money(line)}&#8364;</span>
           </div>
           ${unitHint ? `<div class="row-sub">${unitHint}</div>` : ''}
+          ${choicesHtml}
           ${modHtml}
           ${note ? `<div class="item-note">※ ${e(note)}</div>` : ''}
         </div>`;
@@ -97,8 +104,8 @@ export function printOrderTicket(
   const recipientPhone = (extras.customerPhone || (order as any).customer_phone)
     ? String(extras.customerPhone || (order as any).customer_phone).trim()
     : '';
-  const rawNotes = String(order.notes ?? '');
-  const doorbell = (rawNotes.match(/ΚΟΥΔΟΥΝΙ:\s*(.+)/)?.[1] ?? '').split('\n')[0].trim();
+  const doorbell = noteParts.doorbell;
+  const otherNotes = noteParts.rest.join(' · ');
   const recipientAddr = order.delivery_address ? String(order.delivery_address).trim() : '';
   const addrLines = recipientAddr.split(/[,\n]+/).map((s) => s.trim()).filter(Boolean);
   const hasRecipient = !!(recipientName || recipientPhone || recipientAddr);
@@ -126,7 +133,8 @@ export function printOrderTicket(
         body {
           font-family: Arial, "Segoe UI", "Noto Sans", "DejaVu Sans", sans-serif;
           color: #000;
-          padding: 4px 5px 8px;
+          padding: 2px 0 8px;
+          overflow-wrap: anywhere;
           max-width: ${bodyMm}mm; width: ${bodyMm}mm;
           margin: 0 auto;
           font-size: ${largeType ? (narrow ? 12 : 13) : (narrow ? 11 : 12)}px;
@@ -455,10 +463,12 @@ export function printOrderTicket(
         }
         .fiscal img { max-width: 120px; margin: 6px auto 0; display: block; }
       
-        .pay-top { text-align:center; font-weight:900; font-size:15px; letter-spacing:0.08em; margin:0 auto 4px; width:100%; }
+        .pay-top { text-align:center; font-weight:900; font-size:14px; letter-spacing:0.04em; margin:0 auto 6px; width:100%; border:2px solid #000; border-radius:6px; padding:4px 2px; }
+        .pay-top.cash { background:#000; color:#fff; }
         .when, .prep, .title, .brand, .store, .pay-top, .pay-mid, .ticket-no { text-align:center !important; margin-left:auto; margin-right:auto; } .when, .prep { font-size:11px; font-weight:700; margin:0 auto; }
         .pay-mid { text-align:center; font-weight:900; font-size:12px; margin:4px 0 2px; letter-spacing:0.06em; }
-        .totals { width:100%; } .totals .row { display:flex; justify-content:space-between; align-items:baseline; font-weight:700; padding:1px 0; width:100%; }
+        .totals { width:100%; } .totals .row { display:flex; justify-content:space-between; align-items:baseline; gap:6px; font-weight:700; padding:1px 0; width:100%; }
+        .totals .row span:last-child { white-space:nowrap; font-variant-numeric:tabular-nums; }
         .totals .total { font-weight:900; font-size:16px; margin-top:4px; border-top:1px solid #000; padding-top:3px; }
         .rule { text-align:center; font-weight:900; letter-spacing:0.12em; border-top:2px solid #000; border-bottom:2px solid #000; padding:3px 0; margin:8px 0 6px; }
         .deliver { text-align:center; }
@@ -472,7 +482,7 @@ export function printOrderTicket(
     </head>
     <body>
       ${copies === 2 ? '<div class="copy-banner">— ΑΝΤΙΓΡΑΦΟ ΕΚΤΥΠΩΣΗΣ —</div>' : ''}
-      <div class="pay-top">${e(payLabel || 'ΜΕΤΡΗΤΑ')}</div>
+      <div class="pay-top${isCash ? ' cash' : ''}">${isCash ? `ΜΕΤΡΗΤΑ · ΕΙΣΠΡΑΞΗ ${money(displayTotal)}&#8364;` : String((order as any).payment_status ?? '') === 'paid' ? 'ΠΛΗΡΩΜΕΝΗ ΜΕ ΚΑΡΤΑ' : e(payLabel || 'ΚΑΡΤΑ')}</div>
       <div class="title">ΔΕΛΤΙΟ ΠΑΡΑΓΓΕΛΙΑΣ</div>
       <div class="brand">FRESH2GO.GR</div>
       <div class="store">${e(storeName || 'Κατάστημα')}</div>
@@ -480,7 +490,6 @@ export function printOrderTicket(
       ${readyMin ? `<div class="prep">Ετοιμασία ~${readyMin}'</div>` : ''}
       ${scheduled ? `<div class="prep">Προγραμματισμένη ${e(scheduled)}</div>` : ''}
       <div class="ticket-no" style="margin-top:8px"><div class="num">${e(orderNo)}</div></div>
-      <div class="pay-mid">${e(payLabel || 'ΜΕΤΡΗΤΑ')}</div>
       <hr />
       ${itemsHtml || '<div class="item"><div class="row-main"><span class="name">(χωρίς είδη)</span></div></div>'}
       <hr />
@@ -492,8 +501,8 @@ export function printOrderTicket(
       </div>
       <hr />
       ${
-        order.notes
-          ? `<div class="note"><strong>ΣΗΜΕΙΩΣΗ · </strong>${e(String(order.notes))}</div>`
+        otherNotes
+          ? `<div class="note"><strong>ΣΗΜΕΙΩΣΗ: </strong>${e(otherNotes)}</div>`
           : ''
       }
       <div class="deliver">
@@ -505,7 +514,6 @@ export function printOrderTicket(
         <div class="lbl">ΤΗΛΕΦΩΝΟ</div>
         <div class="phone">${recipientPhone ? e(recipientPhone) : 'ΧΩΡΙΣ ΤΗΛΕΦΩΝΟ'}</div>
         ${doorbell ? `<div class="lbl">ΚΟΥΔΟΥΝΙ</div><div class="val">${e(doorbell)}</div>` : ''}
-        <div class="val" style="margin-top:6px">${isCash ? 'ΜΕΤΡΗΤΑ' : e(payLabel || 'ΚΑΡΤΑ')}</div>
       </div>
       <div class="thanks">
         <div>Ευχαριστούμε</div>

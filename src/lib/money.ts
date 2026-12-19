@@ -51,28 +51,54 @@ export type OrderMoneyFields = {
 
 /**
  * Single source of truth for what the store UI/receipt should show.
- * total prefers order.total_amount; if missing/0 but items exist, uses items sum + fees.
+ * place_order stores total_amount as the FOOD total (after discounts); the customer
+ * pays total_amount + delivery_fee + tip (see create-payment-sheet). If total_amount
+ * is missing/0 but items exist, the item sum is used.
  */
 export function orderMoney(order: OrderMoneyFields): {
   itemsSum: number;
   deliveryFee: number;
   tip: number;
   storeCharge: number;
-  /** Customer-facing grand total */
+  /** Customer-facing grand total (what was charged / is to be collected) */
   total: number;
-  /** Food subtotal (total − delivery − tip), never negative */
+  /** Food subtotal (after discounts), never negative */
   subtotal: number;
 } {
   const itemsSum = itemsSubtotal(order.order_items);
   const deliveryFee = Math.max(0, parseMoney(order.delivery_fee));
   const tip = Math.max(0, parseMoney(order.tip_amount));
   const storeCharge = Math.max(0, parseMoney(order.store_charge));
-  const rawTotal = parseMoney(order.total_amount);
-  // Prefer DB total; if zero/missing but we have lines, reconstruct
-  const total =
-    rawTotal > 0
-      ? roundMoney(rawTotal)
-      : roundMoney(itemsSum + deliveryFee + tip);
-  const subtotal = Math.max(0, roundMoney(total - deliveryFee - tip));
+  const rawFood = parseMoney(order.total_amount);
+  const subtotal = Math.max(0, roundMoney(rawFood > 0 ? rawFood : itemsSum));
+  const total = roundMoney(subtotal + deliveryFee + tip);
   return { itemsSum, deliveryFee, tip, storeCharge, total, subtotal };
+}
+
+/**
+ * Customer apps write extra lines into order.notes: "ΚΟΥΔΟΥΝΙ: …" and, for offers,
+ * "<item name>: 1η Πίτσα: X · 2η Πίτσα: Y". Split them so receipts can show the
+ * choices under the item and the doorbell in the delivery block.
+ */
+export function splitOrderNotes(
+  notes: unknown,
+  itemNames: string[],
+): { doorbell: string; itemChoices: Record<string, string[]>; rest: string[] } {
+  const lines = String(notes ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
+  const itemChoices: Record<string, string[]> = {};
+  const rest: string[] = [];
+  let doorbell = '';
+  const bases = itemNames.map((n) => ({ full: n, base: n.replace(/\s*\([^)]*\)\s*$/, '').trim() }));
+  for (const line of lines) {
+    const bell = line.match(/^ΚΟΥΔΟΥΝΙ:\s*(.+)$/i);
+    if (bell) { doorbell = bell[1].trim(); continue; }
+    const hit = bases.find((b) => b.base && line.startsWith(b.base + ':'));
+    if (hit) {
+      const parts = line.slice(hit.base.length + 1).split('·').map((x) => x.trim()).filter(Boolean);
+      (itemChoices[hit.full] ??= []).push(...parts);
+      continue;
+    }
+    rest.push(line);
+  }
+  return { doorbell, itemChoices, rest };
 }
