@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  TrendingUp, Eye, EyeOff, Phone, Ban, Clock, Volume2,
+  TrendingUp, Eye, EyeOff, Ban, Clock, Volume2,
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { cn } from '@/lib/utils';
@@ -112,9 +112,8 @@ export default function StoreDashboard({
 
       {/* Quick actions: the everyday jobs, one tap away */}
       {onNavigate && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div className="grid grid-cols-3 gap-2">
           {[
-            { tab: 'external', label: 'Τηλεφωνική παραγγελία', icon: Phone },
             { tab: 'menu', label: 'Εξαντλήθηκε προϊόν', icon: Ban },
             { tab: 'hours', label: 'Ωράριο', icon: Clock },
             { tab: 'settings', label: 'Ήχος & ρυθμίσεις', icon: Volume2 },
