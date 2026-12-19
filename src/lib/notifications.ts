@@ -302,8 +302,8 @@ export function showDeliveryNotification(estimatedPayout: number) {
 const customerStatusLabels: Record<string, { title: string; body: string }> = {
   accepted:  { title: '✅ Παραγγελία αποδεκτή', body: 'Το κατάστημα έλαβε την παραγγελία σου.' },
   preparing: { title: '👨‍🍳 Ετοιμάζεται',         body: 'Η παραγγελία σου ετοιμάζεται.' },
-  ready:     { title: '📦 Έτοιμη για παραλαβή',  body: 'Έτοιμη — αναμένει τον οδηγό.' },
-  picked_up: { title: '🛵 Ο οδηγός έρχεται!',     body: 'Ο οδηγός παρέλαβε την παραγγελία και είναι καθ’ οδόν προς εσένα.' },
+  ready:     { title: '📦 Έτοιμη',               body: 'Η παραγγελία σου είναι έτοιμη και φεύγει σύντομα.' },
+  picked_up: { title: '🛵 Έρχεται!',              body: 'Η παραγγελία σου είναι καθ’ οδόν προς εσένα.' },
   arrived:   { title: '🏪 Οδηγός στο κατάστημα',  body: 'Ο οδηγός έφτασε στο κατάστημα για παραλαβή.' },
   delivered: { title: '🎉 Παραδόθηκε',             body: 'Καλή σου όρεξη! Άφησε μια κριτική 💛' },
   cancelled: { title: '❌ Ακυρώθηκε',              body: 'Η παραγγελία σου ακυρώθηκε.' },

@@ -13,7 +13,7 @@ import {
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { PrintTicketButton, printOrderSafe } from './PrintOrderTicket';
-import { formatEuro, lineTotal, orderMoney } from '@/lib/money';
+import { formatEuro, lineTotal, orderMoney, paidTotal } from '@/lib/money';
 import { getPrinterPrefs } from '@/lib/printer-prefs';
 import type { OrderWithItems } from '@/hooks/useOrders';
 import { formatOrderNumber } from '@/lib/order-number';
@@ -124,7 +124,8 @@ function getTimeUntil(dateStr: string, now: number) {
   return `${Math.floor(diff / 60)}ω`;
 }
 
-function getNextAction(status: string) {
+function getNextAction(status: string, fulfilmentMode = 'platform') {
+  const selfDelivery = fulfilmentMode === 'store';
   switch (status) {
     case 'placed':
       return { label: 'Αποδοχή', short: 'OK', next: 'preparing' };
@@ -135,6 +136,11 @@ function getNextAction(status: string) {
       return { label: 'Έτοιμο', short: 'Έτοιμο', next: 'ready' };
     case 'preparing':
       return { label: 'Έτοιμο', short: 'Έτοιμο', next: 'ready' };
+    case 'ready':
+      // Store delivers its own orders: ready → on the way → delivered
+      return selfDelivery ? { label: 'Στον δρόμο', short: 'Δρόμο', next: 'picked_up' } : null;
+    case 'picked_up':
+      return selfDelivery ? { label: 'Παραδόθηκε', short: 'Παρ.', next: 'delivered' } : null;
     default:
       return null;
   }
@@ -192,7 +198,7 @@ export function OrderQueue({
   const filteredOrders = useMemo(() => {
     const q = query.trim().toLowerCase();
     return (orders ?? []).filter((o) => {
-      if (statusFilter !== 'all' && o.status !== statusFilter) return false;
+      if (statusFilter !== 'all' && o.status !== statusFilter && !(statusFilter === 'ready' && o.status === 'picked_up')) return false;
       if (!q) return true;
       const no = formatOrderNumber(o).toLowerCase();
       const addr = String(o.delivery_address ?? '').toLowerCase();
@@ -274,13 +280,13 @@ export function OrderQueue({
     const accepted = src
       .filter((o) => o.status === 'accepted' || o.status === 'preparing')
       .sort(byTime);
-    const ready = src.filter((o) => o.status === 'ready').sort(byTime);
+    const ready = src.filter((o) => o.status === 'ready' || o.status === 'picked_up').sort(byTime);
     return [
       { id: 'new' as const, label: 'Νέα', items: neu, accent: 'border-border bg-card' },
       { id: 'accepted' as const, label: 'Έγινε αποδεκτή', items: accepted, accent: 'border-border bg-card' },
-      { id: 'ready' as const, label: 'Έτοιμες', items: ready, accent: 'border-border bg-card' },
+      { id: 'ready' as const, label: fulfilmentMode === 'store' ? 'Έτοιμες & στον δρόμο' : 'Έτοιμες', items: ready, accent: 'border-border bg-card' },
     ];
-  }, [filteredOrders, sortOldestFirst]);
+  }, [filteredOrders, sortOldestFirst, fulfilmentMode]);
 
   const setPrep = (orderId: string, value: number) => {
     const v = Math.max(5, Math.min(120, value));
@@ -298,6 +304,14 @@ export function OrderQueue({
     if (order.status === 'pending') {
       toast.error('Η παραγγελία περιμένει πληρωμή με κάρτα');
       return;
+    }
+    if (nextStatus === 'delivered') {
+      const isCash = String((order as any).payment_method ?? '') === 'cash';
+      const due = paidTotal(order as any);
+      const msg = isCash
+        ? `Παραδόθηκε η #${formatOrderNumber(order, { hash: false })};\nΕισπράττεις ${due.toFixed(2)}€ μετρητά.`
+        : `Παραδόθηκε η #${formatOrderNumber(order, { hash: false })};\nΠληρωμένη με κάρτα.`;
+      if (!window.confirm(msg)) return;
     }
     const from = order.status;
     setBusyLocal((p) => ({ ...p, [order.id]: true }));
@@ -395,7 +409,7 @@ export function OrderQueue({
   };
 
   const renderCard = (order: OrderWithItems) => {
-    const nextAction = getNextAction(order.status);
+    const nextAction = getNextAction(order.status, fulfilmentMode);
     const items = order.order_items || [];
     const open = !!(expandAll || expanded[order.id]);
     const copyOrderNo = () => {
@@ -537,7 +551,9 @@ export function OrderQueue({
                 'shrink-0 h-11 sm:h-9 px-5 sm:px-4 font-heading font-bold text-[14px] sm:text-[13px]',
                 order.status === 'placed'
                   ? 'bg-primary hover:bg-primary/90'
-                  : 'bg-info text-info-foreground hover:bg-info/90',
+                  : order.status === 'picked_up'
+                    ? 'bg-success text-white hover:bg-success/90'
+                    : 'bg-info text-info-foreground hover:bg-info/90',
               )}
               onClick={() => nextAction && void handleAdvance(order, nextAction.next)}
             >
@@ -941,7 +957,7 @@ export function OrderQueue({
       {readyCol.items.length > 0 && (
         <section className="rounded-xl border border-success/25 bg-success/5 p-3 space-y-2">
           <div className="flex items-center gap-2">
-            <h3 className="font-heading font-bold text-[14px] text-foreground">Έτοιμες</h3>
+            <h3 className="font-heading font-bold text-[14px] text-foreground">{readyCol.label}</h3>
             <span className="min-w-[1.4rem] h-5 px-1.5 rounded-full bg-success/15 text-success text-[11px] font-bold tabular-nums flex items-center justify-center">
               {readyCol.items.length}
             </span>

@@ -1,5 +1,5 @@
 import {
-  LayoutDashboard, ShoppingBag, Store, Users, UserRound, Wallet, Settings2, Settings,
+  LayoutDashboard, ShoppingBag, Store, UserRound, Wallet, Settings2, Settings,
   ChevronLeft, ChevronRight, LogOut, Shield, UserCircle, Repeat, Bike, ShoppingCart,
 } from 'lucide-react';
 import { Logo } from '@/components/brand/Logo';
@@ -23,7 +23,8 @@ interface AdminSidebarProps {
 }
 
 /**
- * Bare-essentials nav: 6 top-level sections.
+ * Bare-essentials nav. Stores deliver their own orders, so driver sections are hidden
+ * (their screens still exist and open from direct links).
  * Each section maps to a default sub-tab (rendered in the page header).
  */
 export const NAV_SECTIONS = [
@@ -50,7 +51,6 @@ export const NAV_SECTIONS = [
     tabs: [
       { id: 'orders', label: 'Ροή παραγγελιών' },
       { id: 'orders_table', label: 'Πίνακας' },
-      { id: 'delivery_control', label: 'Έλεγχος παραδόσεων' },
     ],
   },
   {
@@ -68,21 +68,6 @@ export const NAV_SECTIONS = [
       { id: 'store_photos', label: 'Φωτογραφίες' },
       { id: 'promotions', label: 'Προωθήσεις' },
       { id: 'reviews', label: 'Κριτικές' },
-    ],
-  },
-  {
-    id: 'drivers',
-    label: 'Οδηγοί',
-    icon: Users,
-    accent: 'text-info',
-    accentBg: 'bg-info/10',
-    defaultTab: 'drivers',
-    tabs: [
-      { id: 'drivers', label: 'Οδηγοί' },
-      { id: 'driver_registry', label: 'Μητρώο' },
-      { id: 'driver_approvals', label: 'Έγκριση' },
-      { id: 'drivers_ioannina_map', label: 'Χάρτης' },
-      { id: 'service_zones', label: 'Ζώνες' },
     ],
   },
   {
@@ -109,7 +94,6 @@ export const NAV_SECTIONS = [
       { id: 'refunds', label: 'Επιστροφές' },
       { id: 'promo_codes', label: 'Κωδικοί έκπτωσης' },
       { id: 'store_payables', label: 'Πληρωμές καταστημάτων' },
-      { id: 'driver_payables', label: 'Πληρωμές οδηγών' },
       { id: 'pricing', label: 'Τιμολόγηση' },
       { id: 'tickets', label: 'Υποστήριξη', badgeKey: 'pendingTickets' as const },
     ],
