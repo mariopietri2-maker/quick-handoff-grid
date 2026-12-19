@@ -2033,7 +2033,12 @@ private fun MenuScreen(
         val n = item.name.lowercase()
         return n.contains("1+1") || n.contains("προσφορ") || n.contains("-50%") || n.contains("-20%")
     }
-    val menuGroups = remember(state.menu) {
+    // Store-defined category order (admin / Wolt order); other categories follow alphabetically.
+    val categoryOrder = remember(state.selectedStore?.menu_category_order) {
+        state.selectedStore?.menu_category_order.orEmpty()
+            .mapIndexed { i, c -> c.trim().lowercase() to i }.toMap()
+    }
+    val menuGroups = remember(state.menu, categoryOrder) {
         val offerItems = state.menu.filter { isOfferItem(it) }
         val rest = state.menu.filter { !isOfferItem(it) }
         val groups = mutableListOf<Pair<String, List<MenuItemRow>>>()
@@ -2041,7 +2046,9 @@ private fun MenuScreen(
             groups += "Προσφορές" to offerItems
         }
         // Δημοφιλή — first 6 non-offer items as a quick-pick rail
-        val popular = rest.take(6)
+        val popular = rest
+            .sortedBy { categoryOrder[it.category?.trim()?.lowercase().orEmpty()] ?: Int.MAX_VALUE }
+            .take(6)
         if (popular.size >= 3) {
             groups += "Δημοφιλή" to popular
         }
@@ -2049,10 +2056,12 @@ private fun MenuScreen(
             .groupBy { it.category?.trim()?.takeIf { c -> c.isNotEmpty() } ?: "Μενού" }
             .toList()
             .sortedBy { (cat, _) ->
+                val rank = categoryOrder[cat.trim().lowercase()]
                 when {
                     isOfferCategory(cat) -> "0$cat"
+                    rank != null -> "1" + rank.toString().padStart(3, '0')
                     cat == "Μενού" -> "zzz"
-                    else -> cat
+                    else -> "2$cat"
                 }
             }
             .forEach { (cat, items) ->

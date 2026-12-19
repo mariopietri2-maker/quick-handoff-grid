@@ -12,6 +12,7 @@ enum class CustomerTab { Home, Browse, Orders, Profile, Track }
 @Serializable
 data class StoreRow(
     val id: String,
+    val menu_category_order: List<String>? = null,
     val name: String? = null,
     val address: String? = null,
     val latitude: Double? = null,
