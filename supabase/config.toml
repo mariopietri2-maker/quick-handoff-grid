@@ -57,3 +57,6 @@ verify_jwt = false
 
 [functions.resolve-unpaid-order]
 verify_jwt = false
+
+[functions.social-image]
+verify_jwt = false
