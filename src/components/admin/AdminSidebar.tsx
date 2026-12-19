@@ -79,6 +79,7 @@ export const NAV_SECTIONS = [
     defaultTab: 'customer_registry',
     tabs: [
       { id: 'customer_registry', label: 'Μητρώο' },
+      { id: 'customer_feedback', label: 'Σχόλια' },
     ],
   },
   {

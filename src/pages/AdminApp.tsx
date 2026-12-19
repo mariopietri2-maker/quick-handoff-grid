@@ -59,6 +59,7 @@ const SystemResetPanel       = lazy(() => import('@/components/admin/SystemReset
 const CustomerAppCustomization = lazy(() => import('@/components/admin/CustomerAppCustomization'));
 const AdminPromoCodes = lazy(() => import('@/components/admin/AdminPromoCodes'));
 const AdminStoreApplications = lazy(() => import('@/components/admin/AdminStoreApplications'));
+const AdminFeedback = lazy(() => import('@/components/admin/AdminFeedback'));
 const AiHeroCardsAdmin = lazy(() => import('@/components/admin/AiHeroCardsAdmin'));
 const AdminStoreAppearance = lazy(() => import('@/components/admin/AdminStoreAppearance'));
 const AdminStorePhotos = lazy(() => import('@/components/admin/AdminStorePhotos'));
@@ -555,6 +556,8 @@ export default function AdminApp() {
         return <AdminPromoCodes />;
       case 'store_applications':
         return <AdminStoreApplications />;
+      case 'customer_feedback':
+        return <AdminFeedback />;
       case 'platform_cost':
         return <PlatformCostPanel onNavigate={setActiveSection} />;
       case 'ops_assistant':

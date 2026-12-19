@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.freshdelivery.nativecustomer.data.LiveChatMessageRow
+import com.freshdelivery.nativecustomer.data.OrderUi
 import com.freshdelivery.nativecustomer.data.SupportTicketRow
 import com.freshdelivery.nativecustomer.data.TicketMessageRow
 import com.freshdelivery.nativecustomer.ui.theme.FreshBg
@@ -81,16 +82,26 @@ private data class SupportTopic(
     val icon: ImageVector,
 )
 
-private val SUPPORT_TOPICS = listOf(
-    SupportTopic("late_delivery", "Καθυστέρηση", "Η παραγγελία αργεί", Color(0xFFFFA000), Icons.Outlined.Schedule),
-    SupportTopic("missing_items", "Λείπουν", "Λείπει προϊόν από την τσάντα", Color(0xFFF57C00), Icons.Outlined.ShoppingBag),
-    SupportTopic("wrong_order", "Λάθος", "Έλαβα λάθος παραγγελία", Color(0xFFE53935), Icons.Outlined.Warning),
-    SupportTopic("address_issue", "Διεύθυνση", "Λάθος ή αλλαγή διεύθυνσης", Color(0xFF3949AB), Icons.Outlined.LocationOn),
-    SupportTopic("driver_issue", "Οδηγός", "Πρόβλημα με τον οδηγό", Color(0xFF1E88E5), Icons.Outlined.DirectionsBike),
-    SupportTopic("refund", "Επιστροφή", "Αίτημα επιστροφής χρημάτων", Color(0xFFFB8C00), Icons.Outlined.CurrencyExchange),
-    SupportTopic("payment", "Πληρωμή", "Χρέωση, κουπόνι, πορτοφόλι", Color(0xFF00897B), Icons.Outlined.CreditCard),
-    SupportTopic("app_issue", "Εφαρμογή", "Bug ή πρόβλημα στην εφαρμογή", Color(0xFF546E7A), Icons.Outlined.Smartphone),
+/** Problems about a specific order. */
+private val ORDER_TOPICS = listOf(
+    SupportTopic("late_delivery", "Αργεί", "Η παραγγελία καθυστερεί", Color(0xFFFFA000), Icons.Outlined.Schedule),
+    SupportTopic("missing_items", "Λείπει προϊόν", "Κάτι δεν ήρθε", Color(0xFFF57C00), Icons.Outlined.ShoppingBag),
+    SupportTopic("wrong_order", "Λάθος προϊόν", "Ήρθε κάτι άλλο", Color(0xFFE53935), Icons.Outlined.Warning),
+    SupportTopic("quality", "Πρόβλημα με το φαγητό", "Κρύο, χαλασμένο, χυμένο", Color(0xFF8E24AA), Icons.Outlined.Warning),
+    SupportTopic("refund", "Χρέωση ή επιστροφή", "Χρέωση, επιστροφή χρημάτων", Color(0xFF00897B), Icons.Outlined.CurrencyExchange),
+    SupportTopic("cancel_order", "Θέλω να ακυρώσω", "Ακύρωση παραγγελίας", Color(0xFF546E7A), Icons.Outlined.Description),
 )
+
+/** General problems (no order). */
+private val GENERAL_TOPICS = listOf(
+    SupportTopic("payment", "Πληρωμή ή κάρτα", "Αποθηκευμένη κάρτα, χρέωση", Color(0xFF00897B), Icons.Outlined.CreditCard),
+    SupportTopic("address_issue", "Διεύθυνση", "Δεν βρίσκω ή δεν δέχεται τη διεύθυνση", Color(0xFF3949AB), Icons.Outlined.LocationOn),
+    SupportTopic("account", "Λογαριασμός", "Σύνδεση, στοιχεία, διαγραφή", Color(0xFF1E88E5), Icons.Outlined.SupportAgent),
+    SupportTopic("app_issue", "Πρόβλημα στην εφαρμογή", "Κάτι δεν δουλεύει σωστά", Color(0xFF546E7A), Icons.Outlined.Smartphone),
+    SupportTopic("other", "Κάτι άλλο", "Γράψε μας ό,τι χρειάζεσαι", Color(0xFF757575), Icons.Outlined.Description),
+)
+
+private val SUPPORT_TOPICS = ORDER_TOPICS + GENERAL_TOPICS
 
 private fun topicLabel(key: String?): String =
     SUPPORT_TOPICS.firstOrNull { it.key == key }?.label ?: "Γενικό"
@@ -131,6 +142,7 @@ fun SupportScreen(
     onOpenTicket: (SupportTicketRow) -> Unit = {},
     onSubmitTicket: (String) -> Unit = {},
     onSendTicket: (String) -> Unit = {},
+    onSelectOrder: (String?) -> Unit = {},
     snackbar: androidx.compose.material3.SnackbarHostState? = null,
 ) {
     var draft by remember { mutableStateOf("") }
@@ -170,7 +182,7 @@ fun SupportScreen(
         SupportView.Ticket -> "Η ομάδα θα απαντήσει γραπτώς"
         SupportView.Compose -> "Η ομάδα θα απαντήσει γραπτώς"
         SupportView.MyTickets -> "Ιστορικό αιτημάτων"
-        SupportView.Topics -> "Ομάδα διαθέσιμη 24/7"
+        SupportView.Topics -> "Σου απαντάμε εδώ, με ειδοποίηση"
     }
     // Live chat back → topic picker (Υποστήριξη), not full close
     val headerBack: () -> Unit = when (view) {
@@ -232,6 +244,9 @@ fun SupportScreen(
 
         when (view) {
             SupportView.Topics -> TopicsView(
+                orders = state.orders.take(3),
+                selectedOrderId = state.supportOrderId,
+                onSelectOrder = onSelectOrder,
                 activeSession = state.activeLiveSession,
                 openTickets = state.tickets.filter {
                     val st = it.status?.lowercase()
@@ -286,16 +301,15 @@ fun SupportScreen(
 @Composable
 private fun BotFaqSection() {
     val items = listOf(
-        "Πού είναι η παραγγελία μου;" to "Άνοιξε Παραγγελίες → πάτα την ενεργή → Παρακολούθηση.",
-        "Ποιος παραδίδει;" to "«Παράδοση Fresh2GO» = οδηγός πλατφόρμας.",
-        "Πώς αλλάζω διεύθυνση;" to "Αρχική → πάτα τη διεύθυνση.",
-        "Τρόποι πληρωμής;" to "Μετρητά και/ή κάρτα.",
-        "Μπορώ να ακυρώσω;" to "Πριν αποδοχή · μετά live chat.",
+        "Πού είναι η παραγγελία μου;" to "Παραγγελίες → πάτα την παραγγελία. Εκεί βλέπεις σε ποιο στάδιο είναι, από την αποδοχή μέχρι την παράδοση.",
+        "Ποιος φέρνει την παραγγελία;" to "Την ετοιμάζει και τη φέρνει το ίδιο το κατάστημα.",
+        "Μπορώ να ακυρώσω;" to "Πριν την αποδεχτεί το κατάστημα, ναι, από τις Παραγγελίες. Μετά, διάλεξε την παραγγελία εδώ και «Θέλω να ακυρώσω».",
+        "Πότε επιστρέφονται τα χρήματα;" to "Αν ακυρωθεί παραγγελία που πληρώθηκε με κάρτα, η επιστροφή γίνεται αυτόματα και εμφανίζεται σε 5–10 εργάσιμες, ανάλογα με την τράπεζα.",
+        "Πώς αλλάζω διεύθυνση;" to "Αρχική → πάτα τη διεύθυνση πάνω αριστερά.",
     )
     var openIdx by remember { mutableStateOf(-1) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Συχνές ερωτήσεις", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
-        Text("Bot", style = MaterialTheme.typography.labelSmall, color = FreshMuted)
         items.forEachIndexed { i, pair ->
             val q = pair.first
             val a = pair.second
@@ -319,6 +333,9 @@ private fun BotFaqSection() {
 
 @Composable
 private fun ColumnScope.TopicsView(
+    orders: List<OrderUi> = emptyList(),
+    selectedOrderId: String? = null,
+    onSelectOrder: (String?) -> Unit = {},
     activeSession: com.freshdelivery.nativecustomer.data.LiveChatSessionRow?,
     openTickets: List<SupportTicketRow>,
     history: List<com.freshdelivery.nativecustomer.data.LiveChatSessionRow> = emptyList(),
@@ -328,11 +345,10 @@ private fun ColumnScope.TopicsView(
     onOpenTicket: (SupportTicketRow) -> Unit = {},
 ) {
     fun topicLabel(key: String?): String {
-        if (key.isNullOrBlank()) return "Ζωντανή συνομιλία"
+        if (key.isNullOrBlank()) return "Συνομιλία"
         return SUPPORT_TOPICS.firstOrNull { it.key == key }?.label
             ?: key.replace('_', ' ').replaceFirstChar { it.uppercase() }
     }
-    // Scrollable so all topics are reachable (FAQ no longer blocks the list)
     Column(
         Modifier
             .weight(1f)
@@ -340,131 +356,110 @@ private fun ColumnScope.TopicsView(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("Τι πρόβλημα έχεις;", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Text(
-            "Διάλεξε θέμα και άνοιξε ζωντανή συνομιλία με την υποστήριξη.",
-            style = MaterialTheme.typography.bodySmall,
-            color = FreshMuted,
-        )
-
-        // Active chats (open live session + open tickets)
-        val hasActive = (activeSession?.id != null && activeSession.status != "closed") || openTickets.isNotEmpty()
-        if (hasActive) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Ενεργές συνομιλίες",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                "Πάτα για να συνεχίσεις",
-                style = MaterialTheme.typography.labelSmall,
-                color = FreshMuted,
-            )
-            if (activeSession?.id != null && activeSession.status != "closed") {
-                Surface(
-                    onClick = onResumeLive,
-                    color = Color(0xFFFFF3E0),
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier
-                                .size(40.dp)
-                                .background(Color(0xFFFF8A3D), RoundedCornerShape(12.dp)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(Icons.Outlined.SupportAgent, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("Ζωντανή συνομιλία", fontWeight = FontWeight.Bold)
-                            Text(
-                                topicLabel(activeSession.topic),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = FreshMuted,
-                            )
-                        }
-                        Text(
-                            "Ανοιχτή",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFFEA580C),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, tint = FreshGreen)
-                    }
-                }
-            }
-            openTickets.take(5).forEach { ticket ->
-                Surface(
-                    onClick = { onOpenTicket(ticket) },
-                    color = FreshSurface,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier
-                                .size(40.dp)
-                                .background(Color(0xFF546E7A), RoundedCornerShape(12.dp)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(Icons.Outlined.Description, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(topicLabel(ticket.category), fontWeight = FontWeight.Bold)
-                            Text(
-                                ticket.description?.take(60) ?: (ticket.status ?: "open"),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = FreshMuted,
-                                maxLines = 1,
-                            )
-                        }
-                        Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, tint = FreshMuted)
-                    }
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "Ή διάλεξε νέο θέμα",
-                style = MaterialTheme.typography.labelMedium,
-                color = FreshMuted,
-            )
-        }
-
-        Spacer(Modifier.height(6.dp))
-        // Topics first — main action
-        SUPPORT_TOPICS.forEach { topic ->
+        // Ongoing conversation first: one tap to continue.
+        if (activeSession?.id != null && activeSession.status != "closed") {
             Surface(
-                onClick = { onSelectTopic(topic.key) },
-                color = FreshGreenSoft.copy(alpha = 0.55f),
+                onClick = onResumeLive,
+                color = Color(0xFFFFF3E0),
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(
-                        Modifier
-                            .size(40.dp)
-                            .background(topic.color, RoundedCornerShape(12.dp)),
+                        Modifier.size(40.dp).background(Color(0xFFFF8A3D), RoundedCornerShape(12.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(topic.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Outlined.SupportAgent, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(topic.label, fontWeight = FontWeight.Bold)
-                        Text(topic.hint, style = MaterialTheme.typography.bodySmall, color = FreshMuted)
+                        Text("Συνέχισε τη συνομιλία", fontWeight = FontWeight.Bold)
+                        Text(topicLabel(activeSession.topic), style = MaterialTheme.typography.bodySmall, color = FreshMuted)
                     }
                     Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, tint = FreshGreen)
                 }
             }
         }
+        openTickets.take(3).forEach { ticket ->
+            Surface(
+                onClick = { onOpenTicket(ticket) },
+                color = FreshSurface,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Description, contentDescription = null, tint = FreshMuted)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(topicLabel(ticket.category), fontWeight = FontWeight.Bold)
+                        Text(ticket.description?.take(60) ?: "", style = MaterialTheme.typography.bodySmall, color = FreshMuted, maxLines = 1)
+                    }
+                    Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, tint = FreshMuted)
+                }
+            }
+        }
+
+        // 1) Pick the order (most problems are about one)
+        if (orders.isNotEmpty()) {
+            Spacer(Modifier.height(4.dp))
+            Text("Βοήθεια με παραγγελία", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("Διάλεξε την παραγγελία και μετά τι συνέβη.", style = MaterialTheme.typography.bodySmall, color = FreshMuted)
+            orders.forEach { ou ->
+                val sel = ou.order.id == selectedOrderId
+                Surface(
+                    onClick = { onSelectOrder(if (sel) null else ou.order.id) },
+                    color = if (sel) FreshGreenSoft else Color.White,
+                    shape = RoundedCornerShape(16.dp),
+                    border = androidx.compose.foundation.BorderStroke(if (sel) 2.dp else 1.dp, if (sel) FreshGreen else Color(0xFFEEE6DC)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(ou.storeName?.trim() ?: "Παραγγελία", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            val meta = listOfNotNull(
+                                ou.order.store_order_number?.let { "#%04d".format(it) },
+                                shortTime(ou.order.created_at).takeIf { it.isNotBlank() },
+                                "€%.2f".format((ou.order.total_amount ?: 0.0) + (ou.order.delivery_fee ?: 0.0) + (ou.order.tip_amount ?: 0.0)),
+                            ).joinToString(" · ")
+                            Text(meta, style = MaterialTheme.typography.bodySmall, color = FreshMuted)
+                        }
+                        StatusPill(ou.order.status)
+                    }
+                }
+            }
+            val selected = orders.firstOrNull { it.order.id == selectedOrderId }
+            if (selected != null) {
+                val st = selected.order.status
+                val active = st !in setOf("delivered", "cancelled", "canceled", "refunded", "rejected")
+                val topics = ORDER_TOPICS.filter { t ->
+                    when (t.key) {
+                        "late_delivery", "cancel_order" -> active
+                        "missing_items", "wrong_order", "quality" -> st == "delivered"
+                        else -> true
+                    }
+                }
+                Spacer(Modifier.height(2.dp))
+                Text("Τι συνέβη;", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                topics.forEach { topic -> TopicRow(topic) { onSelectTopic(topic.key) } }
+            }
+        }
+
+        // 2) Anything else
+        Spacer(Modifier.height(6.dp))
+        Text(
+            if (orders.isNotEmpty()) "Άλλο θέμα" else "Πώς μπορούμε να βοηθήσουμε;",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+        )
+        GENERAL_TOPICS.forEach { topic ->
+            TopicRow(topic) {
+                onSelectOrder(null)
+                onSelectTopic(topic.key)
+            }
+        }
         Spacer(Modifier.height(12.dp))
         BotFaqSection()
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(12.dp))
     }
         // Compact history — collapsed by default so topics stay primary
         val past = history.filter { it.status == "closed" && it.id != null }
@@ -537,6 +532,32 @@ private fun ColumnScope.TopicsView(
         }
 
 
+}
+
+@Composable
+private fun TopicRow(topic: SupportTopic, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        color = Color.White,
+        shape = RoundedCornerShape(16.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFEEE6DC)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(38.dp).background(topic.color.copy(alpha = 0.14f), RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(topic.icon, contentDescription = null, tint = topic.color, modifier = Modifier.size(20.dp))
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(topic.label, fontWeight = FontWeight.Bold)
+                Text(topic.hint, style = MaterialTheme.typography.bodySmall, color = FreshMuted)
+            }
+            Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, tint = FreshMuted, modifier = Modifier.size(18.dp))
+        }
+    }
 }
 
 @Composable

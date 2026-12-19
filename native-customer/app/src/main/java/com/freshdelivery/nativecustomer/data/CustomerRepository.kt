@@ -359,6 +359,19 @@ class CustomerRepository(
         }.getOrDefault(emptyList())
     }
 
+    /** Light list of every available dish, for menu-wide search. */
+    suspend fun fetchSearchItems(): List<MenuItemRow> =
+        runCatching {
+            client.from("menu_items")
+                .select(Columns.list("id", "store_id", "name", "price", "category", "image_url")) {
+                    filter {
+                        eq("is_available", true)
+                        eq("is_snoozed", false)
+                    }
+                    limit(3000L)
+                }.decodeList<MenuItemRow>()
+        }.getOrDefault(emptyList())
+
     suspend fun fetchMenu(storeId: String): List<MenuItemRow> {
         return client.from("menu_items")
             .select(Columns.list(
@@ -1089,7 +1102,7 @@ class CustomerRepository(
     }
 
     /** Insert a customer message — customer_id is required by RLS / channel rule. */
-    suspend fun sendLiveChatMessage(customerId: String, senderId: String, message: String, topic: String?) {
+    suspend fun sendLiveChatMessage(customerId: String, senderId: String, message: String, topic: String?, orderId: String? = null) {
         client.from("live_chat_messages").insert(
             buildJsonObject {
                 put("customer_id", customerId)
@@ -1097,9 +1110,27 @@ class CustomerRepository(
                 put("sender_role", "customer")
                 put("message", message)
                 if (!topic.isNullOrBlank()) put("topic", topic)
+                if (!orderId.isNullOrBlank()) put("order_id", orderId)
             },
         )
     }
+
+    /** Customer feedback (separate from support). */
+    suspend fun submitFeedback(rating: Int?, kind: String, message: String, appVersion: String) {
+        val uid = client.auth.currentUserOrNull()?.id ?: error("not_signed_in")
+        client.from("app_feedback").insert(
+            buildJsonObject {
+                put("user_id", uid)
+                if (rating != null) put("rating", rating)
+                put("kind", kind)
+                if (message.isNotBlank()) put("message", message.take(2000))
+                put("app", "customer")
+                put("app_version", appVersion)
+            },
+        )
+    }
+
+    fun currentEmail(): String? = runCatching { client.auth.currentUserOrNull()?.email }.getOrNull()
 
     suspend fun subscribeLiveChat(customerId: String): Flow<Unit> {
         val channel = client.channel("customer-live-chat-$customerId")
