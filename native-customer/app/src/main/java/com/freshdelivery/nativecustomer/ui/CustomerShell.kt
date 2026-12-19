@@ -237,6 +237,7 @@ fun CustomerShell(
     onDismissModifiers: () -> Unit = {},
     onSubmitReview: (String, String, Int, String) -> Unit = { _, _, _, _ -> },
     onReorderOrder: (String, String) -> Unit = { _, _ -> },
+    onLoadTrackingItems: (String) -> Unit = {},
     onUpdateQty: (String, Int) -> Unit,
     onSetCartLineNote: (String, String) -> Unit = { _, _ -> },
     onToggleCart: (Boolean) -> Unit,
@@ -563,6 +564,7 @@ fun CustomerShell(
                     onGoOrders = { onTab(CustomerTab.Orders) },
                     onGoHome = { onTab(CustomerTab.Home) },
                     onReorderOrder = onReorderOrder,
+                    onLoadItems = onLoadTrackingItems,
                 )
                 CustomerTab.Profile -> ProfileTab(state, onSaveProfile, onSignOut, onOpenSupport, onOpenPayments = onOpenPayments, onBackToHome = { onTab(CustomerTab.Home) }, onDeleteAccount = onDeleteAccount)
             }
@@ -4018,8 +4020,10 @@ private fun OrdersTab(
 }
 
 @Composable
-private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: (String) -> Unit = {}, onPayCashInstead: (String) -> Unit = {}, onCancelUnpaid: (String) -> Unit = {}, onGoOrders: () -> Unit = {}, onGoHome: () -> Unit = {}, onReorderOrder: (String, String) -> Unit = { _, _ -> }) {
+private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: (String) -> Unit = {}, onPayCashInstead: (String) -> Unit = {}, onCancelUnpaid: (String) -> Unit = {}, onGoOrders: () -> Unit = {}, onGoHome: () -> Unit = {}, onReorderOrder: (String, String) -> Unit = { _, _ -> }, onLoadItems: (String) -> Unit = {}) {
     val order = state.trackingOrder
+    LaunchedEffect(order?.order?.id) { order?.order?.id?.let(onLoadItems) }
+    val isCancelled = order?.order?.status in setOf("cancelled", "canceled", "rejected", "refunded")
 
     // Platform does not operate delivery fleet — map shows store + customer only.
     val deliveryPinLat = order?.order?.delivery_latitude ?: state.deliveryLat
@@ -4055,10 +4059,12 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
         Box(
             Modifier
                 .fillMaxWidth()
-                .weight(1f)
+                .weight(if (isCancelled) 0.42f else 1f)
                 .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)),
         ) {
-            if (needsPayEarly) {
+            if (isCancelled && order != null) {
+                CancelledHero(order.order)
+            } else if (needsPayEarly) {
                 Column(
                     Modifier.fillMaxSize().background(Color(0xFFFFF7ED)).padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -4080,6 +4086,8 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
         Column(
             Modifier
                 .fillMaxWidth()
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(16.dp),
         ) {
@@ -4127,27 +4135,46 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
                         paymentMethod = order.order.payment_method,
                     )
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                // Store + order number on the left, status on the right; payment chips below.
+                Row(verticalAlignment = Alignment.Top) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            order.storeName ?: "Παραγγελία",
+                            order.storeName?.trim() ?: "Παραγγελία",
                             style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = FreshInk,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                        order.order.delivery_address?.let {
-                            Text(it, color = FreshMuted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val meta = listOfNotNull(
+                            order.order.store_order_number?.let { "#%04d".format(it) },
+                            formatOrderTime(order.order.created_at),
+                        ).joinToString(" · ")
+                        if (meta.isNotBlank()) {
+                            Text(meta, color = FreshMuted, style = MaterialTheme.typography.bodySmall)
                         }
                     }
-                    Column(horizontalAlignment = Alignment.End) {
-                        StatusPill(order.order.status)
+                    Spacer(Modifier.width(8.dp))
+                    StatusPill(order.order.status)
+                }
+                val payLabel = paymentStatusLabel(order.order.payment_method, order.order.payment_status, order.order.status)
+                val refundLabel = refundStatusLabel(order.order.status, order.order.payment_method, order.order.refunded_amount, order.order.payment_status)
+                if (!isCancelled && (payLabel != null || order.order.status == "delivered")) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        payLabel?.let { TrackChip(it, positive = it.contains("Πληρώθηκε")) }
+                        refundLabel?.let { TrackChip(it, positive = false) }
                         if (order.order.status == "delivered") {
-                            Spacer(Modifier.height(6.dp))
                             Surface(
                                 onClick = { onReorderOrder(order.order.id, order.order.store_id) },
                                 color = FreshGreenSoft,
                                 shape = RoundedCornerShape(999.dp),
                             ) {
                                 Text(
-                                    "Ξανά",
+                                    "Παράγγειλε ξανά",
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.SemiBold,
@@ -4156,37 +4183,15 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
                             }
                         }
                     }
-                    paymentStatusLabel(order.order.payment_method, order.order.payment_status, order.order.status)?.let { payLabel ->
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Surface(
-                            color = if (payLabel.contains("Πληρώθηκε")) FreshGreenSoft else FreshChip,
-                            shape = RoundedCornerShape(999.dp),
-                        ) {
-                            Text(
-                                payLabel,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (payLabel.contains("Πληρώθηκε")) FreshGreenDark else FreshInk,
-                            )
-                        }
-                    }
-                    refundStatusLabel(order.order.status, order.order.payment_method, order.order.refunded_amount, order.order.payment_status)?.let { refundLabel ->
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Surface(
-                            color = FreshRoseSoft,
-                            shape = RoundedCornerShape(999.dp),
-                        ) {
-                            Text(
-                                refundLabel,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = FreshRose,
-                            )
-                        }
-                    }
                 }
+                if (isCancelled) {
+                    Spacer(Modifier.height(14.dp))
+                    CancelledDetails(
+                        order = order.order,
+                        onReorder = { onReorderOrder(order.order.id, order.order.store_id) },
+                        onGoOrders = onGoOrders,
+                    )
+                } else {
                 Spacer(Modifier.height(10.dp))
                 // ETA + headline
                 Row(
@@ -4282,6 +4287,14 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
+                }
+                } // end !isCancelled
+                if (state.trackingItemsFor == order.order.id && state.trackingItems.isNotEmpty() || (order.order.total_amount ?: 0.0) > 0) {
+                    Spacer(Modifier.height(12.dp))
+                    OrderSummaryCard(
+                        order = order.order,
+                        items = if (state.trackingItemsFor == order.order.id) state.trackingItems else emptyList(),
+                    )
                 }
                 // Unpaid card order: card retry, switch to cash, or cancel. The sheet is opened
                 // once by placeOrder(); it is NOT auto-reopened here (that caused a duplicate
@@ -4403,12 +4416,12 @@ private fun UnpaidOrderActions(
     }
 }
 
+// Five short steps so every label fits on a phone (accepted + preparing are one step).
 private val TRACK_STEPS = listOf(
-    "placed" to "Ελήφθη",
-    "accepted" to "Αποδοχή",
+    "placed" to "Στάλθηκε",
     "preparing" to "Ετοιμασία",
     "ready" to "Έτοιμη",
-    "picked_up" to "Σε διανομή",
+    "picked_up" to "Έρχεται",
     "delivered" to "Παραδόθηκε",
 )
 
@@ -4416,49 +4429,232 @@ private val TRACK_STEPS = listOf(
 private fun OrderStatusTimeline(status: String) {
     val normalized = when (status) {
         "pending" -> "placed"
-        "confirmed" -> "accepted"
+        "accepted", "confirmed" -> "preparing"
         "on_the_way", "in_transit", "arrived" -> "picked_up"
         else -> status
     }
     val idx = TRACK_STEPS.indexOfFirst { it.first == normalized }.coerceAtLeast(0)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         TRACK_STEPS.forEachIndexed { i, (_, label) ->
             val done = i <= idx
             val active = i == idx
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.weight(1f),
-            ) {
-                Box(
-                    Modifier
-                        .size(if (active) 14.dp else 10.dp)
-                        .clip(CircleShape)
-                        .background(if (done) FreshGreen else FreshChip),
-                )
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                // Connector halves sit behind the dot, so the line runs dot to dot.
+                Box(Modifier.fillMaxWidth().height(18.dp), contentAlignment = Alignment.Center) {
+                    Row(Modifier.fillMaxWidth()) {
+                        Box(
+                            Modifier.weight(1f).height(3.dp)
+                                .background(if (i == 0) Color.Transparent else if (i <= idx) FreshGreen else FreshChip),
+                        )
+                        Box(
+                            Modifier.weight(1f).height(3.dp)
+                                .background(if (i == TRACK_STEPS.lastIndex) Color.Transparent else if (i < idx) FreshGreen else FreshChip),
+                        )
+                    }
+                    Box(
+                        Modifier
+                            .size(if (active) 18.dp else 12.dp)
+                            .clip(CircleShape)
+                            .background(if (done) FreshGreen else FreshChip),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (done && !active) Text("✓", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
                 Spacer(Modifier.height(4.dp))
                 Text(
                     label,
                     color = if (done) FreshInk else FreshMuted,
                     fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 11.sp,
                     maxLines = 1,
-                )
-            }
-            if (i < TRACK_STEPS.lastIndex) {
-                Box(
-                    Modifier
-                        .weight(0.35f)
-                        .height(2.dp)
-                        .background(if (i < idx) FreshGreen else FreshChip),
+                    softWrap = false,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun TrackChip(text: String, positive: Boolean) {
+    Surface(color = if (positive) FreshGreenSoft else FreshChip, shape = RoundedCornerShape(999.dp)) {
+        Text(
+            text,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = if (positive) FreshGreenDark else FreshInk,
+            maxLines = 1,
+        )
+    }
+}
+
+/** "18/12 20:43" in the phone's time zone. */
+private fun formatOrderTime(iso: String?): String? = runCatching {
+    val t = java.time.OffsetDateTime.parse(iso!!).atZoneSameInstant(java.time.ZoneId.systemDefault())
+    "%02d/%02d %02d:%02d".format(t.dayOfMonth, t.monthValue, t.hour, t.minute)
+}.getOrNull()
+
+/** Customer-friendly reason; the raw internal note is never shown. */
+private fun cancelReason(notes: String?): String {
+    val n = notes.orEmpty()
+    return when {
+        n.contains("Αυτόματη ακύρωση") -> "Το κατάστημα δεν απάντησε εγκαίρως, οπότε την ακυρώσαμε για να μην περιμένεις."
+        n.contains("support", ignoreCase = true) || n.contains("υποστήριξ", ignoreCase = true) -> "Ακυρώθηκε από την υποστήριξη Fresh2GO."
+        n.contains("customer", ignoreCase = true) || n.contains("πελάτ", ignoreCase = true) -> "Την ακύρωσες εσύ."
+        else -> "Η παραγγελία δεν θα ετοιμαστεί."
+    }
+}
+
+private fun cancelMoneyLine(o: com.freshdelivery.nativecustomer.data.OrderRow): Pair<String, Boolean> {
+    val method = o.payment_method?.lowercase().orEmpty()
+    if (method != "card" && method != "stripe") return "Δεν χρεώθηκες τίποτα." to false
+    val ps = o.payment_status?.lowercase().orEmpty()
+    val refunded = o.refunded_amount ?: 0.0
+    val charged = refunded > 0 || ps in setOf("paid", "succeeded", "complete", "completed", "refunded")
+    return when {
+        !charged -> "Η κάρτα σου δεν χρεώθηκε." to false
+        refunded > 0 -> "Επιστρέψαμε €%.2f στην κάρτα σου. Εμφανίζεται στον λογαριασμό σου σε 5–10 εργάσιμες.".format(refunded) to true
+        else -> "Η επιστροφή στην κάρτα σου έχει ξεκινήσει. Εμφανίζεται σε 5–10 εργάσιμες." to true
+    }
+}
+
+@Composable
+private fun CancelledHero(o: com.freshdelivery.nativecustomer.data.OrderRow) {
+    Column(
+        Modifier.fillMaxSize().background(FreshRoseSoft).padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(
+            Modifier.size(56.dp).clip(CircleShape).background(Color.White),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("✕", color = FreshRose, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(10.dp))
+        Text("Η παραγγελία ακυρώθηκε", fontWeight = FontWeight.ExtraBold, color = FreshInk, style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            cancelReason(o.notes),
+            color = FreshMuted,
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun CancelledDetails(
+    order: com.freshdelivery.nativecustomer.data.OrderRow,
+    onReorder: () -> Unit,
+    onGoOrders: () -> Unit,
+) {
+    val (money, isRefund) = cancelMoneyLine(order)
+    Surface(
+        color = if (isRefund) FreshGreenSoft else Color.White,
+        shape = RoundedCornerShape(16.dp),
+        border = if (isRefund) null else androidx.compose.foundation.BorderStroke(1.dp, FreshChip),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                if (order.payment_method == "cash") Icons.Outlined.Wallet else Icons.Outlined.CreditCard,
+                contentDescription = null,
+                tint = if (isRefund) FreshGreenDark else FreshInk,
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(money, color = FreshInk, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    Button(
+        onClick = onReorder,
+        colors = ButtonDefaults.buttonColors(containerColor = FreshGreen),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth().height(52.dp),
+    ) {
+        Text("Παράγγειλε ξανά", fontWeight = FontWeight.Bold)
+    }
+    Spacer(Modifier.height(4.dp))
+    TextButton(onClick = onGoOrders, modifier = Modifier.fillMaxWidth()) {
+        Text("Οι παραγγελίες μου", color = FreshMuted, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/** Collapsible "what you ordered + what you pay" card. */
+@Composable
+private fun OrderSummaryCard(
+    order: com.freshdelivery.nativecustomer.data.OrderRow,
+    items: List<com.freshdelivery.nativecustomer.data.OrderItemRow>,
+) {
+    var open by remember(order.id) { mutableStateOf(false) }
+    val food = order.total_amount ?: 0.0
+    val fee = order.delivery_fee ?: 0.0
+    val tip = order.tip_amount ?: 0.0
+    val total = food + fee + tip
+    val count = items.sumOf { it.quantity.coerceAtLeast(1) }
+    Surface(
+        color = Color.White,
+        shape = RoundedCornerShape(16.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, FreshChip),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.clickable { open = !open }.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (count > 0) "Η παραγγελία σου · $count ${if (count == 1) "προϊόν" else "προϊόντα"}" else "Η παραγγελία σου",
+                    fontWeight = FontWeight.Bold,
+                    color = FreshInk,
+                    modifier = Modifier.weight(1f),
+                )
+                Text("€%.2f".format(total), fontWeight = FontWeight.Bold, color = FreshInk)
+                Spacer(Modifier.width(6.dp))
+                Text(if (open) "▴" else "▾", color = FreshMuted)
+            }
+            if (open) {
+                Spacer(Modifier.height(10.dp))
+                items.forEach { it ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                        Text("${it.quantity.coerceAtLeast(1)}×", color = FreshMuted, modifier = Modifier.width(30.dp))
+                        Text(it.name ?: "Προϊόν", color = FreshInk, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        val line = it.price ?: ((it.unit_price ?: 0.0) * it.quantity.coerceAtLeast(1))
+                        Text("€%.2f".format(line), color = FreshInk, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                if (items.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(FreshChip))
+                    Spacer(Modifier.height(8.dp))
+                }
+                SummaryLine("Προϊόντα", food)
+                SummaryLine("Παράδοση", fee, freeWhenZero = true)
+                if (tip > 0) SummaryLine("Φιλοδώρημα", tip)
+                Spacer(Modifier.height(4.dp))
+                Row(Modifier.fillMaxWidth()) {
+                    Text("Σύνολο", fontWeight = FontWeight.Bold, color = FreshInk, modifier = Modifier.weight(1f))
+                    Text("€%.2f".format(total), fontWeight = FontWeight.Bold, color = FreshInk)
+                }
+                Text(
+                    if (order.payment_method == "cash") "Πληρωμή με μετρητά στην παράδοση" else "Πληρωμή με κάρτα",
+                    color = FreshMuted,
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SummaryLine(label: String, amount: Double, freeWhenZero: Boolean = false) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+        Text(label, color = FreshMuted, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Text(
+            if (freeWhenZero && amount <= 0.0) "Δωρεάν" else "€%.2f".format(amount),
+            color = if (freeWhenZero && amount <= 0.0) FreshGreenDark else FreshInk,
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 

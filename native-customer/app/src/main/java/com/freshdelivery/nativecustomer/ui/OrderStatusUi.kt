@@ -84,6 +84,10 @@ internal fun paymentStatusLabel(method: String?, status: String?, orderStatus: S
         return null
     }
     val ps = status?.lowercase().orEmpty()
+    // Cancelled: never claim "paid". Charged orders show the refund label instead.
+    if (orderStatus == "cancelled" || orderStatus == "canceled" || orderStatus == "refunded") {
+        return if (ps in setOf("paid", "succeeded", "complete", "completed", "refunded")) null else "Χωρίς χρέωση"
+    }
     return when {
         ps in setOf("paid", "succeeded", "complete", "completed") -> "Πληρώθηκε με κάρτα ✓"
         orderStatus != null && orderStatus !in setOf("pending", "placed") && ps !in setOf("failed", "unpaid") ->
