@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { openRealtimeChannel } from '@/lib/realtime-channel';
 import { useAuth } from '@/hooks/useAuth';
 import { Loader2, Send, Package, Tag } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -121,8 +122,7 @@ export function LiveChatThread({
       : storeId
         ? `store_id=eq.${storeId}`
         : `customer_id=eq.${customerId}`;
-    const channel = supabase
-      .channel(`live-thread-${participantId}`)
+    const channel = openRealtimeChannel(`live-thread-${participantId}`)
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'live_chat_messages', filter },
@@ -178,8 +178,7 @@ export function LiveChatThread({
       : storeId
         ? `store_id=eq.${storeId}`
         : `customer_id=eq.${customerId}`;
-    const channel = supabase
-      .channel(`live-session-${participantId}`)
+    const channel = openRealtimeChannel(`live-session-${participantId}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'live_chat_sessions', filter },
