@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
-import { LiveChatThread } from '@/components/support/LiveChatThread';
-import { Loader2, MessageSquare, MessageSquareOff, Search, Users, Phone } from 'lucide-react';
+import { LiveChatThread, TOPIC_LABELS } from '@/components/support/LiveChatThread';
+import { ChatOrderPanel } from '@/components/support/ChatOrderPanel';
+import { Loader2, MessageSquare, MessageSquareOff, Search, Users, Phone, ArrowLeft, Volume2, VolumeX, Package } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { toast } from '@/hooks/use-toast';
@@ -22,6 +23,29 @@ interface Conversation {
   session_status: 'open' | 'closed' | null;
   session_topic?: string | null;
   session_closed_at?: string | null;
+  last_order_id?: string | null;
+  needs_reply?: boolean | null;
+  waiting_since?: string | null;
+}
+
+/** Short two-tone chime for a new customer message. */
+function chime() {
+  try {
+    const AC = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AC) return;
+    const ctx = new AC();
+    [880, 1175].forEach((f, i) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, ctx.currentTime + i * 0.16);
+      g.gain.exponentialRampToValueAtTime(0.12, ctx.currentTime + i * 0.16 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + i * 0.16 + 0.15);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(ctx.currentTime + i * 0.16); o.stop(ctx.currentTime + i * 0.16 + 0.16);
+    });
+    setTimeout(() => void ctx.close(), 600);
+  } catch { /* ignore */ }
 }
 
 const roleChip: Record<string, string> = {
@@ -50,6 +74,13 @@ export function LiveChatConsole() {
   const [tab, setTab] = useState<'active' | 'closed'>('active');
   const [active, setActive] = useState<Conversation | null>(null);
   const [closing, setClosing] = useState(false);
+  const [showOrder, setShowOrder] = useState(false);
+  const [muted, setMuted] = useState(() => {
+    try { return localStorage.getItem('support_chat_muted') === '1'; } catch { return false; }
+  });
+  const [, setTick] = useState(0);
+  // Re-render every 30s so waiting timers stay current.
+  useEffect(() => { const t = setInterval(() => setTick((n) => n + 1), 30_000); return () => clearInterval(t); }, []);
 
   const { data: profiles } = useQuery({
     queryKey: ['live-chat-profiles'],
@@ -122,14 +153,35 @@ export function LiveChatConsole() {
       .some((v) => String(v).toLowerCase().includes(q));
   });
 
+  // Waiting for a reply first (longest wait on top), then the rest by latest message.
   const activeChats = searched
     .filter((c) => c.session_status !== 'closed')
     .slice()
     .sort((a, b) => {
-      const ta = new Date((a as any).created_at || a.last_message_at || 0).getTime();
-      const tb = new Date((b as any).created_at || b.last_message_at || 0).getTime();
-      return ta - tb; // oldest open first
+      const wa = a.needs_reply ? new Date(a.waiting_since ?? a.last_message_at).getTime() : null;
+      const wb = b.needs_reply ? new Date(b.waiting_since ?? b.last_message_at).getTime() : null;
+      if (wa != null && wb != null) return wa - wb;
+      if (wa != null) return -1;
+      if (wb != null) return 1;
+      return new Date(b.last_message_at).getTime() - new Date(a.last_message_at).getTime();
     });
+  const waitingCount = activeChats.filter((c) => c.needs_reply).length;
+
+  // Chime + tab title when a new customer/store message arrives.
+  const lastIncomingRef = useRef<number | null>(null);
+  useEffect(() => {
+    const incoming = (conversations ?? [])
+      .filter((c) => ['customer', 'store', 'driver'].includes(c.last_sender_role))
+      .map((c) => new Date(c.last_message_at).getTime());
+    const latest = incoming.length ? Math.max(...incoming) : 0;
+    if (lastIncomingRef.current != null && latest > lastIncomingRef.current && !muted) chime();
+    lastIncomingRef.current = latest;
+  }, [conversations, muted]);
+  useEffect(() => {
+    const base = document.title.replace(/^\(\d+\) /, '');
+    document.title = waitingCount > 0 ? `(${waitingCount}) ${base}` : base;
+    return () => { document.title = document.title.replace(/^\(\d+\) /, ''); };
+  }, [waitingCount]);
   const closedChats = searched.filter((c) => c.session_status === 'closed');
   const visibleChats = tab === 'active' ? activeChats : closedChats;
 
@@ -162,12 +214,23 @@ export function LiveChatConsole() {
   return (
     <div className="h-full flex gap-3 min-h-0">
       {/* ── Conversation list ─────────────────────────── */}
-      <aside className="w-[300px] shrink-0 border rounded-xl bg-card/50 flex flex-col min-h-0 overflow-hidden">
+      <aside className={cn('w-full md:w-[300px] shrink-0 border rounded-xl bg-card/50 flex-col min-h-0 overflow-hidden', active ? 'hidden md:flex' : 'flex')}>
         <div className="shrink-0 p-3 border-b space-y-2">
           <div className="flex items-center gap-2">
             <Users className="h-4 w-4 text-muted-foreground" />
             <p className="font-heading font-bold text-sm">Live Chat</p>
-            <Badge variant="outline" className="ml-auto text-[9px] text-success border-success/30">
+            {waitingCount > 0 && (
+              <span className="rounded-full bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5">{waitingCount} περιμένουν</span>
+            )}
+            <button
+              type="button"
+              onClick={() => { const v = !muted; setMuted(v); try { localStorage.setItem('support_chat_muted', v ? '1' : '0'); } catch { /* */ } if (!v) chime(); }}
+              title={muted ? 'Ενεργοποίηση ήχου' : 'Σίγαση ήχου'}
+              className="ml-auto h-7 w-7 rounded-md border flex items-center justify-center text-muted-foreground hover:bg-muted"
+            >
+              {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+            </button>
+            <Badge variant="outline" className="text-[9px] text-success border-success/30">
               <span className="relative flex h-1.5 w-1.5 mr-1">
                 <span className="absolute inline-flex h-full w-full rounded-full bg-success animate-ping opacity-60" />
                 <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-success" />
@@ -249,7 +312,7 @@ export function LiveChatConsole() {
               return (
                 <button
                   key={c.participant_id}
-                  onClick={() => setActive(c)}
+                  onClick={() => { setActive(c); setShowOrder(false); }}
                   className={cn(
                     'w-full text-left rounded-xl border p-2.5 flex items-start gap-2.5 transition-all',
                     active?.participant_id === c.participant_id
@@ -296,13 +359,24 @@ export function LiveChatConsole() {
                       >
                         {roleLabel[c.participant_role] ?? c.participant_role}
                       </span>
-                      {c.session_status !== 'closed' && chatAgeMin((c as any).created_at || c.last_message_at) != null && (
-                        <span className={
-                          (chatAgeMin((c as any).created_at || c.last_message_at) ?? 0) >= 10
+                      {c.session_status !== 'closed' && c.needs_reply && (() => {
+                        const m = chatAgeMin(c.waiting_since ?? c.last_message_at) ?? 0;
+                        return (
+                          <span className={m >= 5
                             ? 'inline-flex items-center px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-red-500/15 text-red-700 ring-1 ring-red-500/30'
-                            : 'inline-flex items-center px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-amber-500/15 text-amber-800'
-                        }>
-                          {chatAgeMin((c as any).created_at || c.last_message_at)}λ ανοιχτό
+                            : 'inline-flex items-center px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-amber-500/15 text-amber-800'}>
+                            περιμένει {m < 60 ? `${m}λ` : `${Math.floor(m / 60)}ω`}
+                          </span>
+                        );
+                      })()}
+                      {c.session_status !== 'closed' && !c.needs_reply && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-emerald-500/10 text-emerald-700">
+                          απαντήθηκε
+                        </span>
+                      )}
+                      {c.session_topic && (
+                        <span className="text-[9.5px] text-muted-foreground font-medium truncate">
+                          {TOPIC_LABELS[c.session_topic] ?? c.session_topic}
                         </span>
                       )}
                       {c.session_status === 'closed' && (
@@ -310,10 +384,8 @@ export function LiveChatConsole() {
                           Κλειστό
                         </span>
                       )}
-                      {c.order_id && (
-                        <span className="text-[9.5px] text-muted-foreground font-medium">
-                          Παραγγελία #{c.order_id.slice(0, 6)}
-                        </span>
+                      {(c.last_order_id ?? c.order_id) && (
+                        <Package className="h-3 w-3 text-muted-foreground shrink-0" aria-label="Αφορά παραγγελία" />
                       )}
                     </div>
                   </div>
@@ -325,11 +397,14 @@ export function LiveChatConsole() {
       </aside>
 
       {/* ── Thread ─────────────────────────────────────── */}
-      <section className="flex-1 min-w-0 flex flex-col min-h-0">
+      <section className={cn('flex-1 min-w-0 flex-col min-h-0', active ? 'flex' : 'hidden md:flex')}>
         {active ? (
           <div className="flex-1 min-h-0 flex flex-col border rounded-xl bg-card overflow-hidden">
-            <div className="shrink-0 border-b bg-card/70 px-4 py-2.5 flex items-center gap-2">
-              <div className="h-8 w-8 rounded-lg bg-muted flex items-center justify-center text-xs font-heading font-bold">
+            <div className="shrink-0 border-b bg-card/70 px-3 md:px-4 py-2.5 flex items-center gap-2">
+              <button type="button" onClick={() => setActive(null)} className="md:hidden h-8 w-8 rounded-lg border flex items-center justify-center" aria-label="Πίσω">
+                <ArrowLeft className="h-4 w-4" />
+              </button>
+              <div className="hidden sm:flex h-8 w-8 rounded-lg bg-muted items-center justify-center text-xs font-heading font-bold">
                 {(displayName(active) ?? active.participant_id.slice(0, 2)).slice(0, 2).toUpperCase()}
               </div>
               <div className="flex-1 min-w-0">
@@ -339,10 +414,19 @@ export function LiveChatConsole() {
                 <p className="text-[10px] text-muted-foreground truncate leading-tight">
                   {roleLabel[active.participant_role]}
                   {active.session_status === 'closed' ? ' · κλειστή συνομιλία' : ' · ζωντανή συνομιλία'}
-                  {active.session_topic ? ` · ${active.session_topic}` : ''}
+                  {active.session_topic ? ` · ${TOPIC_LABELS[active.session_topic] ?? active.session_topic}` : ''}
                   {selectedProfile?.phone ? ` · ${selectedProfile.phone}` : ''}
                 </p>
               </div>
+              {active.participant_role === 'customer' && (
+                <button
+                  type="button"
+                  onClick={() => setShowOrder((v) => !v)}
+                  className={cn('xl:hidden h-8 px-2 rounded-lg border flex items-center gap-1 text-xs font-semibold', showOrder ? 'bg-primary/10 border-primary/40 text-primary' : 'text-muted-foreground hover:bg-muted')}
+                >
+                  <Package className="h-3.5 w-3.5" /> Παραγγελία
+                </button>
+              )}
               {selectedProfile?.phone && (
                 <a
                   href={`tel:${selectedProfile.phone}`}
@@ -361,11 +445,18 @@ export function LiveChatConsole() {
                 {closing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MessageSquareOff className="h-3.5 w-3.5" />}
               </button>
             </div>
+            {showOrder && active.participant_role === 'customer' && (
+              <ChatOrderPanel
+                customerId={active.participant_id}
+                orderId={active.last_order_id ?? active.order_id}
+                className="xl:hidden shrink-0 max-h-[55%] m-2 mb-0"
+              />
+            )}
             <LiveChatThread
               driverId={active.participant_role === 'driver' ? active.participant_id : null}
               customerId={active.participant_role === 'customer' ? active.participant_id : null}
               storeId={active.participant_role === 'store' ? active.participant_id : null}
-              orderId={active.order_id}
+              orderId={active.last_order_id ?? active.order_id}
               viewerRole={isAdmin ? 'admin' : 'support'}
               disabled={active.session_status === 'closed'}
               className="flex-1 min-h-0"
@@ -379,12 +470,21 @@ export function LiveChatConsole() {
               </div>
               <p className="font-heading font-bold text-sm">Επίλεξε μια ζωντανή συνομιλία</p>
               <p className="text-xs text-muted-foreground mt-1">
-                Οι οδηγοί, οι πελάτες και τα καταστήματα βλέπουν εδώ σε πραγματικό χρόνο. Επείγοντα θέματα — όχι tickets.
+                Οι συνομιλίες που περιμένουν απάντηση είναι πρώτες. Δίπλα βλέπεις την παραγγελία και μπορείς να κάνεις επιστροφή ή ακύρωση.
               </p>
             </div>
           </div>
         )}
       </section>
+
+      {/* ── Order panel (wide screens) ─────────────────── */}
+      {active?.participant_role === 'customer' && (
+        <ChatOrderPanel
+          customerId={active.participant_id}
+          orderId={active.last_order_id ?? active.order_id}
+          className="hidden xl:flex w-[320px] shrink-0"
+        />
+      )}
     </div>
   );
 }

@@ -5,6 +5,8 @@ import {
 import { Logo } from '@/components/brand/Logo';
 import { cn } from '@/lib/utils';
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -76,8 +78,9 @@ export const NAV_SECTIONS = [
     icon: UserRound,
     accent: 'text-primary',
     accentBg: 'bg-primary/10',
-    defaultTab: 'customer_registry',
+    defaultTab: 'live_chat',
     tabs: [
+      { id: 'live_chat', label: 'Live chat' },
       { id: 'customer_registry', label: 'Μητρώο' },
       { id: 'customer_feedback', label: 'Σχόλια' },
     ],
@@ -148,6 +151,19 @@ function SidebarBody({
   isMobile: boolean;
 }) {
   const activeParent = findParentSection(activeSection);
+  // Customer chats waiting for a reply → red badge on «Πελάτες».
+  const { data: waitingChats = 0 } = useQuery({
+    queryKey: ['admin-waiting-chats'],
+    refetchInterval: 30_000,
+    queryFn: async () => {
+      const { count } = await (supabase as any)
+        .from('live_chat_conversations')
+        .select('participant_id', { count: 'exact', head: true })
+        .eq('needs_reply', true)
+        .or('session_status.is.null,session_status.neq.closed');
+      return count ?? 0;
+    },
+  });
 
   return (
     <>
@@ -166,7 +182,8 @@ function SidebarBody({
         <nav className="px-2 space-y-1">
           {NAV_SECTIONS.map((sec, i) => {
             const isActive = activeParent === sec.id;
-            const showBadge = sec.id === 'money' && pendingTickets > 0;
+            const badgeCount = sec.id === 'money' ? pendingTickets : sec.id === 'customers' ? waitingChats : 0;
+            const showBadge = badgeCount > 0;
             const sectionLabel =
               i === 0 ? 'Πλοήγηση'
               : sec.id === 'stores' ? 'Λειτουργία'
@@ -211,7 +228,7 @@ function SidebarBody({
                       </span>
                       {showBadge && (
                         <Badge variant="destructive" className="h-5 min-w-[20px] px-1.5 text-[10px]">
-                          {pendingTickets}
+                          {badgeCount}
                         </Badge>
                       )}
                     </>
