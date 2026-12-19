@@ -18,6 +18,10 @@ const APK_NAMES = new Set([
   'fresh2go-driver-debug.apk',
 ]);
 
+/** Allow Google Pay / Apple Pay in Stripe Checkout + Elements (Chrome on Android needs `self`). */
+const PERMISSIONS_POLICY =
+  'payment=(self "https://js.stripe.com" "https://checkout.stripe.com")';
+
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript',
@@ -166,7 +170,11 @@ async function serveApk(filename, res) {
 const server = http.createServer(async (req, res) => {
   const sendIndex = async () => {
     const body = await readFile(join(DIST, 'index.html'));
-    res.writeHead(200, { 'content-type': MIME['.html'], 'cache-control': 'no-cache' });
+    res.writeHead(200, {
+      'content-type': MIME['.html'],
+      'cache-control': 'no-cache',
+      'permissions-policy': PERMISSIONS_POLICY,
+    });
     res.end(body);
   };
   try {
@@ -211,6 +219,7 @@ const server = http.createServer(async (req, res) => {
       'content-type': MIME[ext] ?? 'application/octet-stream',
       'cache-control': cacheControl,
       ...cors,
+      ...(ext === '.html' ? { 'permissions-policy': PERMISSIONS_POLICY } : {}),
     });
     res.end(body);
   } catch {
