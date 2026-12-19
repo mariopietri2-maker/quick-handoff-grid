@@ -4,6 +4,9 @@ import { Logo } from '@/components/brand/Logo';
 import { useAuth } from '@/hooks/useAuth';
 import { SEO } from '@/components/SEO';
 import { supabase } from '@/integrations/supabase/client';
+import { isStoreOpenNow, nextOpeningLabel } from '@/lib/store-hours';
+
+const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.freshdelivery.customer';
 
 type PublicStore = {
   id: string;
@@ -13,6 +16,10 @@ type PublicStore = {
   image_url: string | null;
   covers_delivery_fee: boolean | null;
   delivery_fee: number | null;
+  opening_hours: unknown;
+  holiday_dates: string[] | null;
+  status_override: string | null;
+  pause_until: string | null;
 };
 
 const INK = '#1C1917';
@@ -40,11 +47,14 @@ const Index = () => {
     (async () => {
       const { data } = await (supabase as any)
         .from('stores_public')
-        .select('id,name,tagline,cover_image_url,image_url,covers_delivery_fee,delivery_fee')
+        .select('id,name,tagline,cover_image_url,image_url,covers_delivery_fee,delivery_fee,opening_hours,holiday_dates,status_override,pause_until')
         .eq('is_active', true)
         .order('name')
         .limit(12);
-      setStores((data ?? []) as PublicStore[]);
+      const rows = (data ?? []) as PublicStore[];
+      // Open stores first.
+      rows.sort((a, b) => Number(isOpen(b)) - Number(isOpen(a)));
+      setStores(rows);
     })();
   }, []);
 
@@ -120,15 +130,22 @@ const Index = () => {
           {stores.map((s) => {
             const img = s.cover_image_url || s.image_url;
             const free = s.covers_delivery_fee || !s.delivery_fee || s.delivery_fee <= 0;
+            const open = isOpen(s);
+            const opensAt = !open && s.status_override === 'open' ? nextOpeningLabel(s.opening_hours) : null;
             return (
               <Link
                 key={s.id}
                 to={`/restaurant/${s.id}`}
                 className="block bg-white rounded-[22px] overflow-hidden hover:shadow-lg transition-shadow"
-                style={{ color: INK }}
+                style={{ color: INK, opacity: open ? 1 : 0.7 }}
               >
-                <div className="w-full aspect-[16/7]" style={{ background: '#FFEDD5' }}>
-                  {img && <img src={img} alt="" loading="lazy" className="w-full h-full object-cover" />}
+                <div className="relative w-full aspect-[16/7]" style={{ background: '#FFEDD5' }}>
+                  {img && <img src={img} alt="" loading="lazy" className="w-full h-full object-cover" style={open ? undefined : { filter: 'grayscale(1)' }} />}
+                  {!open && (
+                    <span className="absolute left-3 top-3 rounded-full px-3 py-1 text-sm font-extrabold text-white" style={{ background: 'rgba(28,25,23,0.85)' }}>
+                      {opensAt ? `Κλειστό · ${opensAt}` : 'Κλειστό'}
+                    </span>
+                  )}
                 </div>
                 <div className="px-5 py-4 flex flex-col gap-1">
                   <p className="text-xl font-extrabold">{s.name}</p>
@@ -175,9 +192,9 @@ const Index = () => {
             <p className="text-lg" style={{ color: '#FFF7ED' }}>Ειδοποιήσεις για κάθε βήμα της παραγγελίας σου.</p>
           </div>
           <div className="flex flex-wrap gap-3">
-            <Link to="/download" className="rounded-[14px] px-6 py-3.5 font-extrabold text-white hover:opacity-90" style={{ background: '#171412' }}>
-              Android
-            </Link>
+            <a href={PLAY_URL} target="_blank" rel="noopener noreferrer" className="rounded-[14px] px-6 py-3.5 font-extrabold text-white hover:opacity-90" style={{ background: '#171412' }}>
+              Google Play
+            </a>
             <span className="rounded-[14px] px-6 py-3.5 font-extrabold text-white" style={{ background: 'rgba(23,20,18,0.25)' }}>
               iPhone · σύντομα
             </span>
@@ -195,9 +212,9 @@ const Index = () => {
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
-            <a href="mailto:support@fresh2go.gr?subject=%CE%A3%CF%85%CE%BD%CE%B5%CF%81%CE%B3%CE%B1%CF%83%CE%AF%CE%B1%20Fresh2GO" className={`${pill} px-7 py-4 text-lg hover:opacity-90`} style={{ background: '#FDE68A', color: '#171412' }}>
+            <Link to="/partners" className={`${pill} px-7 py-4 text-lg hover:opacity-90`} style={{ background: '#FDE68A', color: '#171412' }}>
               Γίνε συνεργάτης
-            </a>
+            </Link>
             <button type="button" onClick={() => navigate('/store')} className={`${pill} px-6 py-4 text-lg border border-white/30 hover:bg-white/10`}>
               Είσοδος καταστήματος
             </button>
@@ -213,12 +230,16 @@ const Index = () => {
         <Link to="/legal/terms" className="hover:text-[#C2410C]">Όροι χρήσης</Link>
         <Link to="/legal/privacy" className="hover:text-[#C2410C]">Απόρρητο</Link>
         <Link to="/legal/refunds" className="hover:text-[#C2410C]">Επιστροφές</Link>
-        <Link to="/driver" className="hover:text-[#C2410C]">Οδηγοί</Link>
+        <Link to="/partners" className="hover:text-[#C2410C]">Για καταστήματα</Link>
         <a href="mailto:support@fresh2go.gr" className="hover:text-[#C2410C]">support@fresh2go.gr</a>
       </footer>
     </div>
   );
 };
+
+function isOpen(s: PublicStore) {
+  return isStoreOpenNow(s.opening_hours, s.holiday_dates, s.status_override, new Date(), s.pause_until);
+}
 
 function PhoneShot({ src, tilt, drop = false }: { src: string; tilt: number; drop?: boolean }) {
   return (

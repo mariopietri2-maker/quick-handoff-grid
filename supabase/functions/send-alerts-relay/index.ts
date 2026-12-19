@@ -43,6 +43,7 @@ Deno.serve(async (req) => {
     "poll_failed",
     "status_push_failed",
     "daily_summary",
+    "store_application",
   ]);
   const eventType = typeof payload?.event_type === "string" ? payload.event_type : "";
   const severity = typeof payload?.severity === "string" ? payload.severity : "";
