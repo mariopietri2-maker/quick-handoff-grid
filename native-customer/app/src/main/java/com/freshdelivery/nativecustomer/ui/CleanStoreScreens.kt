@@ -390,20 +390,11 @@ internal fun CleanHomeTab(
                             }
                         }
                     }
-                    item { Spacer(Modifier.height(if (state.cartCount > 0) 110.dp else 24.dp)) }
+                    item { Spacer(Modifier.height(24.dp)) }
                 }
             }
         }
-        if (state.cartCount > 0) {
-            Box(Modifier.align(Alignment.BottomCenter).padding(horizontal = 4.dp, vertical = 4.dp)) {
-                FreshCartBar(
-                    count = state.cartCount,
-                    total = state.cartSubtotal,
-                    minOrder = state.stores.find { it.id == state.cartStoreId }?.min_order_amount ?: 0.0,
-                    onClick = onOpenCart,
-                )
-            }
-        }
+        // The cart bar for this tab is drawn by the app shell, above the bottom tabs.
     }
 }
 

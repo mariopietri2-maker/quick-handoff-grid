@@ -72,8 +72,7 @@ internal fun PromoCarousel(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .padding(top = 2.dp, bottom = 0.dp)
-            .height(160.dp),
+            .padding(top = 2.dp, bottom = 0.dp),
     ) {
         val passVertical = remember {
             object : NestedScrollConnection {
