@@ -201,16 +201,8 @@ data class CustomerAppConfig(
         CategoryTile("Γλυκά", "🍰", "Γλυκά"),
     ),
     val promos: List<PromoBanner> = listOf(
-        PromoBanner("1+1", "Pizza Pan · 1+1", "Πίτσα — αγόρασε 1 πάρε 1", "PIZZAPAN", "hero", true),
-        PromoBanner("HOT", "Φρέσκο φαγητό. Γρήγορη παράδοση.", "Ιωάννινα · φρέσκο & γρήγορα", "FRESH", "hero", true),
-        PromoBanner("−20%", "Έκπτωση 20% σε νέους", "στις 3 πρώτες παραγγελίες", "NEW20", "dark", true),
-        PromoBanner("FREE", "Δωρεάν παράδοση", "σε επιλεγμένα καταστήματα", "FREESHIP", "hero", false),
-        PromoBanner("CREPE", "Los Andreas · κρέπες", "Φτιάξε τη δική σου κρέπα", "", "dark", true, storeId = "3712ed58-0b5a-45f9-b944-2ba9f4a39a9a"),
-        PromoBanner("LUNCH", "Μεσημεριανό deal", "12:00–16:00 · γρήγορα & οικονομικά", "LUNCH", "hero", false),
-        PromoBanner("NIGHT", "Βραδινή πείνα;", "Σουβλάκι, πίτσα, γλυκό — ανοιχτά τώρα", "NIGHT", "dark", true),
-        PromoBanner("SWEET", "Γλυκό στο τέλος", "σε παραγγελίες άνω των 15€", "SWEET", "hero", true),
-        PromoBanner("WEEK", "Προσφορά της εβδομάδας", "δες τα badge στα καταστήματα", "WEEKLY", "dark", true),
-        PromoBanner("LOCAL", "Τοπικά αγαπημένα", "Ψητοπωλείο Λίμνη & ακόμη", "LOCAL", "hero", true),
+        PromoBanner("−10%", "10% έκπτωση", "Γράψε τον κωδικό WELCOME στο καλάθι", "WELCOME", "dark", true),
+        PromoBanner("ΔΩΡΟ", "Πίτσα 30cm + αναψυκτικό δώρο", "Pizza Pan 1+1 · διάλεξε αναψυκτικό 330ml", "", "hero", true, storeId = "6f1bd04b-5092-41a7-b68f-e3f40d63d904"),
     ),
     /** Food-only launch flag: when false, retail verticals (Supermarkets/Καταστήματα/Takeaway) stay hidden. Flip to true when you sign supply. */
     val showRetailVerticals: Boolean = false,
