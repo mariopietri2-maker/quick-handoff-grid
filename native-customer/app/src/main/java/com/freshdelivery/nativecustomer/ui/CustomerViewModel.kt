@@ -147,6 +147,8 @@ data class CustomerUiState(
     /** Items of the tracked order (for the summary on the tracking screen). */
     val trackingItems: List<com.freshdelivery.nativecustomer.data.OrderItemRow> = emptyList(),
     val trackingItemsFor: String? = null,
+    /** All available dishes (menu-wide search on the Search tab). */
+    val searchItems: List<com.freshdelivery.nativecustomer.data.MenuItemRow> = emptyList(),
     val driverLocation: DriverLocationRow? = null,
     val driverName: String? = null,
     val driverPhone: String? = null,
@@ -196,6 +198,12 @@ data class CustomerUiState(
     val adminOpen: Boolean = false,
     // Live support chat (live_chat_messages, customer channel)
     val supportOpen: Boolean = false,
+    /** Order the customer needs help with (chosen in support). */
+    val supportOrderId: String? = null,
+    val feedbackOpen: Boolean = false,
+    val feedbackSending: Boolean = false,
+    val feedbackSent: Boolean = false,
+    val userEmail: String? = null,
     val supportView: SupportView = SupportView.Topics,
     val liveChatTopic: String? = null,
     val liveChatSessionId: String? = null,
@@ -410,6 +418,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             }
             _state.value = _state.value.copy(
                 profile = profile,
+                userEmail = repo.currentEmail(),
                 feeBase = base,
                 feePerKm = perKm,
                 deliveryFee = base,
@@ -931,7 +940,8 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         )
         when (tab) {
             CustomerTab.Orders, CustomerTab.Track -> refreshOrders()
-            CustomerTab.Home, CustomerTab.Browse -> refreshStores()
+            CustomerTab.Home -> refreshStores()
+            CustomerTab.Browse -> { refreshStores(); loadSearchItems() }
             CustomerTab.Profile -> refreshSavedCards()
         }
         if (tab == CustomerTab.Track && trackOrder != null) {
@@ -1154,6 +1164,19 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             cartStoreName = if (next.isEmpty()) null else _state.value.cartStoreName,
             showCart = if (next.isEmpty()) false else _state.value.showCart,
         )
+    }
+
+    private var searchItemsAtMs = 0L
+
+    /** Dishes for menu-wide search; refreshed at most every 5 minutes. */
+    fun loadSearchItems() {
+        val now = System.currentTimeMillis()
+        if (_state.value.searchItems.isNotEmpty() && now - searchItemsAtMs < 5 * 60 * 1000L) return
+        searchItemsAtMs = now
+        viewModelScope.launch {
+            val items = repo.fetchSearchItems()
+            if (items.isNotEmpty()) _state.value = _state.value.copy(searchItems = items)
+        }
     }
 
     /** Loads the tracked order's items once per order. */
@@ -1866,6 +1889,38 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun openFeedback() {
+        _state.value = _state.value.copy(feedbackOpen = true, feedbackSent = false, feedbackSending = false, error = null)
+    }
+
+    fun closeFeedback() {
+        _state.value = _state.value.copy(feedbackOpen = false, feedbackSent = false)
+    }
+
+    fun submitFeedback(rating: Int?, kind: String, message: String) {
+        if (_state.value.feedbackSending) return
+        if (rating == null && message.isBlank()) {
+            _state.value = _state.value.copy(error = "Βάλε αστέρια ή γράψε λίγα λόγια")
+            return
+        }
+        _state.value = _state.value.copy(feedbackSending = true)
+        viewModelScope.launch {
+            runCatching { repo.submitFeedback(rating, kind, message.trim(), com.freshdelivery.nativecustomer.BuildConfig.VERSION_NAME) }
+                .onSuccess { _state.value = _state.value.copy(feedbackSending = false, feedbackSent = true) }
+                .onFailure { _state.value = _state.value.copy(feedbackSending = false, error = "Δεν στάλθηκε. Δοκίμασε ξανά.") }
+        }
+    }
+
+    /** Support opened from a specific order (tracking / orders screen). */
+    fun openSupportForOrder(orderId: String) {
+        openSupport()
+        _state.value = _state.value.copy(supportOrderId = orderId)
+    }
+
+    fun setSupportOrder(orderId: String?) {
+        _state.value = _state.value.copy(supportOrderId = orderId)
+    }
+
     fun openPayments() {
         _state.value = _state.value.copy(
             paymentsOpen = true,
@@ -2529,6 +2584,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             liveChatTopic = null,
             liveChatSessionId = null,
             liveChatClosed = false,
+            supportOrderId = null,
             ticketTopic = null,
             tickets = emptyList(),
             activeTicket = null,
@@ -2588,6 +2644,24 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             )
             // New request: empty thread. Do NOT reload old closed-chat history.
             openLiveChat(loadHistory = false)
+            // First message carries the order and the problem, so support doesn't have to ask.
+            val uid = _state.value.userId
+            val ord = _state.value.supportOrderId?.let { oid -> _state.value.orders.firstOrNull { it.order.id == oid } }
+            if (uid != null) {
+                val context = buildString {
+                    append("Θέμα: ").append(supportTopicLabel(topic))
+                    if (ord != null) {
+                        append("\nΠαραγγελία ")
+                        ord.order.store_order_number?.let { append("#%04d ".format(it)) }
+                        append("· ").append(ord.storeName?.trim() ?: "κατάστημα")
+                        val total = (ord.order.total_amount ?: 0.0) + (ord.order.delivery_fee ?: 0.0) + (ord.order.tip_amount ?: 0.0)
+                        append(" · €%.2f".format(total))
+                        append(" · ").append(if (ord.order.payment_method == "cash") "μετρητά" else "κάρτα")
+                    }
+                }
+                runCatching { repo.sendLiveChatMessage(uid, uid, context, topic, ord?.order?.id) }
+                    .onSuccess { refreshLiveChat(uid) }
+            }
         }
     }
 
@@ -2866,7 +2940,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         viewModelScope.launch {
-            runCatching { repo.sendLiveChatMessage(uid, uid, trimmed, _state.value.liveChatTopic) }
+            runCatching { repo.sendLiveChatMessage(uid, uid, trimmed, _state.value.liveChatTopic, _state.value.supportOrderId) }
                 .onSuccess { refreshLiveChat(uid) }
                 .onFailure { e ->
                     _state.value = _state.value.copy(
@@ -3146,4 +3220,19 @@ private fun userFacingError(e: Throwable, fallback: String): String {
     val dump = m.length > 180 || "headers:" in lower || "http method" in lower ||
         "authorization" in lower || "apikey" in lower || "bearer " in lower || "supabase.co" in lower
     return if (dump || m.isBlank()) fallback else m.take(160)
+}
+
+
+/** Greek label for a support topic key (used in the first chat message). */
+internal fun supportTopicLabel(key: String?): String = when (key) {
+    "late_delivery" -> "Αργεί η παραγγελία"
+    "missing_items" -> "Λείπει προϊόν"
+    "wrong_order" -> "Λάθος προϊόν"
+    "quality" -> "Πρόβλημα με το φαγητό"
+    "refund", "payment" -> "Χρέωση ή επιστροφή χρημάτων"
+    "cancel_order" -> "Θέλω να ακυρώσω"
+    "address_issue" -> "Διεύθυνση"
+    "account" -> "Λογαριασμός"
+    "app_issue" -> "Πρόβλημα στην εφαρμογή"
+    else -> "Άλλο"
 }
