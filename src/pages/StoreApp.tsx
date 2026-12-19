@@ -1,13 +1,15 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
   ClipboardList, UtensilsCrossed, Settings, Plus, Bell, BarChart3, Tag,
-  Package, Clock, Zap, PackagePlus, ArrowLeft, Power, ReceiptText,
-  Wallet, Store as StoreIcon, History,
+  Package, Clock, Zap, PackagePlus, ArrowLeft,
+  Wallet, History, MoreHorizontal, PauseCircle,
 } from 'lucide-react';
 import { Logo } from '@/components/brand/Logo';
 import { setPwaManifest } from '@/lib/pwa';
 import { UserMenu } from '@/components/UserMenu';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsContent, TabsList } from '@/components/ui/tabs';
+import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select';
+import { StoreSoundCheck } from '@/components/store/StoreSoundCheck';
 import StoreDashboard from '@/components/store/StoreDashboard';
 import { MenuControl } from '@/components/store/MenuControl';
 import { StoreSettings } from '@/components/store/StoreSettings';
@@ -154,15 +156,9 @@ export default function StoreApp() {
       setStoreAlertsAllowed(false);
       return;
     }
-    const compute = () =>
-      store.is_active !== false &&
-      isStoreOpenNow(
-        store.opening_hours,
-        store.holiday_dates,
-        store.status_override,
-        new Date(),
-        (store as { pause_until?: string | null }).pause_until,
-      );
+    // The server only accepts orders while the store is open, so any order that
+    // arrives is real: never mute it based on this device's clock.
+    const compute = () => store.is_active !== false;
     setStoreAlertsAllowed(compute());
     const id = window.setInterval(() => setStoreAlertsAllowed(compute()), 30_000);
     return () => window.clearInterval(id);
@@ -623,175 +619,129 @@ export default function StoreApp() {
                 </div>
               ) : (
                 <>
-            {notifPermission !== 'granted' && (
-              <div className="mb-4 flex items-center gap-3 p-3 rounded-xl bg-info/10 border border-info/20">
-                <Bell className="h-5 w-5 text-info shrink-0" />
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-heading font-semibold text-foreground">Ειδοποιήσεις</p>
-                  <p className="text-xs text-muted-foreground">Ενεργοποίησε για νέες παραγγελίες</p>
-                </div>
-                <Button size="sm" onClick={handleEnableNotifications} className="gradient-primary text-primary-foreground font-heading">
-                  Ενεργοποίηση
-                </Button>
-              </div>
-            )}
+            <StoreSoundCheck
+              notificationsOn={notifPermission === 'granted'}
+              onEnableNotifications={handleEnableNotifications}
+            />
             <AnnouncementsBanner audience="store_owners" />
-            <StoreOpennessToggle
-              scheduleOpen={isStoreOpenNow(store.opening_hours, store.holiday_dates, null)}
-              statusOverride={store.status_override}
-              openingHours={store.opening_hours}
-              holidayDates={store.holiday_dates}
-              isActive={store.is_active}
-              onChange={(override) => updateStore({ status_override: override }, store.id)}
-            />
-            <StoreDayClose
-              storeId={store.id}
-              onCloseStore={() => updateStore({ status_override: 'closed' }, store.id)}
-            />
-            <div className="mb-4 flex flex-wrap gap-2">
-              <Button size="sm" variant="outline" onClick={() => updateStore({ pause_until: new Date(Date.now() + 15 * 60 * 1000).toISOString() } as any, store.id)}>
-                Παύση 15λ
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => updateStore({ pause_until: new Date(Date.now() + 30 * 60 * 1000).toISOString() } as any, store.id)}>
-                Παύση 30λ
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => updateStore({ pause_until: new Date(Date.now() + 60 * 60 * 1000).toISOString() } as any, store.id)}>
-                Παύση 60λ
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => updateStore({ pause_until: null } as any, store.id)}>
-                Τέλος παύσης
-              </Button>
-            </div>
-            <Button
-              onClick={() => setActiveTab('external')}
-              className="w-full mb-4 h-12 gradient-primary text-primary-foreground font-heading gap-2 sm:hidden"
-            >
-              <PackagePlus className="h-4 w-4" />
-              Νέα Custom Order (eFood / Wolt / Box)
-            </Button>
-            <div className="hidden md:flex items-center justify-between mb-3 pt-1">
-              <h1 className="text-xl font-heading font-bold text-foreground tracking-tight">
-                {activeTab === 'orders' ? 'Live παραγγελίες' :
-                 activeTab === 'external' ? 'Εξωτερικές παραγγελίες' :
-                 activeTab === 'history' ? 'Ιστορικό παραγγελιών' :
-                 activeTab === 'menu' ? 'Κατάλογος' :
-                 activeTab === 'inventory' ? 'Απόθεμα' :
-                 activeTab === 'hours' ? 'Ωράριο' :
-                 activeTab === 'analytics' ? 'Στατιστικά' :
-                 activeTab === 'promos' ? 'Προσφορές' :
-                 activeTab === 'automation' ? 'Αυτοματισμοί' :
-                 activeTab === 'pnl' ? 'Κέρδη' :
-                 activeTab === 'settings' ? 'Ρυθμίσεις' : 'Κατάστημα'}
-              </h1>
-            </div>
             <Tabs value={activeTab} onValueChange={setActiveTab}>
-              <TabsList ref={tabsListRef} className={`w-full h-auto gap-1 flex overflow-x-auto sm:flex-wrap scrollbar-thin rounded-xl border border-border bg-muted/40 p-1 md:hidden ${activeTab === 'orders' ? 'mb-2' : 'mb-4'}`}>
-                <TabsTrigger value="orders" className="flex-1 min-w-[90px] font-heading rounded-lg relative">
-                  <ClipboardList className="h-4 w-4 mr-1.5" />
-                  Παραγγελίες
-                  {placedCount > 0 && (
-                    <Badge className="ml-1.5 h-5 min-w-5 px-1 text-[10px]">{placedCount}</Badge>
-                  )}
-                
-                  {todayStats.pending > 0 && (
-                    <span className="ml-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground">
-                      {todayStats.pending}
-                    </span>
-                  )}</TabsTrigger>
-                <TabsTrigger value="external" className="flex-1 min-w-[90px] font-heading rounded-lg">
-                  <PackagePlus className="h-4 w-4 mr-1.5" />
-                  External
-                </TabsTrigger>
-                <TabsTrigger value="history" className="flex-1 min-w-[90px] font-heading rounded-lg">
-                  <History className="h-4 w-4 mr-1.5" />
-                  Ιστορικό
-                </TabsTrigger>
-                <TabsTrigger value="menu" className="flex-1 min-w-[90px] font-heading rounded-lg">
-                  <UtensilsCrossed className="h-4 w-4 mr-1.5" />
-                  Μενού
-                </TabsTrigger>
-                {!isNStore && (
-                <TabsTrigger value="inventory" className="flex-1 min-w-[90px] font-heading rounded-lg">
-                  <Package className="h-4 w-4 mr-1.5" />
-                  Απόθεμα
-                </TabsTrigger>
-                )}
-                <TabsTrigger value="hours" className="flex-1 min-w-[90px] font-heading rounded-lg">
-                  <Clock className="h-4 w-4 mr-1.5" />
-                  Ώρες
-                </TabsTrigger>
-                {!isNStore && (
-                <TabsTrigger value="analytics" className="flex-1 min-w-[90px] font-heading rounded-lg">
-                  <BarChart3 className="h-4 w-4 mr-1.5" />
-                  Stats
-                </TabsTrigger>
-                )}
-                {!isNStore && (
-                <TabsTrigger value="promos" className="flex-1 min-w-[90px] font-heading rounded-lg">
-                  <Tag className="h-4 w-4 mr-1.5" />
-                  Προσφορές
-                </TabsTrigger>
-                )}
-                {!isNStore && (
-                <TabsTrigger value="automation" className="flex-1 min-w-[90px] font-heading rounded-lg">
-                  <Zap className="h-4 w-4 mr-1.5" />
-                  Auto
-                </TabsTrigger>
-                )}
-                {!isNStore && (
-                <TabsTrigger value="pnl" className="flex-1 min-w-[90px] font-heading rounded-lg">
-                  <ReceiptText className="h-4 w-4 mr-1.5" />
-                  Κέρδη
-                </TabsTrigger>
-                )}
-                <TabsTrigger value="settings" className="flex-1 min-w-[90px] font-heading rounded-lg">
-                  <Settings className="h-4 w-4 mr-1.5" />
-                  Ρυθμίσεις
-                </TabsTrigger>
-              </TabsList>
+              {/* Phones: the 3 things used all day + "More" for the rest */}
+              <div className="md:hidden mb-3 flex gap-1 rounded-xl border border-border bg-muted/40 p-1">
+                {[
+                  { id: 'orders', label: 'Παραγγελίες', icon: ClipboardList, badge: placedCount },
+                  { id: 'menu', label: 'Μενού', icon: UtensilsCrossed },
+                  { id: 'history', label: 'Ιστορικό', icon: History },
+                ].map((t) => {
+                  const Icon = t.icon;
+                  const active = activeTab === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setActiveTab(t.id)}
+                      className={`flex-1 flex flex-col items-center gap-0.5 rounded-lg py-2 text-xs font-heading font-semibold ${active ? 'bg-primary text-primary-foreground shadow-sm' : 'text-foreground/80'}`}
+                    >
+                      <span className="relative">
+                        <Icon className="h-5 w-5" />
+                        {t.badge ? (
+                          <span className="absolute -top-2 -right-3 h-4 min-w-4 px-1 rounded-full bg-destructive text-white text-[10px] leading-4 text-center">{t.badge}</span>
+                        ) : null}
+                      </span>
+                      {t.label}
+                    </button>
+                  );
+                })}
+                <Select
+                  value={['orders', 'menu', 'history'].includes(activeTab) ? '' : activeTab}
+                  onValueChange={(v) => setActiveTab(v)}
+                >
+                  <SelectTrigger className={`flex-1 h-auto flex-col gap-0.5 border-0 py-2 text-xs font-heading font-semibold shadow-none [&>svg:last-child]:hidden ${['orders', 'menu', 'history'].includes(activeTab) ? 'bg-transparent' : 'bg-primary text-primary-foreground'}`}>
+                    <MoreHorizontal className="h-5 w-5" />
+                    <span>Περισσότερα</span>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="hours">Ωράριο</SelectItem>
+                    <SelectItem value="external">Εξωτερικές παραγγελίες</SelectItem>
+                    {!isNStore && <SelectItem value="inventory">Απόθεμα</SelectItem>}
+                    {!isNStore && <SelectItem value="promos">Προσφορές</SelectItem>}
+                    {!isNStore && <SelectItem value="analytics">Στατιστικά</SelectItem>}
+                    {!isNStore && <SelectItem value="pnl">Κέρδη</SelectItem>}
+                    {!isNStore && <SelectItem value="automation">Αυτοματισμοί</SelectItem>}
+                    <SelectItem value="settings">Ρυθμίσεις & ήχος</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="hidden md:flex items-center justify-between mb-3 pt-1">
+                <h1 className="text-xl font-heading font-bold text-foreground tracking-tight">
+                  {activeTab === 'orders' ? 'Live παραγγελίες' :
+                   activeTab === 'external' ? 'Εξωτερικές παραγγελίες' :
+                   activeTab === 'history' ? 'Ιστορικό παραγγελιών' :
+                   activeTab === 'menu' ? 'Κατάλογος' :
+                   activeTab === 'inventory' ? 'Απόθεμα' :
+                   activeTab === 'hours' ? 'Ωράριο' :
+                   activeTab === 'analytics' ? 'Στατιστικά' :
+                   activeTab === 'promos' ? 'Προσφορές' :
+                   activeTab === 'automation' ? 'Αυτοματισμοί' :
+                   activeTab === 'pnl' ? 'Κέρδη' :
+                   activeTab === 'settings' ? 'Ρυθμίσεις' : 'Κατάστημα'}
+                </h1>
+              </div>
+              <TabsList className="hidden" />
 
-              
-            
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <p className="text-[11px] text-muted-foreground font-heading">
-                Ενημέρωση: {new Date(lastUpdated).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
-                <span className="mx-1.5">·</span>
-                <span className="text-muted-foreground/80">A = αποδοχή · Shift+F = κουζίνα</span>
-              </p>
-              <Button
-                type="button"
-                size="sm"
-                variant={kitchenFocus ? 'default' : 'outline'}
-                className="h-8 text-xs font-heading"
-                onClick={() => setKitchenFocus((v) => !v)}
-              >
-                {kitchenFocus ? 'Έξοδος κουζίνας' : 'Λειτουργία κουζίνας'}
-              </Button>
-            </div>
-{!online && (
-              <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs font-heading font-semibold text-destructive mb-2">
-                Χωρίς σύνδεση — οι παραγγελίες μπορεί να μην ενημερώνονται.
-              </div>
-            )}
-            <div className={`grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3 ${isNStore ? 'md:grid-cols-3' : ''}`}>
-              <div className={`rounded-xl border px-3 py-2 text-center ${isNStore ? 'border-violet-500/30 bg-violet-500/5' : 'border-border bg-card'}`}>
-                <p className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">Νέες</p>
-                <p className="text-lg font-extrabold tabular-nums text-foreground">{todayStats.pending}</p>
-              </div>
-              <div className={`rounded-xl border px-3 py-2 text-center ${isNStore ? 'border-violet-500/30 bg-violet-500/5' : 'border-border bg-card'}`}>
-                <p className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">Σε εξέλιξη</p>
-                <p className="text-lg font-extrabold tabular-nums text-foreground">{todayStats.active}</p>
-              </div>
-              <div className={`rounded-xl border px-3 py-2 text-center ${isNStore ? 'border-violet-500/30 bg-violet-500/5' : 'border-border bg-card'}`}>
-                <p className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">Έτοιμες</p>
-                <p className="text-lg font-extrabold tabular-nums text-foreground">{todayStats.ready}</p>
-              </div>
-              <div className={`rounded-xl border px-3 py-2 text-center ${isNStore ? 'border-violet-500/30 bg-violet-500/5' : 'border-border bg-card'}`}>
-                <p className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">Τζίρος (live)</p>
-                <p className="text-lg font-extrabold tabular-nums text-foreground">{formatEuro(todayStats.revenue)}</p>
-              </div>
-            </div>
-<TabsContent value="orders">
+              <TabsContent value="orders" className="mt-0">
+                {!online && (
+                  <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm font-heading font-semibold text-destructive mb-3">
+                    Χωρίς σύνδεση — οι παραγγελίες μπορεί να μην ενημερώνονται.
+                  </div>
+                )}
+                <StoreOpennessToggle
+                  scheduleOpen={isStoreOpenNow(store.opening_hours, store.holiday_dates, null)}
+                  statusOverride={store.status_override}
+                  openingHours={store.opening_hours}
+                  holidayDates={store.holiday_dates}
+                  isActive={store.is_active}
+                  onChange={(override) => updateStore({ status_override: override }, store.id)}
+                />
+                <div className="mb-3 flex items-center gap-2">
+                  <Select
+                    value=""
+                    onValueChange={(v) =>
+                      updateStore(
+                        { pause_until: v === 'end' ? null : new Date(Date.now() + Number(v) * 60 * 1000).toISOString() } as any,
+                        store.id,
+                      )
+                    }
+                  >
+                    <SelectTrigger className="h-10 flex-1 font-heading">
+                      <span className="flex items-center gap-2"><PauseCircle className="h-4 w-4" />Παύση παραγγελιών</span>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="15">Για 15 λεπτά</SelectItem>
+                      <SelectItem value="30">Για 30 λεπτά</SelectItem>
+                      <SelectItem value="60">Για 1 ώρα</SelectItem>
+                      <SelectItem value="end">Τέλος παύσης</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Button
+                    variant={kitchenFocus ? 'default' : 'outline'}
+                    className="h-10 font-heading hidden md:inline-flex"
+                    onClick={() => setKitchenFocus((v) => !v)}
+                  >
+                    {kitchenFocus ? 'Έξοδος κουζίνας' : 'Λειτουργία κουζίνας'}
+                  </Button>
+                </div>
+                <div className={`grid grid-cols-3 gap-2 mb-3`}>
+                  {[
+                    { label: 'Νέες', value: todayStats.pending, hot: todayStats.pending > 0 },
+                    { label: 'Σε εξέλιξη', value: todayStats.active },
+                    { label: 'Έτοιμες', value: todayStats.ready },
+                  ].map((t) => (
+                    <div key={t.label} className={`rounded-xl border px-3 py-2 text-center ${t.hot ? 'border-primary bg-primary/10' : isNStore ? 'border-violet-500/30 bg-violet-500/5' : 'border-border bg-card'}`}>
+                      <p className="text-[11px] text-muted-foreground font-semibold">{t.label}</p>
+                      <p className="text-2xl font-extrabold tabular-nums text-foreground">{t.value}</p>
+                    </div>
+                  ))}
+                </div>
                 {loading ? (
                   <div className="text-center py-16">
                     <div className="h-8 w-8 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-3" />
@@ -806,6 +756,16 @@ export default function StoreApp() {
                     pendingIds={pendingIds}
                   />
                 )}
+                <div className="mt-4 space-y-3">
+                  <StoreDayClose
+                    storeId={store.id}
+                    onCloseStore={() => updateStore({ status_override: 'closed' }, store.id)}
+                  />
+                  <p className="text-[11px] text-muted-foreground font-heading text-center">
+                    Τζίρος ημέρας {formatEuro(todayStats.revenue)} · Ενημέρωση {new Date(lastUpdated).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit' })}
+                    <span className="hidden md:inline"> · A = αποδοχή · Shift+F = κουζίνα</span>
+                  </p>
+                </div>
               </TabsContent>
 
               <TabsContent value="external">
