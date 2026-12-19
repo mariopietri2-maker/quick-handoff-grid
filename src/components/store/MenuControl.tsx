@@ -345,11 +345,6 @@ export function MenuControl({ storeId }: MenuControlProps) {
                         )}
                         {!item.is_available && (
                           <span className="text-[10px] font-bold text-destructive">Εξαντλήθηκε σήμερα</span>
-                        )}{false && (
-                          <Badge variant="destructive" className="text-xs">
-                            <X className="h-3 w-3 mr-1" />
-                            Εξαντλήθηκε
-                          </Badge>
                         )}
                       </div>
                       <span className="text-sm text-muted-foreground">€{Number(item.price).toFixed(2)}</span>
