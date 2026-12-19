@@ -80,10 +80,18 @@ Deno.serve(async (req) => {
 
       const all = (tokens ?? []) as TokenRow[];
       // Browser subscriptions (store website / PWA) go via Web Push; the rest via FCM.
-      const webSubs = all.filter((t) => t.platform === "web");
-      const list = all.filter((t) => t.platform !== "web");
-
       let webOk = false;
+      const webSubs = all.filter((t) => t.platform === "web");
+      const iosTokens = all.filter((t) => t.platform === "ios");
+      const list = all.filter((t) => t.platform !== "web" && t.platform !== "ios");
+
+      // iPhones: straight to Apple (APNs). Counts as delivered like a web push.
+      for (const t of iosTokens) {
+        const r = await sendApns(t.token, row);
+        if (r === "ok") webOk = true;
+        else if (r === "gone") await admin.from("push_tokens").delete().eq("token", t.token);
+      }
+
       for (const w of webSubs) {
         const r = await sendWebPush(w.token, row);
         if (r === "ok") webOk = true;
@@ -543,6 +551,69 @@ async function sendWebPush(token: string, row: OutboxRow): Promise<"ok" | "gone"
     const code = (e as { statusCode?: number })?.statusCode;
     if (code === 404 || code === 410) return "gone";
     console.warn("web push failed", code, e instanceof Error ? e.message : e);
+    return "fail";
+  }
+}
+
+/**
+ * Apple Push (token auth, .p8 key). Secrets: APNS_KEY_ID, APNS_TEAM_ID, APNS_KEY_P8
+ * (contents of AuthKey_XXXX.p8), APNS_BUNDLE_ID (default gr.fresh2go.customer),
+ * APNS_SANDBOX=1 only for Xcode debug builds. Without secrets: skipped.
+ */
+let apnsJwt: { token: string; at: number } | null = null;
+async function apnsToken(): Promise<string | null> {
+  const keyId = Deno.env.get("APNS_KEY_ID");
+  const teamId = Deno.env.get("APNS_TEAM_ID");
+  const p8 = Deno.env.get("APNS_KEY_P8");
+  if (!keyId || !teamId || !p8) return null;
+  const now = Math.floor(Date.now() / 1000);
+  if (apnsJwt && now - apnsJwt.at < 50 * 60) return apnsJwt.token;
+  const header = b64url(JSON.stringify({ alg: "ES256", kid: keyId }));
+  const claims = b64url(JSON.stringify({ iss: teamId, iat: now }));
+  const der = Uint8Array.from(
+    atob(p8.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "")),
+    (c) => c.charCodeAt(0),
+  );
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(`${header}.${claims}`));
+  apnsJwt = { token: `${header}.${claims}.${b64url(sig)}`, at: now };
+  return apnsJwt.token;
+}
+
+async function sendApns(deviceToken: string, row: OutboxRow): Promise<"ok" | "gone" | "fail"> {
+  let jwt: string | null;
+  try {
+    jwt = await apnsToken();
+  } catch (e) {
+    console.warn("APNs key error", e instanceof Error ? e.message : e);
+    return "fail";
+  }
+  if (!jwt) return "fail";
+  const host = Deno.env.get("APNS_SANDBOX") === "1" ? "api.sandbox.push.apple.com" : "api.push.apple.com";
+  const topic = Deno.env.get("APNS_BUNDLE_ID") || "gr.fresh2go.customer";
+  const data = row.data ?? {};
+  try {
+    const res = await fetch(`https://${host}/3/device/${deviceToken}`, {
+      method: "POST",
+      headers: {
+        authorization: `bearer ${jwt}`,
+        "apns-topic": topic,
+        "apns-push-type": "alert",
+        "apns-priority": "10",
+        ...(typeof data.order_id === "string" ? { "apns-collapse-id": `order-${data.order_id}`.slice(0, 64) } : {}),
+      },
+      body: JSON.stringify({
+        aps: { alert: { title: row.title, body: row.body }, sound: "default" },
+        ...flattenData(row.data),
+      }),
+    });
+    if (res.ok) return "ok";
+    const reason = await res.text();
+    if (res.status === 410 || /BadDeviceToken|Unregistered/.test(reason)) return "gone";
+    console.warn("APNs send failed", res.status, reason);
+    return "fail";
+  } catch (e) {
+    console.warn("APNs error", e instanceof Error ? e.message : e);
     return "fail";
   }
 }

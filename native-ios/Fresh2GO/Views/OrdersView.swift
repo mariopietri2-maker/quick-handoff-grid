@@ -70,6 +70,9 @@ struct OrderCard: View {
 struct ProfileView: View {
     @EnvironmentObject var model: AppModel
     @State private var confirmSignOut = false
+    @State private var confirmDelete = false
+    @State private var deleting = false
+    @State private var deleteMessage: String?
 
     var body: some View {
         List {
@@ -80,17 +83,49 @@ struct ProfileView: View {
                 Label(model.address.isEmpty ? "Χωρίς διεύθυνση" : model.address, systemImage: "mappin")
             }
             Section("Βοήθεια") {
+                Link(destination: URL(string: "mailto:\(AppConfig.supportEmail)")!) {
+                    Label(AppConfig.supportEmail, systemImage: "questionmark.bubble")
+                }
                 Link(destination: URL(string: "https://fresh2go.gr")!) {
                     Label("fresh2go.gr", systemImage: "safari")
                 }
+                Link(destination: AppConfig.privacyURL) { Label("Πολιτική απορρήτου", systemImage: "hand.raised") }
+                Link(destination: AppConfig.termsURL) { Label("Όροι χρήσης", systemImage: "doc.text") }
             }
             Section {
                 Button("Αποσύνδεση", role: .destructive) { confirmSignOut = true }
+            }
+            Section {
+                Button(role: .destructive) { confirmDelete = true } label: {
+                    HStack {
+                        Text("Διαγραφή λογαριασμού")
+                        if deleting { Spacer(); ProgressView() }
+                    }
+                }
+                .disabled(deleting)
+            } footer: {
+                Text("Διαγράφονται μόνιμα ο λογαριασμός και τα προσωπικά σου στοιχεία. Οι παλιές παραγγελίες κρατούνται ανώνυμα για λογιστικούς λόγους.")
             }
         }
         .navigationTitle("Προφίλ")
         .confirmationDialog("Αποσύνδεση;", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Αποσύνδεση", role: .destructive) { Task { await model.signOut() } }
+        }
+        .confirmationDialog("Οριστική διαγραφή λογαριασμού;", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Διαγραφή", role: .destructive) {
+                Task {
+                    deleting = true
+                    deleteMessage = await model.deleteAccount()
+                    deleting = false
+                }
+            }
+        } message: {
+            Text("Αυτό δεν αναιρείται.")
+        }
+        .alert("Διαγραφή λογαριασμού", isPresented: Binding(get: { deleteMessage != nil }, set: { if !$0 { deleteMessage = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(deleteMessage ?? "")
         }
     }
 }

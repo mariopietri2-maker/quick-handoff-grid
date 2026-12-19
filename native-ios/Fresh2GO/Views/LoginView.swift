@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct LoginView: View {
+    var asSheet = false
+    @Environment(\.dismiss) private var dismiss
+    @State private var showReset = false
     @State private var signUp = false
     @State private var email = ""
     @State private var password = ""
@@ -11,6 +14,18 @@ struct LoginView: View {
     @State private var info: String?
 
     var body: some View {
+        NavigationStack {
+            content
+                .toolbar {
+                    if asSheet {
+                        ToolbarItem(placement: .cancellationAction) { Button("Κλείσιμο") { dismiss() } }
+                    }
+                }
+                .navigationDestination(isPresented: $showReset) { ForgotPasswordView(email: email) }
+        }
+    }
+
+    private var content: some View {
         ScrollView {
             VStack(spacing: 18) {
                 VStack(spacing: 6) {
@@ -22,7 +37,7 @@ struct LoginView: View {
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                 }
-                .padding(.top, 48)
+                .padding(.top, asSheet ? 12 : 48)
 
                 Picker("", selection: $signUp) {
                     Text("Σύνδεση").tag(false)
@@ -42,6 +57,12 @@ struct LoginView: View {
                         .background(Color.white, in: RoundedRectangle(cornerRadius: 14))
                 }
 
+                if !signUp {
+                    Button("Ξέχασες τον κωδικό;") { showReset = true }
+                        .font(.footnote.bold())
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
+
                 if let error { Text(error).foregroundStyle(.red).font(.footnote) }
                 if let info { Text(info).foregroundStyle(Brand.orangeDark).font(.footnote) }
 
@@ -58,6 +79,18 @@ struct LoginView: View {
                 .foregroundStyle(.white)
                 .disabled(busy || email.isEmpty || password.count < 6 || (signUp && (fullName.isEmpty || phone.isEmpty)))
                 .opacity(busy ? 0.7 : 1)
+
+                VStack(spacing: 6) {
+                    Text("Συνεχίζοντας αποδέχεσαι τους όρους χρήσης και την πολιτική απορρήτου.")
+                        .multilineTextAlignment(.center)
+                    HStack(spacing: 18) {
+                        Link("Όροι χρήσης", destination: AppConfig.termsURL)
+                        Link("Απόρρητο", destination: AppConfig.privacyURL)
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.top, 6)
             }
             .padding(24)
         }

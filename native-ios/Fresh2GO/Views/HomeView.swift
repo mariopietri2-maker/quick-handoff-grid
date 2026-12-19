@@ -4,6 +4,7 @@ struct HomeView: View {
     @EnvironmentObject var model: AppModel
     @State private var showAddress = false
     @State private var showCart = false
+    @State private var autoStore: Store?   // CI screenshots only (-f2gScreen store)
 
     var body: some View {
         ScrollView {
@@ -42,6 +43,12 @@ struct HomeView: View {
         .background(Brand.cream.ignoresSafeArea())
         .navigationTitle("Fresh2GO")
         .navigationDestination(for: Store.self) { StoreView(store: $0) }
+        .navigationDestination(isPresented: Binding(get: { autoStore != nil }, set: { if !$0 { autoStore = nil } })) {
+            if let s = autoStore { StoreView(store: s) }
+        }
+        .onChange(of: model.stores.count) { _ in
+            if model.screenshotScreen == "store", autoStore == nil, let first = model.stores.first { autoStore = first }
+        }
         .refreshable { await model.refreshStores() }
         .overlay(alignment: .bottom) {
             if model.cartCount > 0 { CartBar { showCart = true } }

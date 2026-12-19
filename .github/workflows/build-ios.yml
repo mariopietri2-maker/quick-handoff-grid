@@ -45,6 +45,34 @@ jobs:
         working-directory: native-ios
         run: grep -n "error:" xcodebuild.log | head -60 || true
 
+      - name: App Store screenshots (iPhone 6.9")
+        id: shots
+        continue-on-error: true
+        working-directory: native-ios
+        run: |
+          set -e
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for r in d.values() for x in r if x['name'] in ('iPhone 16 Pro Max','iPhone 15 Pro Max')))")
+          echo "Simulator $UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularMode active --cellularBars 4 --wifiBars 3 || true
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/Fresh2GO.app
+          mkdir -p screenshots
+          shot() { xcrun simctl terminate "$UDID" gr.fresh2go.customer 2>/dev/null || true
+                   xcrun simctl launch "$UDID" gr.fresh2go.customer "$@" >/dev/null
+                   sleep 18; }
+          shot;                     xcrun simctl io "$UDID" screenshot screenshots/01-home.png
+          shot -f2gScreen store;    xcrun simctl io "$UDID" screenshot screenshots/02-store.png
+          ls -la screenshots
+
+      - name: Upload screenshots
+        if: steps.shots.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Fresh2GO-screenshots
+          path: native-ios/screenshots
+          retention-days: 30
+
       - name: Upload simulator app
         if: success()
         uses: actions/upload-artifact@v4
