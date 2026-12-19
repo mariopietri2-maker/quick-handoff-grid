@@ -87,6 +87,10 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             isDebuggable = false
+            // Ship native debug symbols inside the AAB so Play Console can
+            // read native crashes/ANRs (clears the "native code without
+            // debug symbols" warning on upload).
+            ndk { debugSymbolLevel = "SYMBOL_TABLE" }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
