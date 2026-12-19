@@ -262,6 +262,7 @@ fun CustomerShell(
     onToggleOrderDetail: (String?) -> Unit = {},
     onRefresh: () -> Unit,
     onSignOut: () -> Unit,
+    onDeleteAccount: () -> Unit = {},
     onSearch: (String) -> Unit = {},
     onUseLocation: () -> Unit = {},
     onGeocode: (String) -> Unit = {},
@@ -509,7 +510,7 @@ fun CustomerShell(
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             if (state.selectedStore != null) {
-                MenuScreen(
+                CleanMenuScreen(
                     state = state,
                     onBack = onCloseStore,
                     onAdd = onAddToCart,
@@ -518,18 +519,12 @@ fun CustomerShell(
                     onToggleFavorite = { onToggleFavorite(state.selectedStore!!.id) },
                 )
             } else when (state.tab) {
-                CustomerTab.Home -> HomeTab(
-                    state, onOpenStore, onOpenStoreHighlight, onSearch,
-                    onRefresh = onRefresh,
-                    browseMode = false,
-                    onSpinWheel = onSpinWheel,
-                    onOpenCard = onOpenCard,
-                    onToggleAdmin = { onToggleAdmin(true) },
+                CustomerTab.Home -> CleanHomeTab(
+                    state = state,
+                    onOpenStore = onOpenStore,
                     onEditAddress = { addressOpen = true; onClearSuggestions() },
-                    onUseLocation = onUseLocation,
-                    onTab = onTab,
+                    onRefresh = onRefresh,
                     onOpenCart = { onToggleCart(true) },
-                    onToggleFavorite = onToggleFavorite,
                 )
                 CustomerTab.Browse -> BrowseTab(
                     state = state,
@@ -564,7 +559,7 @@ fun CustomerShell(
                     onGoHome = { onTab(CustomerTab.Home) },
                     onReorderOrder = onReorderOrder,
                 )
-                CustomerTab.Profile -> ProfileTab(state, onSaveProfile, onSignOut, onOpenSupport, onOpenPayments = onOpenPayments, onBackToHome = { onTab(CustomerTab.Home) })
+                CustomerTab.Profile -> ProfileTab(state, onSaveProfile, onSignOut, onOpenSupport, onOpenPayments = onOpenPayments, onBackToHome = { onTab(CustomerTab.Home) }, onDeleteAccount = onDeleteAccount)
             }
         }
     }
@@ -4548,7 +4543,22 @@ private fun ProfileTab(
     onOpenSupport: () -> Unit = {},
     onOpenPayments: () -> Unit = {},
     onBackToHome: () -> Unit = {},
+    onDeleteAccount: () -> Unit = {},
 ) {
+    var confirmDelete by remember { mutableStateOf(false) }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Οριστική διαγραφή λογαριασμού;") },
+            text = { Text("Διαγράφονται μόνιμα ο λογαριασμός και τα προσωπικά σου στοιχεία. Οι παλιές παραγγελίες κρατούνται ανώνυμα για λογιστικούς λόγους. Αυτό δεν αναιρείται.") },
+            confirmButton = {
+                TextButton(onClick = { confirmDelete = false; onDeleteAccount() }) {
+                    Text("Διαγραφή", color = FreshRose, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Άκυρο") } },
+        )
+    }
     var fullName by remember(state.profile?.full_name) {
         mutableStateOf(state.profile?.full_name ?: "")
     }
@@ -4794,6 +4804,14 @@ private fun ProfileTab(
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.fillMaxWidth(),
         )
+        Spacer(Modifier.height(12.dp))
+        TextButton(
+            onClick = { confirmDelete = true },
+            enabled = !state.busy,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("Διαγραφή λογαριασμού", color = FreshRose)
+        }
         Spacer(Modifier.height(20.dp))
         Text(
             "Fresh2GO · v${com.freshdelivery.nativecustomer.BuildConfig.VERSION_NAME}",
@@ -5152,7 +5170,7 @@ private fun ReviewStarsRow(onSubmit: (Int, String) -> Unit) {
 
 
 @Composable
-private fun StoreInfoSheet(
+internal fun StoreInfoSheet(
     store: com.freshdelivery.nativecustomer.data.StoreRow,
     rating: StoreRating?,
     onClose: () -> Unit,

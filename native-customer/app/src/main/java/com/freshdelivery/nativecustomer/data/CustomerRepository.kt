@@ -405,6 +405,11 @@ class CustomerRepository(
     }
 
 
+    /** Deletes the signed-in customer's account and personal data (Google Play requirement). */
+    suspend fun deleteAccount() {
+        client.functions.invoke(function = "delete-account", body = buildJsonObject { })
+    }
+
     suspend fun requestPasswordReset(email: String): String {
         val raw = client.functions.invoke(
             function = "request-password-reset",

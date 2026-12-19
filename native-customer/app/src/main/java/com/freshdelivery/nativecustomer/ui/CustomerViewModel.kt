@@ -853,7 +853,28 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         sessionPrefs().edit().remove("last_user_id").apply()
     }
 
-        fun signOut() {
+        fun deleteAccount() {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(busy = true, error = null)
+            val failure = runCatching { repo.deleteAccount() }.exceptionOrNull()
+            if (failure == null) {
+                signOut(info = "Ο λογαριασμός σου διαγράφηκε.")
+                return@launch
+            }
+            val raw = (failure.message ?: "") + " " + failure.toString()
+            val msg = when {
+                raw.contains("active_order") -> "Έχεις παραγγελία σε εξέλιξη. Δοκίμασε ξανά όταν ολοκληρωθεί."
+                raw.contains("staff_account") || raw.contains("store_owner") ->
+                    "Αυτός ο λογαριασμός ανήκει σε κατάστημα ή συνεργάτη — επικοινώνησε με την υποστήριξη."
+                else -> "Δεν ήταν δυνατή η διαγραφή. Δοκίμασε ξανά ή γράψε στο support@fresh2go.gr."
+            }
+            _state.value = _state.value.copy(busy = false, error = msg)
+        }
+    }
+
+        fun signOut() = signOut(info = "Αποσυνδέθηκες.")
+
+        private fun signOut(info: String) {
         viewModelScope.launch {
             clearSessionPrefs()
             runCatching { repo.signOut() }
@@ -875,7 +896,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                 gameActive = gameActive,
                 cards = cards,
                 gameShow = rollDailyGameShow(),
-                info = "Αποσυνδέθηκες.",
+                info = info,
             )
         }
     }
