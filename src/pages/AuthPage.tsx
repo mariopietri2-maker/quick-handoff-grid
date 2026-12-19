@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { customerHomePath } from '@/lib/customer-home';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
@@ -31,7 +32,7 @@ function roleHome(opts: {
   if (opts.role === 'store' || opts.isStore || opts.flavor === 'store') return '/store';
   if (opts.flavor === 'driver') return '/driver';
   if (opts.flavor === 'customer') return '/order';
-  return opts.nextPath || '/order';
+  return opts.nextPath || customerHomePath();
 }
 
 function authRedirectUrl() {
@@ -77,7 +78,7 @@ export default function AuthPage() {
       const q = new URLSearchParams(window.location.search).get('next');
       if (q && q.startsWith('/') && !q.startsWith('//')) return q;
     } catch { /* noop */ }
-    return isDriverShell ? '/driver' : isStoreShell ? '/store' : '/order';
+    return isDriverShell ? '/driver' : isStoreShell ? '/store' : customerHomePath();
   })();
 
   const driverIntent = (() => {
@@ -382,7 +383,7 @@ export default function AuthPage() {
         {flavor === 'shared' ? (
           <button
             type="button"
-            onClick={() => navigate(isStoreShell ? '/store' : '/order')}
+            onClick={() => navigate(isStoreShell ? '/store' : customerHomePath())}
             className="text-sm font-semibold text-[hsl(220,10%,70%)] hover:text-white px-2 py-1"
           >
             ← Πίσω
@@ -535,7 +536,7 @@ export default function AuthPage() {
                 )}
                 <Button type="submit" className="w-full" disabled={submitting || (isSignup && (!acceptTerms || !acceptPrivacy))}>{submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : isLogin ? 'Σύνδεση' : 'Εγγραφή'}</Button>
                 {flavor === 'shared' && (
-                  <button type="button" className="w-full text-sm text-[hsl(220,10%,55%)]" onClick={() => navigate('/order')}>Συνέχεια χωρίς λογαριασμό</button>
+                  <button type="button" className="w-full text-sm text-[hsl(220,10%,55%)]" onClick={() => navigate(customerHomePath())}>Συνέχεια χωρίς λογαριασμό</button>
                 )}
               </form>
             )}

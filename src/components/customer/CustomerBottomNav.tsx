@@ -1,4 +1,5 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { customerHomePath } from '@/lib/customer-home';
 import { Home, Search, ClipboardList, CircleUser } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useT } from '@/lib/i18n';
@@ -101,7 +102,7 @@ export default function CustomerBottomNav() {
                 if (location.hash) navigate('/order', { replace: true });
                 window.dispatchEvent(new CustomEvent('customer:focus-home'));
               } else {
-                navigate('/order');
+                navigate(customerHomePath());
               }
             }}
           >

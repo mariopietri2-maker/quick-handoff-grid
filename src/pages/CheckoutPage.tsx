@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, Suspense, lazy, useRef} from 'react';
+import { customerHomePath } from '@/lib/customer-home';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Minus, Plus, Trash2, MapPin, ShoppingBag, Tag, CheckCircle2, X, Banknote, CreditCard } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -568,7 +569,7 @@ export default function CheckoutPage() {
           noindex
         />
         <header className="bg-card border-b border-border px-4 py-3 flex items-center gap-3 sticky top-0 z-50">
-          <button onClick={() => navigate('/order')} aria-label="Επιστροφή στα εστιατόρια" className="h-10 w-10 rounded-full bg-muted flex items-center justify-center">
+          <button onClick={() => navigate(customerHomePath())} aria-label="Επιστροφή στα εστιατόρια" className="h-10 w-10 rounded-full bg-muted flex items-center justify-center">
             <ArrowLeft className="h-5 w-5 text-foreground" />
           </button>
           <h1 className="font-heading font-bold text-lg text-foreground">Το Καλάθι σας</h1>
@@ -577,7 +578,7 @@ export default function CheckoutPage() {
           <ShoppingBag className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
           <p className="font-heading text-xl text-foreground">Το καλάθι σας είναι άδειο</p>
           <p className="text-sm text-muted-foreground mt-1">Περιηγηθείτε σε εστιατόρια και προσθέστε προϊόντα</p>
-          <Button onClick={() => navigate('/order')} className="mt-6 bg-[hsl(var(--c-text))] text-[hsl(var(--c-bg))] font-heading">
+          <Button onClick={() => navigate(customerHomePath())} className="mt-6 bg-[hsl(var(--c-text))] text-[hsl(var(--c-bg))] font-heading">
             Περιήγηση Εστιατορίων
           </Button>
         </div>

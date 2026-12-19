@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo, useCallback, memo } from 'react';
+import { customerHomePath } from '@/lib/customer-home';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -452,7 +453,7 @@ export default function RestaurantPage() {
         <p className="c-muted font-heading font-semibold">Το εστιατόριο δεν βρέθηκε</p>
         <button
           type="button"
-          onClick={() => navigate('/order')}
+          onClick={() => navigate(customerHomePath())}
           className="text-sm font-bold c-accent underline"
         >
           Πίσω στα εστιατόρια
@@ -493,7 +494,7 @@ export default function RestaurantPage() {
         <div className="max-w-6xl mx-auto px-4 py-3 flex items-center gap-3">
           <button
             type="button"
-            onClick={() => navigate('/order')}
+            onClick={() => navigate(customerHomePath())}
             aria-label="Επιστροφή στη λίστα εστιατορίων"
             className="h-9 w-9 rounded-full bg-[hsl(var(--c-surface-muted))] flex items-center justify-center flex-shrink-0 active:scale-95 transition-transform"
           >
@@ -534,7 +535,7 @@ export default function RestaurantPage() {
         </div>
         <button
           type="button"
-          onClick={() => navigate('/order')}
+          onClick={() => navigate(customerHomePath())}
           aria-label="Επιστροφή στη λίστα εστιατορίων"
           className="absolute top-4 left-4 h-10 w-10 rounded-full bg-[hsl(var(--c-surface)/0.92)] backdrop-blur-sm flex items-center justify-center shadow-md active:scale-95 transition-transform"
         >

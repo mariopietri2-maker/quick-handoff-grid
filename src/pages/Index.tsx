@@ -27,6 +27,14 @@ const Index = () => {
   const navigate = useNavigate();
   const { user, isAdmin, isSupport } = useAuth();
   const [stores, setStores] = useState<PublicStore[]>([]);
+  const scrollToStores = () =>
+    document.getElementById('stores')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  // Coming back from a store page lands on /#stores: show the store list.
+  useEffect(() => {
+    if (window.location.hash !== '#stores' || stores.length === 0) return;
+    requestAnimationFrame(() => document.getElementById('stores')?.scrollIntoView({ block: 'start' }));
+  }, [stores.length]);
 
   useEffect(() => {
     (async () => {
@@ -68,7 +76,7 @@ const Index = () => {
           <button type="button" onClick={() => navigate(user ? '/orders' : '/auth')} className="px-2 py-2 font-semibold hover:text-[#C2410C]">
             {user ? 'Οι παραγγελίες μου' : 'Σύνδεση'}
           </button>
-          <button type="button" onClick={() => navigate('/order')} className={`${pill} px-5 py-2.5 text-white hover:bg-[#C2410C]`} style={{ background: ORANGE }}>
+          <button type="button" onClick={scrollToStores} className={`${pill} px-5 py-2.5 text-white hover:bg-[#C2410C]`} style={{ background: ORANGE }}>
             Παράγγειλε
           </button>
         </nav>
@@ -85,7 +93,7 @@ const Index = () => {
             {storesSentence} Πλήρωσε με μετρητά ή κάρτα και δες σε ποιο στάδιο είναι η παραγγελία σου.
           </p>
           <div className="flex flex-wrap gap-3">
-            <button type="button" onClick={() => navigate('/order')} className={`${pill} px-7 py-4 text-lg text-white hover:bg-[#C2410C]`} style={{ background: ORANGE }}>
+            <button type="button" onClick={scrollToStores} className={`${pill} px-7 py-4 text-lg text-white hover:bg-[#C2410C]`} style={{ background: ORANGE }}>
               Δες τα καταστήματα
             </button>
             <a href="#app" className={`${pill} px-6 py-4 text-lg bg-white border-[1.5px] hover:border-[#EA580C]`} style={{ borderColor: '#E7DCCD', color: INK }}>
