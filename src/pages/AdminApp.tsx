@@ -60,6 +60,7 @@ const CustomerAppCustomization = lazy(() => import('@/components/admin/CustomerA
 const AdminPromoCodes = lazy(() => import('@/components/admin/AdminPromoCodes'));
 const AdminStoreApplications = lazy(() => import('@/components/admin/AdminStoreApplications'));
 const AdminFeedback = lazy(() => import('@/components/admin/AdminFeedback'));
+const LiveChatConsole = lazy(() => import('@/components/support/LiveChatConsole').then((m) => ({ default: m.LiveChatConsole })));
 const AiHeroCardsAdmin = lazy(() => import('@/components/admin/AiHeroCardsAdmin'));
 const AdminStoreAppearance = lazy(() => import('@/components/admin/AdminStoreAppearance'));
 const AdminStorePhotos = lazy(() => import('@/components/admin/AdminStorePhotos'));
@@ -558,6 +559,12 @@ export default function AdminApp() {
         return <AdminStoreApplications />;
       case 'customer_feedback':
         return <AdminFeedback />;
+      case 'live_chat':
+        return (
+          <div className="h-[calc(100dvh-10rem)] min-h-[480px]">
+            <LiveChatConsole />
+          </div>
+        );
       case 'platform_cost':
         return <PlatformCostPanel onNavigate={setActiveSection} />;
       case 'ops_assistant':

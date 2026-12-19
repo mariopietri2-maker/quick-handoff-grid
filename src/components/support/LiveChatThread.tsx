@@ -29,16 +29,22 @@ const ROLE_LABELS: Record<string, string> = {
   bot: 'Βοηθός',
 };
 
-const TOPIC_LABELS: Record<string, string> = {
-  late_delivery: 'Καθυστέρηση',
-  missing_items: 'Λείπουν',
-  wrong_order: 'Λάθος',
+export const TOPIC_LABELS: Record<string, string> = {
+  late_delivery: 'Αργεί η παραγγελία',
+  missing_items: 'Λείπει προϊόν',
+  wrong_order: 'Λάθος προϊόν',
+  quality: 'Πρόβλημα με το φαγητό',
+  refund: 'Χρέωση / επιστροφή',
+  cancel_order: 'Θέλει ακύρωση',
   address_issue: 'Διεύθυνση',
   driver_issue: 'Οδηγός',
-  refund: 'Επιστροφή',
-  payment: 'Πληρωμή',
+  payment: 'Πληρωμή / κάρτα',
+  account: 'Λογαριασμός',
   app_issue: 'Εφαρμογή',
+  other: 'Άλλο',
 };
+
+type CannedReply = { id: string; label: string; body: string };
 
 interface LiveChatThreadProps {
   /** Exactly one of driverId / customerId / storeId identifies the channel. */
@@ -75,6 +81,18 @@ export function LiveChatThread({
   const [sessionClosed, setSessionClosed] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const sendingRef = useRef(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const isStaff = viewerRole === 'admin' || viewerRole === 'support';
+  const [canned, setCanned] = useState<CannedReply[]>([]);
+  useEffect(() => {
+    if (!isStaff) return;
+    void (supabase as any)
+      .from('canned_replies')
+      .select('id, label, body')
+      .order('sort_order', { ascending: true })
+      .limit(20)
+      .then(({ data }: { data: CannedReply[] | null }) => setCanned(data ?? []));
+  }, [isStaff]);
 
   const participantId = driverId ?? customerId ?? storeId;
   const topic = messages.find((m) => m.topic)?.topic ?? null;
@@ -305,8 +323,25 @@ export function LiveChatThread({
           )}
         </div>
       ) : (
-        <div className="shrink-0 border-t bg-card p-2 flex items-center gap-2">
+        <div className="shrink-0 border-t bg-card">
+        {isStaff && canned.length > 0 && (
+          <div className="flex gap-1.5 overflow-x-auto px-2 pt-2 scrollbar-thin">
+            {canned.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                title={c.body}
+                onClick={() => { setText(c.body); inputRef.current?.focus(); }}
+                className="shrink-0 rounded-full border border-border bg-muted/40 px-2.5 py-1 text-[11px] font-semibold hover:bg-muted"
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="p-2 flex items-center gap-2">
           <Input
+            ref={inputRef}
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
@@ -321,6 +356,7 @@ export function LiveChatThread({
           <Button size="icon" onClick={() => void send()} disabled={sending || !text.trim()} className="h-10 w-10 shrink-0">
             <Send className="h-4 w-4" />
           </Button>
+        </div>
         </div>
       )}
     </div>
