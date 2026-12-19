@@ -294,7 +294,6 @@ export default function StoreApp() {
 
   const loading = storeLoading || ordersLoading;
   const placedCount = orders.filter((o) => o.status === 'placed').length;
-  const tabsListRef = useRef<HTMLDivElement>(null);
 
   /** Bell doubles as the new-orders indicator: tap jumps to orders.
    *  If OS notifications aren't enabled yet, the same tap enables them. */
@@ -730,18 +729,6 @@ export default function StoreApp() {
                     {kitchenFocus ? 'Έξοδος κουζίνας' : 'Λειτουργία κουζίνας'}
                   </Button>
                 </div>
-                <div className={`grid grid-cols-3 gap-2 mb-3`}>
-                  {[
-                    { label: 'Νέες', value: todayStats.pending, hot: todayStats.pending > 0 },
-                    { label: 'Σε εξέλιξη', value: todayStats.active },
-                    { label: 'Έτοιμες', value: todayStats.ready },
-                  ].map((t) => (
-                    <div key={t.label} className={`rounded-xl border px-3 py-2 text-center ${t.hot ? 'border-primary bg-primary/10' : isNStore ? 'border-violet-500/30 bg-violet-500/5' : 'border-border bg-card'}`}>
-                      <p className="text-[11px] text-muted-foreground font-semibold">{t.label}</p>
-                      <p className="text-2xl font-extrabold tabular-nums text-foreground">{t.value}</p>
-                    </div>
-                  ))}
-                </div>
                 {loading ? (
                   <div className="text-center py-16">
                     <div className="h-8 w-8 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-3" />
@@ -754,6 +741,7 @@ export default function StoreApp() {
                     orders={orders}
                     onStatusUpdate={updateStatus}
                     pendingIds={pendingIds}
+                    onNavigate={setActiveTab}
                   />
                 )}
                 <div className="mt-4 space-y-3">
