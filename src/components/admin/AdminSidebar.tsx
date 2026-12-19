@@ -134,7 +134,17 @@ export const NAV_SECTIONS = [
       { id: 'aade_compliance', label: 'ΑΑΔΕ / myDATA' },
     ],
   },
-];
+] as const;
+
+export function findParentSection(tabId: string): string {
+  for (const sec of NAV_SECTIONS) {
+    if (sec.tabs.some(t => t.id === tabId)) return sec.id;
+  }
+  return 'dashboard';
+}
+export function getTabsForSection(sectionId: string) {
+  return NAV_SECTIONS.find(s => s.id === sectionId)?.tabs ?? [];
+}
 
 
 export function findParentSection(tabId: string): string {
