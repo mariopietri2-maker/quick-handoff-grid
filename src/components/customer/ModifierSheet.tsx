@@ -112,9 +112,31 @@ export function ModifierSheet({
     });
   };
 
+  // Required groups with one option (e.g. the crepe base) need no tap: pre-select them.
+  const autoGroups = useMemo(
+    () => new Set(groups.filter((g) => g.required && g.options.length === 1).map((g) => g.name)),
+    [groups],
+  );
+  useEffect(() => {
+    if (autoGroups.size === 0) return;
+    setSelected((prev) => {
+      const next = { ...prev };
+      for (const g of groups) {
+        if (autoGroups.has(g.name) && !(next[g.name]?.length)) next[g.name] = [g.options[0].id];
+      }
+      return next;
+    });
+  }, [groups, autoGroups]);
+
   const missingRequired = groups.filter(
     (g) => g.required && !(selected[g.name] && selected[g.name].length > 0),
   );
+  // "Build your own" items: no category is mandatory, but at least one ingredient is.
+  const isCustomBuild = /φτιάξε|φτιαξε|δική σου|δικό σου/i.test(itemName);
+  const ingredientCount = groups
+    .filter((g) => !autoGroups.has(g.name))
+    .reduce((n, g) => n + (selected[g.name]?.length ?? 0), 0);
+  const needsIngredient = isCustomBuild && ingredientCount === 0;
 
   const chosen = useMemo(() => {
     const mods: CartModifier[] = [];
@@ -207,9 +229,9 @@ export function ModifierSheet({
 
         <button
           type="button"
-          disabled={loading || missingRequired.length > 0}
+          disabled={loading || missingRequired.length > 0 || needsIngredient}
           onClick={() => {
-            if (missingRequired.length) return;
+            if (missingRequired.length || needsIngredient) return;
             const suffix = chosen.mods.map((m) => m.optionName).join(', ');
             onConfirm({
               modifiers: chosen.mods,
@@ -219,7 +241,7 @@ export function ModifierSheet({
           }}
           className="mt-5 w-full h-12 rounded-2xl bg-primary text-primary-foreground font-heading font-extrabold text-[15px] disabled:opacity-50"
         >
-          Προσθήκη · {(basePrice + chosen.extra).toFixed(2)}€
+          {needsIngredient ? 'Διάλεξε τουλάχιστον 1 υλικό' : `Προσθήκη · ${(basePrice + chosen.extra).toFixed(2)}€`}
         </button>
       </div>
     </div>

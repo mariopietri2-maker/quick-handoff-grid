@@ -5004,8 +5004,20 @@ private fun ModifierPickerDialog(
             blob.contains("έκπτ") || blob.contains("promo") || blob.contains("deal")
     }
     val requiredGroups = groups.filter { (_, opts) -> opts.any { it.is_required } }
+    // A required group with a single option (e.g. the crepe base) needs no tap: pre-select it.
+    val autoGroups = requiredGroups.filter { (_, opts) -> opts.size == 1 }.map { it.first }.toSet()
+    LaunchedEffect(item.id) {
+        groups.filter { it.first in autoGroups }.forEach { (_, opts) -> selected[opts.first().id] = opts.first() }
+    }
     val filledRequired = requiredGroups.count { (_, opts) -> opts.any { selected.containsKey(it.id) } }
-    val missing = requiredGroups.any { (_, opts) -> opts.none { selected.containsKey(it.id) } }
+    // "Build your own" items: no category is mandatory, but the order needs at least one ingredient.
+    val isCustomBuild = run {
+        val n = item.name.lowercase()
+        n.contains("φτιάξε") || n.contains("φτιαξε") || n.contains("δική σου") || n.contains("δικό σου")
+    }
+    val ingredientCount = selected.values.count { it.group_name !in autoGroups }
+    val needsIngredient = isCustomBuild && ingredientCount == 0
+    val missing = requiredGroups.any { (_, opts) -> opts.none { selected.containsKey(it.id) } } || needsIngredient
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -5082,7 +5094,13 @@ private fun ModifierPickerDialog(
                 },
                 enabled = !missing,
             ) {
-                Text(if (missing) "Συμπλήρωσε όλες τις επιλογές" else "Προσθήκη")
+                Text(
+                    when {
+                        needsIngredient -> "Διάλεξε τουλάχιστον 1 υλικό"
+                        missing -> "Συμπλήρωσε τις υποχρεωτικές επιλογές"
+                        else -> "Προσθήκη"
+                    },
+                )
             }
         },
         dismissButton = {
