@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { toast } from 'sonner';
+import ImportMenuPhotos from './ImportMenuPhotos';
 
 type StorePhotoRow = {
   id: string;
@@ -154,6 +155,8 @@ export default function AdminStorePhotos() {
           <Badge variant="secondary">{stores.length} καταστήματα</Badge>
         </div>
       </div>
+
+      <ImportMenuPhotos />
 
       <div className="relative max-w-md">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />

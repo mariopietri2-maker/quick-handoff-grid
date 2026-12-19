@@ -271,6 +271,7 @@ class CustomerRepository(
                 .select(Columns.list("store_id")) {
                     filter {
                         eq("is_available", true)
+                        eq("is_snoozed", false)
                         ilike("name", "%$q%")
                     }
                     limit(80L)
@@ -322,6 +323,7 @@ class CustomerRepository(
                 .select(Columns.list("id", "store_id", "name", "price")) {
                     filter {
                         eq("is_available", true)
+                        eq("is_snoozed", false)
                         ilike("name", "%$q%")
                     }
                     order("name", Order.ASCENDING)
@@ -340,6 +342,7 @@ class CustomerRepository(
                 filter {
                     eq("store_id", storeId)
                     eq("is_available", true)
+                    eq("is_snoozed", false)
                 }
                 order("category", Order.ASCENDING)
                 order("name", Order.ASCENDING)
