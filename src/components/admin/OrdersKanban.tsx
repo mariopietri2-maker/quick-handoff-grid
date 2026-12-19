@@ -257,7 +257,7 @@ export default function OrdersKanban() {
                   <p className="text-center text-[10.5px] text-muted-foreground py-4">—</p>
                 ) : (
                   items.slice(0, 30).map((o) => (
-                    <OrderCard key={o.id} order={o} columnId={col.id} drivers={drivers ?? []} onAssign={handleAssign} />
+                    <OrderCard key={o.id} order={o} columnId={col.id} drivers={drivers ?? []} onAssign={handleAssign} onOpenDetail={openDetail} />
                   ))
                 )}
               </div>
