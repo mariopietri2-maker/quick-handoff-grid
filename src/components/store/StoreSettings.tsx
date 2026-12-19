@@ -186,6 +186,51 @@ export function StoreSettings({ storeId }: StoreSettingsProps) {
           </div>
 
           <div className="space-y-2">
+            <div>
+              <p className="text-sm font-medium">Χρέωση διανομής</p>
+              <p className="text-xs text-muted-foreground">
+                Τι πληρώνει ο πελάτης για τη διανομή σου. Κενό = χωρίς χρέωση. Ισχύει αμέσως.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="text-xs text-muted-foreground space-y-1">
+                <span className="block">Χρέωση (€)</span>
+                <input
+                  type="number"
+                  min={0}
+                  step={0.1}
+                  key={`fee-${(store as any).delivery_fee ?? ''}`}
+                  defaultValue={(store as any).delivery_fee ?? ''}
+                  placeholder="0.00"
+                  onBlur={(e) => {
+                    const raw = e.target.value.trim();
+                    const v = raw === '' ? null : Math.max(0, Math.round(Number(raw) * 100) / 100);
+                    if (v !== ((store as any).delivery_fee ?? null)) updateStore({ delivery_fee: v } as any, storeId);
+                  }}
+                  className="h-10 w-28 rounded-lg border border-border bg-background px-3 text-sm font-heading"
+                />
+              </label>
+              <label className="text-xs text-muted-foreground space-y-1">
+                <span className="block">Δωρεάν διανομή από (€)</span>
+                <input
+                  type="number"
+                  min={0}
+                  step={0.5}
+                  key={`free-${(store as any).delivery_free_min ?? ''}`}
+                  defaultValue={(store as any).delivery_free_min ?? ''}
+                  placeholder="—"
+                  onBlur={(e) => {
+                    const raw = e.target.value.trim();
+                    const v = raw === '' ? null : Math.max(0, Math.round(Number(raw) * 100) / 100);
+                    if (v !== ((store as any).delivery_free_min ?? null)) updateStore({ delivery_free_min: v } as any, storeId);
+                  }}
+                  className="h-10 w-28 rounded-lg border border-border bg-background px-3 text-sm font-heading"
+                />
+              </label>
+            </div>
+          </div>
+
+          <div className="space-y-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Clock className="h-4 w-4 text-muted-foreground" />
