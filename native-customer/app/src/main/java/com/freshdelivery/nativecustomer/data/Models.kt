@@ -201,8 +201,8 @@ data class CustomerAppConfig(
         CategoryTile("Γλυκά", "🍰", "Γλυκά"),
     ),
     val promos: List<PromoBanner> = listOf(
-        PromoBanner("−10%", "10% έκπτωση", "Γράψε τον κωδικό WELCOME στο καλάθι", "WELCOME", "dark", true),
-        PromoBanner("ΔΩΡΟ", "Πίτσα 30cm + αναψυκτικό δώρο", "Pizza Pan 1+1 · διάλεξε αναψυκτικό 330ml", "", "hero", true, storeId = "6f1bd04b-5092-41a7-b68f-e3f40d63d904"),
+        PromoBanner("−10%", "10% έκπτωση", "Γράψε τον κωδικό WELCOME στο καλάθι", "WELCOME", "dark", false),
+        PromoBanner("PIZZA PAN 1+1", "Πίτσα 30cm", "+ αναψυκτικό 330ml ΔΩΡΟ", "", "hero", true, imageUrl = "https://fresh2go.gr/brand/promos/pizza30-drink.jpg", storeId = "6f1bd04b-5092-41a7-b68f-e3f40d63d904"),
     ),
     /** Food-only launch flag: when false, retail verticals (Supermarkets/Καταστήματα/Takeaway) stay hidden. Flip to true when you sign supply. */
     val showRetailVerticals: Boolean = false,
