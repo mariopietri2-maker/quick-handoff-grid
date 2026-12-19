@@ -102,3 +102,10 @@ export function splitOrderNotes(
   }
   return { doorbell, itemChoices, rest };
 }
+
+/** What the customer paid for an order: food (after discount) + delivery fee + tip. */
+export function paidTotal(o: { total_amount?: unknown; delivery_fee?: unknown; tip_amount?: unknown } | null | undefined): number {
+  if (!o) return 0;
+  const n = (v: unknown) => { const x = Number(v); return Number.isFinite(x) && x > 0 ? x : 0; };
+  return Math.round((n(o.total_amount) + n(o.delivery_fee) + n(o.tip_amount)) * 100) / 100;
+}

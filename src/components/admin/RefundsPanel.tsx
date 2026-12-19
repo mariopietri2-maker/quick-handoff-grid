@@ -111,7 +111,7 @@ export default function RefundsPanel() {
         <div className="flex items-baseline gap-2 min-w-0">
           <h2 className="admin-section-title truncate">Επιστροφές</h2>
           <span className="text-[11px] tabular-nums text-muted-foreground bg-muted px-1.5 py-0.5 rounded">{refunds.length}</span>
-          <span className="admin-section-sub truncate">· πορτοφόλι & κάρτα</span>
+          <span className="admin-section-sub truncate">· κάρτα & μετρητά</span>
         </div>
         <div className="flex items-center gap-1.5">
           <Button variant="outline" size="sm" className="h-7 text-[11.5px] gap-1.5" onClick={() => { setLoading(true); void load().finally(() => setLoading(false)); }}>
@@ -169,7 +169,7 @@ export default function RefundsPanel() {
                     <td>
                       <Badge className={r.refund_type === 'original_payment' ? 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-500/30' : 'bg-muted text-muted-foreground border-border'}>
                         {r.refund_type === 'original_payment' ? <CreditCard className="h-3 w-3 mr-1" /> : <Wallet className="h-3 w-3 mr-1" />}
-                        {r.refund_type === 'original_payment' ? 'Κάρτα' : 'Πορτοφόλι'}
+                        {r.refund_type === 'original_payment' ? 'Κάρτα' : r.refund_type === 'cash_manual' ? 'Μετρητά' : 'Πορτοφόλι'}
                       </Badge>
                     </td>
                     <td>

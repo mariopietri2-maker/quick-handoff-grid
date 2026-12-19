@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { paidTotal } from '@/lib/money';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
@@ -53,7 +54,7 @@ export default function CustomerRegistryPanel({ profiles, orders }: Props) {
       .map((p) => {
         const cOrders = orders.filter((o) => o.customer_id === p.user_id);
         const delivered = cOrders.filter((o) => o.status === 'delivered');
-        const spent = delivered.reduce((s, o) => s + Number(o.total_amount ?? 0), 0);
+        const spent = delivered.reduce((s, o) => s + paidTotal(o), 0);
         const lastAt = cOrders
           .map((o) => o.created_at)
           .filter(Boolean)
@@ -126,7 +127,7 @@ export default function CustomerRegistryPanel({ profiles, orders }: Props) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('orders')
-        .select('id, status, total_amount, created_at, store_id')
+        .select('id, status, total_amount, delivery_fee, tip_amount, created_at, store_id')
         .eq('customer_id', uid!)
         .order('created_at', { ascending: false })
         .limit(8);
@@ -332,7 +333,7 @@ export default function CustomerRegistryPanel({ profiles, orders }: Props) {
                   <div key={o.id} className="flex items-center justify-between text-[12px] py-0.5">
                     <span className="font-mono text-[11px] opacity-70">{o.id.slice(0, 8)}</span>
                     <span className="text-muted-foreground">{o.status}</span>
-                    <span className="tabular-nums">€{Number(o.total_amount ?? 0).toFixed(2)}</span>
+                    <span className="tabular-nums">€{paidTotal(o).toFixed(2)}</span>
                     <span className="text-[10.5px] text-muted-foreground">{o.created_at ? fmtDate(o.created_at) : ''}</span>
                   </div>
                 ))}

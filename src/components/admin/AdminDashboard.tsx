@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { paidTotal } from '@/lib/money';
 import { useQuery } from '@tanstack/react-query';
 import { format, subDays, startOfDay } from 'date-fns';
 import { cn } from '@/lib/utils';
@@ -170,8 +171,8 @@ export default function AdminDashboard(props: Props) {
       const t = new Date(o.created_at);
       return t >= d && t < nx;
     });
-    const revNow = tod.filter((o) => o.status === 'delivered').reduce((s, o) => s + Number(o.total_amount || 0), 0);
-    const revYes = yes.filter((o) => o.status === 'delivered').reduce((s, o) => s + Number(o.total_amount || 0), 0);
+    const revNow = tod.filter((o) => o.status === 'delivered').reduce((s, o) => s + paidTotal(o), 0);
+    const revYes = yes.filter((o) => o.status === 'delivered').reduce((s, o) => s + paidTotal(o), 0);
     return { todayCount: tod.length, yestCount: yes.length, revNow, revYes, pending: tod.filter((o) => !['delivered', 'cancelled'].includes(o.status)).length };
   }, [orders]);
 
@@ -190,7 +191,7 @@ export default function AdminDashboard(props: Props) {
         const t = new Date(o.created_at);
         return t >= d && t < nx;
       });
-      rev.push(day.filter((o) => o.status === 'delivered').reduce((s, o) => s + Number(o.total_amount || 0), 0));
+      rev.push(day.filter((o) => o.status === 'delivered').reduce((s, o) => s + paidTotal(o), 0));
       ord.push(day.length);
     }
     return { rev, ord };
@@ -290,7 +291,7 @@ export default function AdminDashboard(props: Props) {
               <div key={o.id} className="rounded-lg border border-border/70 bg-muted/30 p-2.5">
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-[11px] font-bold">{formatOrderNumber(o)}</span>
-                  <span className="text-[13px] font-semibold tabular-nums">€{Number(o.total_amount || 0).toFixed(2)}</span>
+                  <span className="text-[13px] font-semibold tabular-nums">€{paidTotal(o).toFixed(2)}</span>
                 </div>
                 <div className="mt-1.5 flex items-center gap-1.5 text-[10.5px] text-muted-foreground">
                   <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5', STATUS_TONE[o.status] ?? 'border-border bg-muted text-muted-foreground')}>
@@ -330,7 +331,7 @@ export default function AdminDashboard(props: Props) {
                       {STATUS_LABELS[o.status] ?? o.status}
                     </span>
                   </td>
-                  <td className="px-3 py-2 text-right font-semibold tabular-nums">€{Number(o.total_amount).toFixed(2)}</td>
+                  <td className="px-3 py-2 text-right font-semibold tabular-nums">€{paidTotal(o).toFixed(2)}</td>
                   <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">{format(new Date(o.created_at), 'dd MMM, HH:mm')}</td>
                 </tr>
               ))}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { paidTotal } from '@/lib/money';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -61,7 +62,7 @@ export default function DeliveryControlCenter() {
     queryFn: async () => {
       const { data } = await supabase
         .from('orders')
-        .select('id,status,store_id,driver_id,customer_id,total_amount,delivery_address,store_order_number,created_at,batch_id')
+        .select('id,status,store_id,driver_id,customer_id,total_amount,delivery_fee,tip_amount,refunded_amount,payment_method,delivery_address,store_order_number,created_at,batch_id')
         .in('status', ['pending', 'placed', 'accepted', 'preparing', 'ready', 'picked_up'])
         .order('created_at', { ascending: false })
         .limit(120);
@@ -420,7 +421,7 @@ export default function DeliveryControlCenter() {
                       {o.batch_id && <Badge variant="outline" className="ml-1 h-5 text-[10px]">Stack</Badge>}
                     </p>
                     <p className="text-[10px] text-muted-foreground truncate">
-                      {o.delivery_address ?? '—'} · {Number(o.total_amount ?? 0).toFixed(2)}€
+                      {o.delivery_address ?? '—'} · {paidTotal(o).toFixed(2)}€
                     </p>
                     <p className="text-[10px] text-muted-foreground">
                       Οδηγός: <span className="font-medium text-foreground">{o.driver_id ? driverName(o.driver_id) : '— unassigned'}</span>
@@ -441,7 +442,7 @@ export default function DeliveryControlCenter() {
                       <Button size="sm" variant="outline" className="h-7 px-2 text-[11px]"
                         onClick={() => {
                           setTarget({ orderId: o.id });
-                          setRefundAmt(String(o.total_amount ?? '')); setDlg('refund');
+                          setRefundAmt(String(Math.max(0, paidTotal(o) - Number((o as any).refunded_amount ?? 0)).toFixed(2))); setDlg('refund');
                         }}>
                         <Wallet className="h-3 w-3 mr-1" /> Refund
                       </Button>

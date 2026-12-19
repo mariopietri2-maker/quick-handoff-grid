@@ -106,6 +106,7 @@ export const NAV_SECTIONS = [
       { id: 'stripe_payments', label: 'Stripe' },
       { id: 'epsilon_invoicing', label: 'Epsilon Τιμολόγηση' },
       { id: 'refunds', label: 'Επιστροφές' },
+      { id: 'promo_codes', label: 'Κωδικοί έκπτωσης' },
       { id: 'store_payables', label: 'Πληρωμές καταστημάτων' },
       { id: 'driver_payables', label: 'Πληρωμές οδηγών' },
       { id: 'pricing', label: 'Τιμολόγηση' },
