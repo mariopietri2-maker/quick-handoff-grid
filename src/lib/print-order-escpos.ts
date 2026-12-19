@@ -4,7 +4,7 @@
 import { EscPosEncoder, ESCPOS_COLS, type EscPosWidth } from '@/lib/escpos';
 import type { OrderWithItems } from '@/hooks/useOrders';
 import { formatOrderNumber } from '@/lib/order-number';
-import { formatMoneyPlain, lineTotal, orderMoney, parseMoney } from '@/lib/money';
+import { formatMoneyPlain, lineTotal, orderMoney, parseMoney, splitOrderNotes } from '@/lib/money';
 
 export type PrintOrderExtras = {
   customerName?: string | null;
@@ -125,6 +125,10 @@ export function buildOrderEscPos(
   const fee = om.deliveryFee;
   const tip = om.tip;
   const subAmt = om.subtotal;
+  const noteParts = splitOrderNotes(
+    order.notes,
+    items.map((it: any) => String(it?.name ?? it?.product_name ?? it?.title ?? '').trim()),
+  );
 
   const recipientName = extras.customerName ? String(extras.customerName).trim() : '';
   const recipientPhone = String(
@@ -141,7 +145,7 @@ export function buildOrderEscPos(
   // —— TOP / HEADER (design: pay+total, title, brand, store, date) ——
   enc.align('center');
   enc.bold(true);
-  enc.text(escpad(payLabel || 'ΜΕΤΡΗΤΑ', cols, 'center'));
+  enc.text(escpad(isCash ? `ΜΕΤΡΗΤΑ · ΕΙΣΠΡΑΞΗ ${money(totalAmt)}€` : `${payLabel || 'ΚΑΡΤΑ'} · ΠΛΗΡΩΜΕΝΗ`, cols, 'center'));
   enc.bold(false);
   enc.line();
   enc.bold(true);
@@ -178,12 +182,6 @@ export function buildOrderEscPos(
   enc.tall(false);
   enc.bold(false);
   enc.line();
-  if (payLabel) {
-    enc.bold(true);
-    enc.text(escpad(isCash ? 'ΜΕΤΡΗΤΑ' : (payLabel ? `${payLabel} · ΠΛΗΡΩΘΗΚΕ` : 'ΠΛΗΡΩΘΗΚΕ'), cols, 'center'));
-    enc.bold(false);
-    enc.line();
-  }
   enc.text('-'.repeat(cols));
   enc.line();
 
@@ -197,9 +195,35 @@ export function buildOrderEscPos(
       const qty = Number(item?.quantity ?? item?.qty ?? 1) || 1;
       const unit = parseMoney(item?.unit_price ?? item?.price ?? item?.unitPrice);
       const lineAmt = lineTotal(unit, qty);
-      const itemName = String(item?.name ?? item?.product_name ?? item?.title ?? 'Προϊόν').trim();
-      enc.text(twoCol(`#${idx + 1} ${qty}x ${itemName}`, `${money(lineAmt)}€`, cols));
-      enc.line();
+      const fullName = String(item?.name ?? item?.product_name ?? item?.title ?? 'Προϊόν').trim();
+      const choices = (noteParts.itemChoices[fullName] ?? [])
+        .slice()
+        .sort((a, b) => (parseInt(a, 10) || 99) - (parseInt(b, 10) || 99));
+      const itemName = choices.length ? fullName.replace(/\s*\([^)]*\)\s*$/, '') : fullName;
+      // Name wraps over as many lines as it needs; the price sits on the last line.
+      const priceTxt = `${money(lineAmt)}€`;
+      const words = `#${idx + 1} ${qty}x ${itemName}`.split(/\s+/);
+      const nameLines: string[] = [];
+      let cur = '';
+      for (const w of words) {
+        const next = cur ? `${cur} ${w}` : w;
+        if (clen(next) > cols && cur) { nameLines.push(cur); cur = w; } else cur = next;
+      }
+      if (cur) nameLines.push(cur);
+      const last = nameLines.pop() ?? '';
+      enc.bold(true);
+      for (const l of nameLines) { enc.text(cutText(l, cols)); enc.line(); }
+      if (clen(last) + 1 + clen(priceTxt) <= cols) {
+        enc.text(twoCol(last, priceTxt, cols));
+        enc.line();
+      } else {
+        enc.text(cutText(last, cols)); enc.line();
+        enc.text(escpad(priceTxt, cols, 'right')); enc.line();
+      }
+      enc.bold(false);
+      for (const c of choices) {
+        emitWrapped(enc, `  • ${c}`, cols, 'left');
+      }
       const modsRaw = item?.order_item_modifiers ?? item?.modifiers ?? [];
       const mods = Array.isArray(modsRaw) ? modsRaw : [];
       for (const m of mods) {
@@ -234,16 +258,13 @@ export function buildOrderEscPos(
   enc.line();
 
   // Notes
-  if (order.notes) {
+  if (noteParts.rest.length) {
     enc.align('left');
     enc.bold(true);
     enc.text('ΣΗΜΕΙΩΣΗ:');
     enc.bold(false);
     enc.line();
-    for (const ln of String(order.notes).split('\n')) {
-      enc.text(cutText(ln, cols));
-      enc.line();
-    }
+    for (const ln of noteParts.rest) emitWrapped(enc, ln, cols, 'left');
   }
 
   // —— Delivery (no driver) ——
@@ -283,8 +304,13 @@ export function buildOrderEscPos(
     enc.tall(false);
     enc.bold(false);
     enc.line();
-    enc.text(escpad(isCash ? 'ΜΕΤΡΗΤΑ' : (payLabel || 'ΚΑΡΤΑ'), cols, 'center'));
-    enc.line();
+    if (noteParts.doorbell) {
+      enc.text(escpad('ΚΟΥΔΟΥΝΙ', cols, 'center'));
+      enc.line();
+      enc.bold(true);
+      emitWrapped(enc, noteParts.doorbell, cols, 'center');
+      enc.bold(false);
+    }
     enc.text('='.repeat(cols));
     enc.line();
   }
