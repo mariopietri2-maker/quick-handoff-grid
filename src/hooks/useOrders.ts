@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
+import { reportError } from '@/lib/report-error';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
@@ -237,6 +238,7 @@ export function useStoreOrders(
                 ? 'Μη επιτρεπτή αλλαγή κατάστασης — δοκίμασε ανανέωση'
                 : (msg || 'Αποτυχία ενημέρωσης κατάστασης');
       toast.error(friendly);
+      void reportError(`store_status_failed: ${msg.slice(0, 120)}`, { order_id: orderId, to: newStatus });
       return false;
     }
     setPendingIds((prev) => prev.filter((id) => id !== orderId));
