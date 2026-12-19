@@ -190,6 +190,27 @@ class CustomerRepository(
         channel.subscribe()
         return flow.map { }
     }
+    private var menuChannel: io.github.jan.supabase.realtime.RealtimeChannel? = null
+
+    /** Live menu changes (new items, photos, sold out) for the store the customer has open. */
+    suspend fun subscribeMenu(storeId: String): Flow<Unit> {
+        unsubscribeMenu()
+        val channel = client.channel("customer-menu-$storeId")
+        val flow = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
+            table = "menu_items"
+            filter("store_id", FilterOperator.EQ, storeId)
+        }
+        channel.subscribe()
+        menuChannel = channel
+        return flow.map { }
+    }
+
+    suspend fun unsubscribeMenu() {
+        val ch = menuChannel ?: return
+        menuChannel = null
+        runCatching { client.realtime.removeChannel(ch) }
+    }
+
     suspend fun unsubscribeDriverLocations() {
         runCatching { client.realtime.removeAllChannels() }
     }
