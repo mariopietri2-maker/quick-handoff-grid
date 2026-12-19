@@ -226,6 +226,7 @@ class MainActivity : ComponentActivity() {
                             onConfirmModifiers = vm::confirmModifiers,
                             onDismissModifiers = vm::dismissModifierPicker,
                             onReorderOrder = { oid, sid -> vm.reorderOrder(oid, sid) },
+                            onLoadTrackingItems = { vm.loadTrackingItems(it) },
                             onSubmitReview = vm::submitReview,
                             onAddressQuery = vm::onAddressQuery,
                             onUpdateQty = vm::updateQty,

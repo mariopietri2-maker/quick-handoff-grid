@@ -114,6 +114,10 @@ data class OrderRow(
     val payment_method: String? = null,
     val payment_status: String? = null,
     val refunded_amount: Double? = null,
+    val delivery_fee: Double? = null,
+    val tip_amount: Double? = null,
+    /** Internal note; only used to tell why an order was cancelled (never shown raw). */
+    val notes: String? = null,
 )
 
 @Serializable

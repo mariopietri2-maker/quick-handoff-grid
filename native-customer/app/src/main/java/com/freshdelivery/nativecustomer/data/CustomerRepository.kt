@@ -917,6 +917,7 @@ class CustomerRepository(
                 "total_amount", "created_at", "store_order_number",
                 "estimated_prep_time", "predicted_ready_at",
                 "payment_method", "payment_status", "refunded_amount",
+                "delivery_fee", "tip_amount", "notes",
             )) {
                 filter { eq("customer_id", userId) }
                 order("created_at", Order.DESCENDING)

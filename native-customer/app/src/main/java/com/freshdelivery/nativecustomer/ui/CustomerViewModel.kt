@@ -144,6 +144,9 @@ data class CustomerUiState(
     val loyalty: LoyaltyStatus? = null,
     val orders: List<OrderUi> = emptyList(),
     val trackingOrder: OrderUi? = null,
+    /** Items of the tracked order (for the summary on the tracking screen). */
+    val trackingItems: List<com.freshdelivery.nativecustomer.data.OrderItemRow> = emptyList(),
+    val trackingItemsFor: String? = null,
     val driverLocation: DriverLocationRow? = null,
     val driverName: String? = null,
     val driverPhone: String? = null,
@@ -1151,6 +1154,15 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             cartStoreName = if (next.isEmpty()) null else _state.value.cartStoreName,
             showCart = if (next.isEmpty()) false else _state.value.showCart,
         )
+    }
+
+    /** Loads the tracked order's items once per order. */
+    fun loadTrackingItems(orderId: String) {
+        if (_state.value.trackingItemsFor == orderId) return
+        viewModelScope.launch {
+            val items = runCatching { repo.fetchOrderItems(orderId) }.getOrDefault(emptyList())
+            _state.value = _state.value.copy(trackingItems = items, trackingItemsFor = orderId)
+        }
     }
 
     fun reorderOrder(orderId: String, storeId: String) {
