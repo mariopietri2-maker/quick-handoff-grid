@@ -21,6 +21,7 @@ import { StoreHoursManager } from '@/components/store/StoreHoursManager';
 import AutoAcceptRules from '@/components/store/AutoAcceptRules';
 import StoreExternalOrderIngest from '@/components/store/StoreExternalOrderIngest';
 import StoreWalletCard from '@/components/store/StoreWalletCard';
+import StoreStripePayouts from '@/components/store/StoreStripePayouts';
 import StoreOrderPnl from '@/components/store/StoreOrderPnl';
 import StoreOrderHistory from '@/components/store/StoreOrderHistory';
 import { StoreOpennessToggle } from '@/components/store/StoreOpennessToggle';
@@ -785,6 +786,7 @@ export default function StoreApp() {
                 <StoreOrderPnl storeId={store.id} />
               </TabsContent>
               <TabsContent value="settings" className="space-y-4">
+                <StoreStripePayouts storeId={store.id} />
                 <StoreWalletCard storeId={store.id} />
                 <StoreSettings storeId={store.id} />
                 <PrinterSettings storeName={store.name} storeId={store.id} />

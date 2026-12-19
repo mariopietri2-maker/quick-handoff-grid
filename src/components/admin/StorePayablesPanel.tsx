@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Wallet, Search, RotateCcw, AlertTriangle, Loader2, FileDown, TrendingUp, FileText } from 'lucide-react';
 import { escapeHtml } from '@/lib/escape-html';
+import AdminStorePayouts from './AdminStorePayouts';
 
 const VAT_RATE = 0.24;
 
@@ -251,6 +252,7 @@ export default function StorePayablesPanel() {
 
   return (
     <div className="space-y-4">
+      <AdminStorePayouts />
       <div className="admin-section-header">
         <div>
           <h2 className="admin-section-title">Πληρωμές προς Καταστήματα</h2>

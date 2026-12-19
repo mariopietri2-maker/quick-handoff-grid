@@ -1,0 +1,118 @@
+import { useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Banknote, CheckCircle2, ExternalLink, Loader2, AlertTriangle } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { toast } from 'sonner';
+
+type Status = { connected: boolean; payouts_enabled: boolean; details_submitted: boolean; requirements_due?: number };
+
+/** Store connects its bank account once (Stripe-hosted form); Fresh2GO then pays it every Monday. */
+export default function StoreStripePayouts({ storeId }: { storeId: string }) {
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState<null | 'onboard' | 'dashboard'>(null);
+
+  const status = useQuery({
+    queryKey: ['store-stripe-status', storeId],
+    queryFn: async (): Promise<Status> => {
+      const { data, error } = await supabase.functions.invoke('store-connect', { body: { store_id: storeId, action: 'status' } });
+      if (error) throw error;
+      return data as Status;
+    },
+  });
+
+  const payouts = useQuery({
+    queryKey: ['store-payouts', storeId],
+    queryFn: async () => {
+      const { data } = await (supabase as any)
+        .from('store_payouts')
+        .select('id, amount, status, created_at, error')
+        .eq('store_id', storeId)
+        .order('created_at', { ascending: false })
+        .limit(5);
+      return (data ?? []) as { id: string; amount: number; status: string; created_at: string; error: string | null }[];
+    },
+  });
+
+  // Back from Stripe's form → refresh status.
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search).get('stripe');
+    if (p) void qc.invalidateQueries({ queryKey: ['store-stripe-status', storeId] });
+  }, [qc, storeId]);
+
+  const open = async (action: 'onboard' | 'dashboard') => {
+    setBusy(action);
+    try {
+      const { data, error } = await supabase.functions.invoke('store-connect', { body: { store_id: storeId, action } });
+      if (error) throw error;
+      if (data?.url) window.location.href = data.url;
+      else throw new Error(data?.hint || data?.error || 'Αποτυχία');
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Αποτυχία');
+      setBusy(null);
+    }
+  };
+
+  const s = status.data;
+  const ready = !!s?.payouts_enabled;
+
+  return (
+    <Card>
+      <CardContent className="p-4 space-y-3">
+        <div className="flex items-start gap-3">
+          <span className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${ready ? 'bg-emerald-500/15 text-emerald-700' : 'bg-primary/10 text-primary'}`}>
+            {ready ? <CheckCircle2 className="h-5 w-5" /> : <Banknote className="h-5 w-5" />}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="font-heading font-bold">Πληρωμές στον λογαριασμό σου</p>
+            <p className="text-sm text-muted-foreground">
+              {status.isLoading
+                ? 'Έλεγχος…'
+                : ready
+                  ? 'Συνδεδεμένο. Τα χρήματα από παραγγελίες με κάρτα μεταφέρονται αυτόματα κάθε Δευτέρα.'
+                  : s?.connected
+                    ? 'Η σύνδεση δεν ολοκληρώθηκε. Συνέχισε τη φόρμα της Stripe για να ενεργοποιηθούν οι πληρωμές.'
+                    : 'Σύνδεσε τον τραπεζικό σου λογαριασμό μέσω Stripe για να πληρώνεσαι αυτόματα κάθε Δευτέρα.'}
+            </p>
+          </div>
+        </div>
+
+        {status.isError && (
+          <p className="text-xs text-destructive flex items-center gap-1.5">
+            <AlertTriangle className="h-3.5 w-3.5" /> Δεν ήταν δυνατός ο έλεγχος της Stripe. Δοκίμασε ξανά αργότερα.
+          </p>
+        )}
+
+        <div className="flex flex-wrap gap-2">
+          {!ready && (
+            <Button onClick={() => void open('onboard')} disabled={busy !== null} className="font-heading">
+              {busy === 'onboard' ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Banknote className="h-4 w-4 mr-2" />}
+              {s?.connected ? 'Συνέχεια σύνδεσης' : 'Σύνδεση τραπεζικού λογαριασμού'}
+            </Button>
+          )}
+          {s?.connected && (
+            <Button variant="outline" onClick={() => void open('dashboard')} disabled={busy !== null} className="font-heading">
+              {busy === 'dashboard' ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <ExternalLink className="h-4 w-4 mr-2" />}
+              Οι πληρωμές μου στη Stripe
+            </Button>
+          )}
+        </div>
+
+        {(payouts.data?.length ?? 0) > 0 && (
+          <div className="rounded-lg border border-border divide-y divide-border text-sm">
+            {payouts.data!.map((p) => (
+              <div key={p.id} className="flex items-center justify-between px-3 py-2">
+                <span className="text-muted-foreground">{new Date(p.created_at).toLocaleDateString('el-GR')}</span>
+                <span className={p.status === 'paid' ? 'text-emerald-700' : p.status === 'failed' ? 'text-destructive' : 'text-amber-700'}>
+                  {p.status === 'paid' ? 'Πληρώθηκε' : p.status === 'failed' ? 'Απέτυχε (επιστράφηκε στο υπόλοιπο)' : 'Σε εξέλιξη'}
+                </span>
+                <b className="tabular-nums">€{Number(p.amount).toFixed(2)}</b>
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
