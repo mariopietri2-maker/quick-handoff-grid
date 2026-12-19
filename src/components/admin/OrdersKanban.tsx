@@ -1,4 +1,5 @@
 import { useMemo, useState, useEffect } from 'react';
+import { paidTotal } from '@/lib/money';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Badge } from '@/components/ui/badge';
@@ -80,7 +81,7 @@ function OrderCard({ order, columnId, drivers, onAssign, onOpenDetail }: OrderCa
         {order.customer_phone ? ` · ${order.customer_phone}` : ''}
       </p>
       <div className="mt-1.5 flex items-center justify-between gap-2">
-        <span className="font-semibold tabular-nums text-[13px]">€{Number(order.total_amount || 0).toFixed(2)}</span>
+        <span className="font-semibold tabular-nums text-[13px]">€{paidTotal(order).toFixed(2)}</span>
         <Badge variant="outline" className="h-4 px-1.5 text-[9.5px] font-normal">
           {order.payment_method === 'cash' ? 'Μετρητά' : order.payment_method === 'external' ? 'Ext' : 'Κάρτα'}
         </Badge>
@@ -143,7 +144,7 @@ export default function OrdersKanban() {
     queryFn: async () => {
       const q = supabase
         .from('orders')
-        .select('id, customer_id, customer_phone, status, driver_id, total_amount, payment_method, delivery_address, created_at, updated_at, predicted_ready_at, store_id, notes')
+        .select('id, customer_id, customer_phone, status, driver_id, total_amount, delivery_fee, tip_amount, refunded_amount, payment_method, delivery_address, created_at, updated_at, predicted_ready_at, store_id, notes')
         .order('created_at', { ascending: false })
         .limit(120);
       if (statusFilter === 'live' || statusFilter === 'stuck') {
@@ -294,7 +295,7 @@ export default function OrdersKanban() {
               </div>
               <div className="flex justify-between font-semibold border-t pt-2">
                 <span>Σύνολο</span>
-                <span>€{Number(detailOrder.total_amount || 0).toFixed(2)}</span>
+                <span>€{paidTotal(detailOrder).toFixed(2)}</span>
               </div>
               {detailOrder.notes && <div><span className="text-muted-foreground">Σημειώσεις</span><div>{detailOrder.notes}</div></div>}
               <div className="text-xs text-muted-foreground">ID: {detailOrder.id}</div>

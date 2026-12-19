@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button';
+import { paidTotal } from '@/lib/money';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Activity, Ban, MoreVertical, RotateCcw, ShoppingBag } from 'lucide-react';
@@ -53,7 +54,7 @@ export function OrdersSection({ orders, drivers, statusColors, statusLabels, onU
                       </SelectContent>
                     </Select>
                   </td>
-                  <td className="font-semibold tabular-nums text-right">€{Number(order.total_amount).toFixed(2)}</td>
+                  <td className="font-semibold tabular-nums text-right">€{paidTotal(order).toFixed(2)}</td>
                   <td className="text-[11.5px] text-muted-foreground tabular-nums">{format(new Date(order.created_at), 'dd MMM, HH:mm')}</td>
                   <td>
                     <div className="flex items-center gap-1">

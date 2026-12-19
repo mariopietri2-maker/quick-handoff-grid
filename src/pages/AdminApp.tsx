@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useState } from 'react';
+import { paidTotal } from '@/lib/money';
 import { useAuth } from '@/hooks/useAuth';
 import { useAdminData } from '@/hooks/useAdminData';
 import { supabase } from '@/integrations/supabase/client';
@@ -56,6 +57,7 @@ const StoreBillingSettings   = lazy(() => import('@/components/admin/StoreBillin
 const StorePromotionsManager = lazy(() => import('@/components/admin/StorePromotionsManager'));
 const SystemResetPanel       = lazy(() => import('@/components/admin/SystemResetPanel'));
 const CustomerAppCustomization = lazy(() => import('@/components/admin/CustomerAppCustomization'));
+const AdminPromoCodes = lazy(() => import('@/components/admin/AdminPromoCodes'));
 const AiHeroCardsAdmin = lazy(() => import('@/components/admin/AiHeroCardsAdmin'));
 const AdminStoreAppearance = lazy(() => import('@/components/admin/AdminStoreAppearance'));
 const AdminStorePhotos = lazy(() => import('@/components/admin/AdminStorePhotos'));
@@ -230,14 +232,14 @@ export default function AdminApp() {
       toast.error('Δεν έχεις δικαίωμα επιστροφών');
       return;
     }
-    const raw = prompt(`Ποσό επιστροφής στο πορτοφόλι € (μέγιστο €${total.toFixed(2)}):`, total.toFixed(2));
+    const raw = prompt(`Ποσό επιστροφής € (μέγιστο €${total.toFixed(2)}). Κάρτα: επιστρέφεται στην κάρτα του πελάτη. Μετρητά: καταγράφεται και το κατάστημα δίνει πίσω τα μετρητά.`, total.toFixed(2));
     if (!raw) return;
     const amount = Number(raw.replace(',', '.'));
     if (!Number.isFinite(amount) || amount <= 0) { toast.error('Μη έγκυρο ποσό'); return; }
     const reason = prompt('Αιτία:', '') || null;
     const { error } = await (supabase.rpc as any)('admin_refund_order', { p_order_id: orderId, p_amount: amount, p_reason: reason });
     if (error) toast.error(error.message || 'Αποτυχία');
-    else { toast.success(`Πίστωση πορτοφολιού €${amount.toFixed(2)}`); queryClient.invalidateQueries({ queryKey: ['admin-orders'] }); }
+    else { toast.success(`Επιστροφή €${amount.toFixed(2)} καταχωρήθηκε`); queryClient.invalidateQueries({ queryKey: ['admin-orders'] }); }
   };
 
   const handleForceOrderStatus = async (orderId: string, status: string) => {
@@ -548,6 +550,8 @@ export default function AdminApp() {
         return <BufferDistributor />;
       case 'refunds':
         return <RefundsPanel />;
+      case 'promo_codes':
+        return <AdminPromoCodes />;
       case 'platform_cost':
         return <PlatformCostPanel onNavigate={setActiveSection} />;
       case 'ops_assistant':
@@ -980,7 +984,7 @@ function OrdersSection({ orders, profiles, drivers, statusColors, statusLabels, 
                           <Button size="sm" variant="ghost" className="h-7 w-7 p-0"><MoreVertical className="h-3.5 w-3.5" /></Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-52">
-                          <DropdownMenuItem onClick={() => onRefund(order.id, Number(order.total_amount))}>
+                          <DropdownMenuItem onClick={() => onRefund(order.id, Math.max(0, paidTotal(order) - Number(order.refunded_amount ?? 0)))}>
                             <RotateCcw className="h-3.5 w-3.5 mr-2" /> Επιστροφή χρημάτων
                           </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => onForceStatus(order.id, 'delivered')}>
