@@ -20,6 +20,7 @@ import { formatOrderNumber } from '@/lib/order-number';
 import { formatDriverCode } from '@/lib/driver-code';
 import { cn } from '@/lib/utils';
 import { stopOrderAlertLoop } from '@/lib/notifications';
+import StoreEditOrderDialog from './StoreEditOrderDialog';
 
 interface OrderQueueProps {
   storeId?: string | null;
@@ -167,6 +168,7 @@ export function OrderQueue({
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [prepTimes, setPrepTimes] = useState<Record<string, number>>({});
   const [busyLocal, setBusyLocal] = useState<Record<string, boolean>>({});
+  const [editingOrder, setEditingOrder] = useState<OrderWithItems | null>(null);
   const [lastAction, setLastAction] = useState<{ orderId: string; from: string; to: string } | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [driverCodes, setDriverCodes] = useState<Record<string, string>>({});
@@ -542,6 +544,17 @@ export function OrderQueue({
               {busy ? '…' : nextAction.label}
             </Button>
           )}
+          {['accepted', 'preparing'].includes(order.status) && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              className="shrink-0 h-11 sm:h-9 px-3 font-heading font-bold text-[13px]"
+              onClick={() => setEditingOrder(order)}
+            >
+              Αλλαγή
+            </Button>
+          )}
           {['placed', 'accepted', 'preparing'].includes(order.status) && (
             <Button
               size="sm"
@@ -740,6 +753,14 @@ export function OrderQueue({
 
   return (
     <div className="space-y-3 relative">
+      {editingOrder && (
+        <StoreEditOrderDialog
+          open={!!editingOrder}
+          onOpenChange={(v) => { if (!v) setEditingOrder(null); }}
+          order={editingOrder as any}
+          onSaved={() => setEditingOrder(null)}
+        />
+      )}
 
       <div className="flex flex-col gap-2 mb-3">
         <div className="flex flex-wrap items-center gap-2">
