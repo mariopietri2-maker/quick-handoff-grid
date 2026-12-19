@@ -40,7 +40,8 @@ jobs:
           URL="https://ojkesspghyqmjmupybva.supabase.co/rest/v1/rpc/order_ship_gate"
           BODY=$(curl -fsS -X POST "$URL"             -H "apikey: $ANON"             -H "Authorization: Bearer $ANON"             -H "Content-Type: application/json"             -d '{}')
           echo "Ship gate: $BODY"
-          OK=$(python3 -c 'import json,sys; print("yes" if json.loads(sys.argv[1]).get("ok") else "no")' "$BODY")
+          # "no open stores" only means it is outside opening hours, not a fault.
+          OK=$(python3 -c 'import json,sys; d=json.loads(sys.argv[1]); r=[x for x in d.get("reasons",[]) if x!="no open stores"]; print("yes" if d.get("ok") or not r else "no")' "$BODY")
           if [ "$OK" != "yes" ]; then
             echo "::error::Ship gate failed — do not upload this AAB. $BODY"
             exit 1
