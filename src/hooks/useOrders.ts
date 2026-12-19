@@ -4,6 +4,9 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
 import { playOrderSound, showOrderNotification, startOrderAlertLoop, stopOrderAlertLoop } from '@/lib/notifications';
+
+/** The server cancels an order that isn't accepted after 30 rings (~84s); stop ringing there too. */
+const ORDER_RING_LIMIT = 30;
 import { playOfferAlert, stopOfferAlert } from '@/lib/driver-sound-prefs';
 import { isAppActive, notifyDriverOfferLocal } from '@/lib/push-register';
 import type { Database } from '@/integrations/supabase/types';
@@ -129,7 +132,7 @@ export function useStoreOrders(
               if (newId) setPendingIds((prev) => (prev.includes(newId) ? prev : [...prev, newId]));
               try {
                 if (!suppressSoundRef.current) {
-                  startOrderAlertLoop({ maxRepeats: null });
+                  startOrderAlertLoop({ maxRepeats: ORDER_RING_LIMIT, restart: true });
                 }
                 if (newId) showOrderNotification(newId, 0);
               } catch {}
@@ -150,10 +153,13 @@ export function useStoreOrders(
               const newId = row?.id as string | undefined;
               if (newId) setPendingIds((p) => (p.includes(newId) ? p : [...p, newId]));
               try {
-                if (!suppressSoundRef.current) startOrderAlertLoop({ maxRepeats: null });
+                if (!suppressSoundRef.current) startOrderAlertLoop({ maxRepeats: ORDER_RING_LIMIT, restart: true });
                 if (newId) showOrderNotification(newId, 0);
               } catch {}
               return;
+            }
+            if (row?.status === 'cancelled' && String(row?.notes ?? '').includes('Αυτόματη ακύρωση')) {
+              toast.error('Παραγγελία ακυρώθηκε αυτόματα: δεν έγινε αποδοχή μετά από 30 ειδοποιήσεις.');
             }
             if (row?.status && !ACTIVE_STATUSES.current.has(row.status)) {
               setOrders((prev) => {
@@ -274,7 +280,7 @@ export function useStoreOrders(
     const hasNew = orders.some((o) => o.status === 'placed');
     if (!hasNew) { stopOrderAlertLoop(); return; }
     if (autoAcceptEnabled) {
-      startOrderAlertLoop({ maxRepeats: null });
+      startOrderAlertLoop({ maxRepeats: ORDER_RING_LIMIT });
       const timer = window.setTimeout(async () => {
         if (autoAcceptingRef.current) return;
         const placed = orders.filter((o) => o.status === 'placed');
@@ -303,7 +309,7 @@ export function useStoreOrders(
       }, 10 * 2800);
       return () => window.clearTimeout(timer);
     }
-    startOrderAlertLoop({ maxRepeats: null });
+    startOrderAlertLoop({ maxRepeats: ORDER_RING_LIMIT });
   }, [orders, autoAcceptEnabled, suppressSound, fetchOrders]);
 
   useEffect(() => () => stopOrderAlertLoop(), []);

@@ -179,11 +179,13 @@ export function getStoreAlertsAllowed() {
   return storeAlertsAllowed;
 }
 
-export function startOrderAlertLoop(opts?: { maxRepeats?: number | null }) {
+export function startOrderAlertLoop(opts?: { maxRepeats?: number | null; restart?: boolean }) {
   if (!storeAlertsAllowed) return;
   const nextMax = opts && 'maxRepeats' in opts ? opts.maxRepeats ?? null : null;
   if (orderAlertTimer != null) {
     orderAlertMaxRepeats = nextMax;
+    // A brand-new order gets its own full set of rings.
+    if (opts?.restart) orderAlertCount = 0;
     if (orderAlertMaxRepeats != null && orderAlertCount >= orderAlertMaxRepeats) {
       stopOrderAlertLoop();
     }
