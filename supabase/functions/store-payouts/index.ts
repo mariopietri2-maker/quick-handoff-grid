@@ -13,6 +13,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.101.1";
 import { getAuthedUser, hasCronSecret } from "../_shared/auth.ts";
 import { createStripeClient } from "../_shared/stripe.ts";
 import { enqueueAlert } from "../_shared/alerts.ts";
+import { epsilonReady, loadEpsilonCfg, sendEpsilonDocument, type EpsilonCfg } from "../_shared/epsilon.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -39,18 +40,21 @@ Deno.serve(async (req) => {
 
   const { data: settings } = await admin
     .from("platform_settings")
-    .select("store_auto_payouts_enabled, store_payout_min")
+    .select("store_auto_payouts_enabled, store_payout_min, store_payout_statement_required")
     .eq("id", 1)
     .maybeSingle();
   if (!isManual && !settings?.store_auto_payouts_enabled) {
     return json({ ok: true, skipped: "auto payouts are switched off in admin" });
   }
   const minPayout = Number(settings?.store_payout_min ?? 10);
+  // Epsilon payout statement must be issued before any money moves (admin switch).
+  const statementRequired = settings?.store_payout_statement_required !== false;
+  const epsilon = statementRequired ? await loadEpsilonCfg(admin) : null;
 
   const stripe = createStripeClient("live");
   const { data: stores } = await admin
     .from("stores")
-    .select("id, name, stripe_account_id")
+    .select("id, name, legal_name, afm, doy, address, stripe_account_id")
     .not("stripe_account_id", "is", null);
 
   // Platform money actually available to send (EUR, cents).
@@ -91,6 +95,18 @@ Deno.serve(async (req) => {
       results.push({ store: s.name, status: "waiting_for_stripe_funds", amount: owed / 100, available: availableCents / 100 });
       continue;
     }
+    // Payout statement through Epsilon, BEFORE the transfer. If it can't be issued,
+    // this store's money is held (nothing is debited) and the admin is alerted.
+    let statementId: string | null = null;
+    if (statementRequired) {
+      const st = await ensureStatement(admin, epsilon, s, period, owed / 100, dryRun);
+      if (!st.ok) {
+        results.push({ store: s.name, status: "held_no_statement", amount: owed / 100, error: st.error });
+        continue;
+      }
+      statementId = st.id;
+    }
+
     if (dryRun) {
       results.push({ store: s.name, status: "would_pay", amount: owed / 100 });
       availableCents -= owed;
@@ -116,6 +132,9 @@ Deno.serve(async (req) => {
         { idempotencyKey: `store-payout-${row.payout_id}` },
       );
       await admin.rpc("finish_store_payout", { p_payout_id: row.payout_id, p_transfer_id: transfer.id });
+      if (statementId) {
+        await admin.from("store_payout_statements").update({ payout_id: row.payout_id, updated_at: new Date().toISOString() }).eq("id", statementId);
+      }
       availableCents -= cents;
       results.push({ store: s.name, status: "paid", amount: cents / 100, transfer: transfer.id });
     } catch (e) {
@@ -124,7 +143,7 @@ Deno.serve(async (req) => {
     }
   }
 
-  const failed = results.filter((r) => r.status === "failed" || r.status === "account_error");
+  const failed = results.filter((r) => r.status === "failed" || r.status === "account_error" || r.status === "held_no_statement");
   if (failed.length && !dryRun) {
     await enqueueAlert(admin, {
       event_type: "store_payout_failed",
@@ -137,6 +156,123 @@ Deno.serve(async (req) => {
 
   return json({ ok: true, period, dry_run: dryRun, results });
 });
+
+type StoreInfo = { id: string; name: string | null; legal_name?: string | null; afm?: string | null; doy?: string | null; address?: string | null };
+
+/**
+ * Builds this week's payout statement (all wallet movements since the last issued
+ * statement) and issues it through Epsilon. Reuses an already-issued statement for
+ * the same week if the amount still matches. Dry runs build it but do not issue.
+ */
+async function ensureStatement(
+  // deno-lint-ignore no-explicit-any
+  admin: any,
+  cfg: EpsilonCfg | null,
+  store: StoreInfo,
+  period: string,
+  amount: number,
+  dryRun: boolean,
+): Promise<{ ok: true; id: string | null } | { ok: false; error: string }> {
+  const { data: existing } = await admin
+    .from("store_payout_statements")
+    .select("id, status, amount")
+    .eq("store_id", store.id)
+    .eq("period_key", period)
+    .maybeSingle();
+  if (existing?.status === "issued") {
+    if (Math.abs(Number(existing.amount) - amount) < 0.005) return { ok: true, id: existing.id };
+    return { ok: false, error: `statement already issued this week for €${Number(existing.amount).toFixed(2)}, balance is now €${amount.toFixed(2)}` };
+  }
+  if (!epsilonReady(cfg)) {
+    return { ok: false, error: "Epsilon is not switched on (admin → Epsilon Τιμολόγηση)" };
+  }
+
+  // Movements since the last issued statement.
+  const { data: last } = await admin
+    .from("store_payout_statements")
+    .select("period_to")
+    .eq("store_id", store.id)
+    .eq("status", "issued")
+    .order("period_to", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const periodFrom: string | null = last?.period_to ?? null;
+  const periodTo = new Date().toISOString();
+  let q = admin
+    .from("store_wallet_ledger")
+    .select("created_at, type, amount, description, order_id")
+    .eq("store_id", store.id)
+    .neq("type", "payout")
+    .lte("created_at", periodTo)
+    .order("created_at", { ascending: true })
+    .limit(2000);
+  if (periodFrom) q = q.gt("created_at", periodFrom);
+  const { data: rows } = await q;
+  const ledger = (rows ?? []) as { created_at: string; type: string; amount: number; description: string | null; order_id: string | null }[];
+
+  const orderIds = [...new Set(ledger.map((r) => r.order_id).filter(Boolean))] as string[];
+  const refs: Record<string, string> = {};
+  if (orderIds.length) {
+    const { data: ords } = await admin.from("orders").select("id, store_order_number").in("id", orderIds);
+    for (const o of ords ?? []) refs[o.id] = o.store_order_number != null ? `#${String(o.store_order_number).padStart(4, "0")}` : String(o.id).slice(0, 8);
+  }
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const sum = (f: (t: string, a: number) => boolean) => r2(ledger.filter((r) => f(r.type, Number(r.amount))).reduce((x, r) => x + Number(r.amount), 0));
+  const totals = {
+    food: sum((t) => t === "order_earning"),
+    tips: sum((t) => t === "tip"),
+    charges: sum((t, a) => t !== "order_earning" && t !== "tip" && a < 0),
+    other: sum((t, a) => t !== "order_earning" && t !== "tip" && a >= 0),
+    payout: r2(amount),
+  };
+  const lines = ledger.map((r, i) => ({
+    line: i + 1,
+    date: r.created_at,
+    order: r.order_id ? refs[r.order_id] ?? null : null,
+    type: r.type === "tip" ? "tip" : r.type === "order_earning" ? "sale_share" : r.amount < 0 ? "charge" : "adjustment",
+    description: r.description ?? r.type,
+    amount: r2(Number(r.amount)),
+    vatRate: r.type === "tip" ? 0 : null,
+  }));
+
+  const { data: saved, error: saveErr } = await admin
+    .from("store_payout_statements")
+    .upsert({
+      store_id: store.id, period_key: period, period_from: periodFrom, period_to: periodTo,
+      amount: r2(amount), totals, lines, status: "pending", error: null, updated_at: periodTo,
+    }, { onConflict: "store_id,period_key" })
+    .select("id")
+    .single();
+  if (saveErr || !saved) return { ok: false, error: saveErr?.message ?? "could not save statement" };
+  if (dryRun) return { ok: true, id: saved.id };
+
+  const settings = (cfg!.settings ?? {}) as Record<string, unknown>;
+  const payload = {
+    documentType: "payout_statement",
+    environment: cfg!.environment ?? "sandbox",
+    companyId: cfg!.company_id ?? null,
+    branchId: cfg!.branch_id ?? null,
+    series: (settings["statement_series"] as string | undefined) ?? cfg!.document_series ?? null,
+    currency: "EUR",
+    period: { key: period, from: periodFrom, to: periodTo },
+    counterpart: { storeId: store.id, name: store.legal_name || store.name, afm: store.afm ?? null, doy: store.doy ?? null, address: store.address ?? null },
+    totals,
+    lines,
+    reference: `payout-${store.id}-${period}`,
+  };
+  const path = typeof settings["statement_path"] === "string" && settings["statement_path"] ? String(settings["statement_path"]) : "/documents/statements";
+  const res = await sendEpsilonDocument(cfg!, path, payload, `${period}-${store.id.slice(0, 6)}`);
+  if (!res.ok) {
+    await admin.from("store_payout_statements").update({ status: "failed", error: res.error.slice(0, 500), payload, updated_at: new Date().toISOString() }).eq("id", saved.id);
+    return { ok: false, error: res.error };
+  }
+  await admin.from("store_payout_statements").update({
+    status: "issued", error: null, payload: { ...payload, dryRun: res.dryRun },
+    number: res.number, fiscal_mark: res.mark, fiscal_uid: res.uid, fiscal_qr: res.qr,
+    issued_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+  }).eq("id", saved.id);
+  return { ok: true, id: saved.id };
+}
 
 function isoWeekKey(d: Date): string {
   const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
