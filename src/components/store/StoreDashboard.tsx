@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  TrendingUp, ShoppingBag, Wallet, CheckCircle2, PackagePlus, Eye, EyeOff,
+  TrendingUp, Eye, EyeOff, Phone, Ban, Clock, Volume2,
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { cn } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
 import { useStoreAnalytics } from '@/hooks/useStoreAnalytics';
 import { OrderQueue } from './OrderQueue';
-import { formatOrderNumber } from '@/lib/order-number';
 import type { OrderWithItems } from '@/hooks/useOrders';
 
 interface Props {
@@ -16,40 +15,15 @@ interface Props {
   orders: OrderWithItems[];
   onStatusUpdate: (orderId: string, newStatus: string, options?: { estimatedPrepTime?: number }) => Promise<boolean> | void;
   pendingIds?: string[] | Set<string>;
+  /** Jump to another store tab (quick actions). */
+  onNavigate?: (tab: string) => void;
 }
 
 const CARD = 'rounded-2xl border border-border bg-card shadow-[0_1px_2px_rgba(15,23,42,.05),0_8px_24px_-12px_rgba(15,23,42,.12)]';
 
-function BigStat(props: {
-  icon: any; label: string; value: React.ReactNode; sub?: string; accent: string;
-}) {
-  const Icon = props.icon;
-  return (
-    <div className={cn(CARD, 'flex items-center gap-3 p-4')}>
-      <span className={cn('inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl', props.accent)}>
-        <Icon className="h-[19px] w-[19px]" strokeWidth={2.2} />
-      </span>
-      <div className="min-w-0">
-        <span className="block text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">{props.label}</span>
-        <b className="mt-0.5 block truncate text-[19px] font-extrabold leading-tight tabular-nums">{props.value}</b>
-        {props.sub && <span className="block truncate text-[10.5px] text-muted-foreground">{props.sub}</span>}
-      </div>
-    </div>
-  );
-}
-
-const orderStatus: Record<string, { label: string; cls: string }> = {
-  placed:    { label: 'Νέα',           cls: 'text-amber-700 bg-amber-500/10 border-amber-500/30' },
-  accepted:  { label: 'Αποδεκτή',      cls: 'text-indigo-700 bg-indigo-500/10 border-indigo-500/30' },
-  preparing: { label: 'Κουζίνα',       cls: 'text-orange-700 bg-orange-500/10 border-orange-500/30' },
-  ready:     { label: 'Έτοιμη',        cls: 'text-sky-700 bg-sky-500/10 border-sky-500/30' },
-  picked_up: { label: 'Παραλήφθηκε',   cls: 'text-violet-700 bg-violet-500/10 border-violet-500/30' },
-  delivered: { label: 'Παραδόθηκε',    cls: 'text-emerald-700 bg-emerald-500/10 border-emerald-500/30' },
-  cancelled: { label: 'Ακυρώθηκε',     cls: 'text-rose-700 bg-rose-500/10 border-rose-500/30' },
-};
 
 export default function StoreDashboard({
-  storeId, storeName, orders, onStatusUpdate, pendingIds,
+  storeId, storeName, orders, onStatusUpdate, pendingIds, onNavigate,
 }: Props) {
   const analytics = useStoreAnalytics(storeId);
   const [revealMoney, setRevealMoney] = useState(false);
@@ -93,11 +67,14 @@ export default function StoreDashboard({
     return { delivered, cancelled };
   }, [analytics.statusBreakdown]);
 
+  const counts = useMemo(() => ({
+    pending: orders.filter((o) => o.status === 'placed').length,
+    active: orders.filter((o) => o.status === 'accepted' || o.status === 'preparing').length,
+    ready: orders.filter((o) => o.status === 'ready').length,
+  }), [orders]);
+
   const revenue = analytics.loading ? null : analytics.todayRevenue;
   const orderCount = analytics.loading ? null : analytics.todayOrders;
-  const onTimePct = onTime.delivered + onTime.cancelled > 0
-    ? Math.round((onTime.delivered / (onTime.delivered + onTime.cancelled)) * 100)
-    : null;
 
   const money = (n: number | null | undefined) => {
     if (typeof n !== 'number') return '—';
@@ -112,25 +89,51 @@ export default function StoreDashboard({
 
   return (
     <div className="space-y-3">
-      {/* Overview strip */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <BigStat icon={TrendingUp} label="Έσοδα Σήμερα"
-          value={revenue === null ? '—' : `€${revenue.toFixed(0)}`}
-          sub={revenue === null ? 'φόρτωση…' : `€${revenue.toFixed(2)}`}
-          accent="bg-amber-500/10 text-amber-700" />
-        <BigStat icon={ShoppingBag} label="Παραγγελίες Σήμερα"
-          value={orderCount === null ? '—' : String(orderCount)}
-          sub={`${orders.length} ενεργές`}
-          accent="bg-emerald-500/10 text-emerald-700" />
-        <BigStat icon={Wallet} label="Σε Πορτοφόλι"
-          value={money(walletBal)}
-          sub={moneyFull(walletBal)}
-          accent="bg-sky-500/10 text-sky-600" />
-        <BigStat icon={CheckCircle2} label="On-time Παράδοση"
-          value={onTimePct === null ? '—' : `${onTimePct}%`}
-          sub={`${onTime.delivered} παραδόθηκαν`}
-          accent="bg-indigo-500/10 text-indigo-500" />
+      {/* One counter row */}
+      <div className="grid grid-cols-4 gap-2">
+        {[
+          { label: 'Νέες', value: String(counts.pending), hot: counts.pending > 0 },
+          { label: 'Σε εξέλιξη', value: String(counts.active) },
+          { label: 'Έτοιμες', value: String(counts.ready) },
+          { label: 'Σήμερα', value: revenue === null ? '—' : `€${revenue.toFixed(0)}` },
+        ].map((t) => (
+          <div
+            key={t.label}
+            className={cn(
+              'rounded-xl border px-2 py-2 text-center',
+              t.hot ? 'border-primary bg-primary/10 animate-pulse' : 'border-border bg-card',
+            )}
+          >
+            <p className="text-[11px] font-semibold text-muted-foreground">{t.label}</p>
+            <p className="text-xl sm:text-2xl font-extrabold tabular-nums text-foreground">{t.value}</p>
+          </div>
+        ))}
       </div>
+
+      {/* Quick actions: the everyday jobs, one tap away */}
+      {onNavigate && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {[
+            { tab: 'external', label: 'Τηλεφωνική παραγγελία', icon: Phone },
+            { tab: 'menu', label: 'Εξαντλήθηκε προϊόν', icon: Ban },
+            { tab: 'hours', label: 'Ωράριο', icon: Clock },
+            { tab: 'settings', label: 'Ήχος & ρυθμίσεις', icon: Volume2 },
+          ].map((a) => {
+            const Icon = a.icon;
+            return (
+              <button
+                key={a.tab}
+                type="button"
+                onClick={() => onNavigate(a.tab)}
+                className={cn(CARD, 'flex items-center gap-2 px-3 py-3 text-left text-sm font-heading font-semibold hover:border-primary/50 active:scale-[0.99] transition')}
+              >
+                <Icon className="h-5 w-5 text-primary shrink-0" />
+                <span className="leading-tight">{a.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Kitchen board */}
       <OrderQueue
@@ -147,33 +150,8 @@ export default function StoreDashboard({
         pendingIds={pendingIds}
       />
 
-      {/* Bottom panels */}
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        <div className={cn(CARD, 'overflow-hidden')}>
-          <div className="flex items-center gap-2 border-b border-border p-3">
-            <PackagePlus className="h-4 w-4 text-muted-foreground" />
-            <h3 className="text-sm font-bold">Σύνοψη Παραγγελιών</h3>
-            <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-[10.5px] font-semibold text-muted-foreground">{orders.length}</span>
-          </div>
-          <div className="divide-y divide-border/70">
-            {orders.length === 0 ? (
-              <p className="px-3 py-8 text-center text-xs text-muted-foreground">Καμία ενεργή παραγγελία</p>
-            ) : (
-              orders.slice(0, 6).map((o) => {
-                const item = orderStatus[o.status] ?? orderStatus.placed;
-                return (
-                  <div key={o.id} className="flex items-center gap-2.5 px-3 py-2.5 text-[12.5px]">
-                    <span className="font-mono text-[11.5px] font-bold">{formatOrderNumber(o)}</span>
-                    <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-[10.5px] font-semibold', item.cls)}>{item.label}</span>
-                    <span className="min-w-0 flex-1 truncate text-muted-foreground">{o.order_items?.[0]?.name ?? '—'}</span>
-                    <span className="font-bold tabular-nums">€{Number(o.total_amount).toFixed(2)}</span>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
-
+      {/* Today */}
+      <div className="grid grid-cols-1 gap-3">
         <div className={cn(CARD, 'overflow-hidden')}>
           <div className="flex items-center gap-2 border-b border-border p-3">
             <TrendingUp className="h-4 w-4 text-muted-foreground" />

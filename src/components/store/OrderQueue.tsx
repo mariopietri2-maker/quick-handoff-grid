@@ -874,6 +874,16 @@ export function OrderQueue({
         </div>
       </div>
 
+      {newCol.items.length === 0 && acceptedCol.items.length === 0 && (columns[2]?.items.length ?? 0) === 0 ? (
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 py-10 px-4 text-center">
+          <div className="relative mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-success/10">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success/20" />
+            <ShoppingBag className="relative h-7 w-7 text-success" strokeWidth={1.75} />
+          </div>
+          <p className="font-heading font-bold text-foreground">Σε αναμονή για παραγγελίες</p>
+          <p className="mt-1 text-sm text-muted-foreground">Μόλις έρθει νέα παραγγελία θα ακούσεις ήχο και θα εμφανιστεί εδώ.</p>
+        </div>
+      ) : (
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 min-h-[50vh]">
         {[newCol, acceptedCol].map((col) => (
           <section key={col.id} className="flex flex-col min-h-0">
@@ -905,6 +915,7 @@ export function OrderQueue({
           </section>
         ))}
       </div>
+      )}
 
       {readyCol.items.length > 0 && (
         <section className="rounded-xl border border-success/25 bg-success/5 p-3 space-y-2">
