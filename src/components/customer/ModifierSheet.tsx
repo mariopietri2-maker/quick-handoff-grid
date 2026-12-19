@@ -82,7 +82,7 @@ export function ModifierSheet({
     return rows.filter((r) => !/μέγεθος|μεγεθος|size|διάσταση/i.test(r.group_name));
   }, [rows, hideSize]);
 
-  const groups = useMemo(() => {
+  const allGroups = useMemo(() => {
     const map = new Map<string, Group>();
     for (const r of visibleRows) {
       const g = map.get(r.group_name) ?? {
@@ -98,6 +98,22 @@ export function ModifierSheet({
     }
     return [...map.values()];
   }, [visibleRows]);
+
+  // A group named "… (με 30cm)" only shows once the option "30cm" is picked
+  // (e.g. the free drink that comes with a 30cm pizza only).
+  const groups = useMemo(() => {
+    const picked = new Set<string>();
+    for (const g of allGroups) {
+      for (const id of selected[g.name] ?? []) {
+        const o = g.options.find((x) => x.id === id);
+        if (o) picked.add(o.option_name.trim().toLowerCase());
+      }
+    }
+    return allGroups.filter((g) => {
+      const need = requiredOptionFor(g.name);
+      return !need || picked.has(need);
+    });
+  }, [allGroups, selected]);
 
   const toggle = (group: Group, optionId: string) => {
     setSelected((prev) => {
@@ -190,7 +206,7 @@ export function ModifierSheet({
             {groups.map((g) => (
               <div key={g.name}>
                 <p className="font-heading font-bold text-[13px] c-ink mb-2">
-                  {g.name}
+                  {displayGroupName(g.name)}
                   {g.required && (
                     <span className="ml-1.5 text-[11px] font-semibold text-primary">Υποχρεωτικό</span>
                   )}
@@ -255,4 +271,15 @@ export async function itemHasModifiers(menuItemId: string): Promise<boolean> {
     .select('id', { count: 'exact', head: true })
     .eq('menu_item_id', menuItemId);
   return (count ?? 0) > 0;
+}
+
+/** "Δώρο αναψυκτικό 330ml (με 30cm)" → "30cm": the option that must be picked first. */
+export function requiredOptionFor(groupName: string): string | null {
+  const m = /\(με\s+([^)]+)\)\s*$/i.exec(groupName);
+  return m ? m[1].trim().toLowerCase() : null;
+}
+
+/** Group title without the "(με …)" condition. */
+export function displayGroupName(groupName: string): string {
+  return groupName.replace(/\s*\(με\s+[^)]+\)\s*$/i, '').trim() || groupName;
 }

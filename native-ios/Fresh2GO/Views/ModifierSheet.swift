@@ -9,11 +9,30 @@ struct ModifierSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var selected: [String: MenuModifier] = [:]
 
-    private var groups: [(String, [MenuModifier])] {
+    private var allGroups: [(String, [MenuModifier])] {
         let g = Dictionary(grouping: options, by: \.groupName)
         return g.keys
             .sorted { (g[$0]?.map(\.sortOrder).min() ?? 0) < (g[$1]?.map(\.sortOrder).min() ?? 0) }
             .map { ($0, (g[$0] ?? []).sorted { $0.sortOrder < $1.sortOrder }) }
+    }
+    /// A group named "… (με 30cm)" only shows once the option "30cm" is picked
+    /// (the free drink comes with a 30cm pizza only).
+    private var groups: [(String, [MenuModifier])] {
+        let picked = Set(selected.values.map { $0.optionName.trimmingCharacters(in: .whitespaces).lowercased() })
+        return allGroups.filter { g in Self.needs(g.0).map { picked.contains($0) } ?? true }
+    }
+    private var visibleSelection: [MenuModifier] {
+        let names = Set(groups.map(\.0))
+        return selected.values.filter { names.contains($0.groupName) }
+    }
+    static func needs(_ group: String) -> String? {
+        guard let r = group.range(of: #"\(με\s+([^)]+)\)\s*$"#, options: [.regularExpression, .caseInsensitive]) else { return nil }
+        let inner = group[r].dropFirst(3).trimmingCharacters(in: CharacterSet(charactersIn: " )"))
+        return inner.lowercased()
+    }
+    static func title(_ group: String) -> String {
+        let t = group.replacingOccurrences(of: #"\s*\(με\s+[^)]+\)\s*$"#, with: "", options: [.regularExpression, .caseInsensitive])
+        return t.isEmpty ? group : t
     }
     private var autoGroups: Set<String> {
         Set(groups.filter { $0.1.contains(where: \.isRequired) && $0.1.count == 1 }.map(\.0))
@@ -28,7 +47,7 @@ struct ModifierSheet: View {
     private var missingRequired: Bool {
         groups.contains { g in g.1.contains(where: \.isRequired) && !g.1.contains { selected[$0.id] != nil } }
     }
-    private var total: Double { item.price + selected.values.reduce(0) { $0 + $1.priceDelta } }
+    private var total: Double { item.price + visibleSelection.reduce(0) { $0 + $1.priceDelta } }
 
     var body: some View {
         NavigationStack {
@@ -56,7 +75,7 @@ struct ModifierSheet: View {
                         }
                     } header: {
                         HStack {
-                            Text(name)
+                            Text(Self.title(name))
                             if required && !autoGroups.contains(name) {
                                 Text("Υποχρεωτικό").font(.caption2.bold()).foregroundStyle(Brand.orangeDark)
                             }
@@ -71,7 +90,7 @@ struct ModifierSheet: View {
             }
             .safeAreaInset(edge: .bottom) {
                 Button {
-                    onAdd(Array(selected.values).sorted { $0.sortOrder < $1.sortOrder })
+                    onAdd(visibleSelection.sorted { $0.sortOrder < $1.sortOrder })
                     dismiss()
                 } label: {
                     Text(needsIngredient ? "Διάλεξε τουλάχιστον 1 υλικό"
