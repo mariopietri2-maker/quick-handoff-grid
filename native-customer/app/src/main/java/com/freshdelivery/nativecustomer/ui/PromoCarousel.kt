@@ -42,6 +42,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 
 @Composable
 internal fun PromoCarousel(
@@ -85,7 +87,7 @@ internal fun PromoCarousel(
             state = pagerState,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(120.dp)
+                .height(136.dp)
                 .nestedScroll(passVertical)
                 .clip(RoundedCornerShape(24.dp)),
             pageSpacing = 0.dp,
@@ -108,6 +110,28 @@ internal fun PromoCarousel(
                     .background(gradient)
                     .clickable { onPromoClick(promo) },
             ) {
+                val photo = promo.imageUrl?.takeIf { it.isNotBlank() }
+                if (photo != null) {
+                    AsyncImage(
+                        model = photo,
+                        contentDescription = promo.title,
+                        contentScale = ContentScale.Crop,
+                        alignment = Alignment.CenterEnd,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    // Darken the left side so the text stays readable over the photo.
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.horizontalGradient(
+                                    0f to Color(0xE6431407),
+                                    0.45f to Color(0x99431407),
+                                    0.7f to Color.Transparent,
+                                ),
+                            ),
+                    )
+                }
                 Box(
                     Modifier
                         .fillMaxSize()
@@ -125,16 +149,18 @@ internal fun PromoCarousel(
                     Modifier.fillMaxSize().padding(18.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(
-                        Modifier
-                            .padding(end = 12.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Color.Black.copy(alpha = 0.35f))
-                            .padding(12.dp),
-                    ) {
-                        Text("\uD83C\uDF81", style = MaterialTheme.typography.headlineMedium)
+                    if (photo == null) {
+                        Box(
+                            Modifier
+                                .padding(end = 12.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Color.Black.copy(alpha = 0.35f))
+                                .padding(12.dp),
+                        ) {
+                            Text("\uD83C\uDF81", style = MaterialTheme.typography.headlineMedium)
+                        }
                     }
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).then(if (photo != null) Modifier.padding(end = 130.dp) else Modifier)) {
                         if (promo.tag.isNotBlank()) {
                             Text(
                                 promo.tag,
@@ -156,6 +182,19 @@ internal fun PromoCarousel(
                                 color = Color.White.copy(alpha = 0.9f),
                                 style = MaterialTheme.typography.bodySmall,
                                 maxLines = 2,
+                            )
+                        }
+                        if (photo != null) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                "Παράγγειλε →",
+                                color = Color(0xFF7C2D12),
+                                fontWeight = FontWeight.ExtraBold,
+                                style = MaterialTheme.typography.labelMedium,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(99.dp))
+                                    .background(Color(0xFFFDE047))
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
                             )
                         }
                     }

@@ -133,8 +133,8 @@ export const DEFAULT_CONFIG: CustomerAppConfig = {
     { label: 'Γλυκά', emoji: '🍰', category: 'Γλυκά' },
   ],
   promos: [
-    { tag: '−10%', title: '10% έκπτωση', subtitle: 'Γράψε τον κωδικό WELCOME στο καλάθι', code: 'WELCOME', gradient: 'dark', enabled: true, image_url: null },
-    { tag: 'ΔΩΡΟ', title: 'Πίτσα 30cm + αναψυκτικό δώρο', subtitle: 'Pizza Pan 1+1 · διάλεξε αναψυκτικό 330ml', code: '', gradient: 'hero', enabled: true, store_id: '6f1bd04b-5092-41a7-b68f-e3f40d63d904', image_url: null },
+    { tag: '−10%', title: '10% έκπτωση', subtitle: 'Γράψε τον κωδικό WELCOME στο καλάθι', code: 'WELCOME', gradient: 'dark', enabled: false, image_url: null },
+    { tag: 'PIZZA PAN 1+1', title: 'Πίτσα 30cm', subtitle: '+ αναψυκτικό 330ml ΔΩΡΟ', code: '', gradient: 'hero', enabled: true, store_id: '6f1bd04b-5092-41a7-b68f-e3f40d63d904', image_url: '/brand/promos/pizza30-drink.jpg' },
   ],
   hero_cards: [],
   games: {
