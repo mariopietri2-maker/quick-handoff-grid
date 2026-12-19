@@ -1,6 +1,12 @@
 package com.freshdelivery.nativecustomer.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,7 +29,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.outlined.Restaurant
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.ShoppingBag
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FavoriteBorder
@@ -37,12 +50,17 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -55,7 +73,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -68,6 +88,8 @@ import com.freshdelivery.nativecustomer.ui.theme.FreshGreenDark
 import com.freshdelivery.nativecustomer.ui.theme.FreshInk
 import com.freshdelivery.nativecustomer.ui.theme.FreshMuted
 import com.freshdelivery.nativecustomer.ui.theme.FreshRose
+import com.freshdelivery.nativecustomer.data.StoreRating
+import kotlinx.coroutines.launch
 
 // Same look as the iPhone app: cream home with big store cards, clean white menu page.
 
@@ -87,10 +109,48 @@ internal fun CleanHomeTab(
     onEditAddress: () -> Unit,
     onRefresh: () -> Unit,
     onOpenCart: () -> Unit,
+    onOpenStoreHighlight: (String, String?) -> Unit = { _, _ -> },
+    onSearch: (String) -> Unit = {},
+    onUseLocation: () -> Unit = {},
+    onTab: (com.freshdelivery.nativecustomer.data.CustomerTab) -> Unit = {},
+    onToggleFavorite: (String) -> Unit = {},
 ) {
-    val stores = remember(state.visibleStores) {
-        state.visibleStores.sortedBy { if (isStoreOpenNow(it)) 0 else 1 }
+    val focus = LocalFocusManager.current
+    var filter by remember { mutableStateOf(HomeFilter.All) }
+    val base = state.visibleStores
+    val hasLocation = state.deliveryLat != null && state.deliveryLng != null
+    val searching = state.searchQuery.isNotBlank()
+    val anyDeals = base.any { !it.promo_badge.isNullOrBlank() }
+    val anyFree = base.any { isFreeDeliveryStore(it) } && !base.all { isFreeDeliveryStore(it) }
+    val anyFav = base.any { state.favoriteStoreIds.contains(it.id) }
+    // Fall back to "Όλα" if the chosen chip disappears (e.g. last favourite removed).
+    LaunchedEffect(anyDeals, anyFree, anyFav, hasLocation) {
+        if ((filter == HomeFilter.Deals && !anyDeals) || (filter == HomeFilter.FreeDelivery && !anyFree) ||
+            (filter == HomeFilter.Fav && !anyFav) || (filter == HomeFilter.Near && !hasLocation)
+        ) filter = HomeFilter.All
     }
+    val filtered = remember(base, filter, state.favoriteStoreIds, state.deliveryLat, state.deliveryLng) {
+        val list = when (filter) {
+            HomeFilter.Open -> base.filter { isStoreOpenNow(it) }
+            HomeFilter.Deals -> base.filter { !it.promo_badge.isNullOrBlank() }
+            HomeFilter.FreeDelivery -> base.filter { isFreeDeliveryStore(it) }
+            HomeFilter.Fav -> base.filter { state.favoriteStoreIds.contains(it.id) }
+            else -> base
+        }
+        if (filter == HomeFilter.Near && hasLocation) {
+            list.sortedBy { storeDistanceKm(state.deliveryLat!!, state.deliveryLng!!, it) }
+        } else {
+            list.sortedWith(compareBy<StoreRow> { if (state.favoriteStoreIds.contains(it.id)) 0 else 1 }.thenBy { it.name ?: "" })
+        }
+    }
+    val openStores = filtered.filter { it.is_active != false && isStoreOpenNow(it) }
+    val closedStores = filtered.filter { !(it.is_active != false && isStoreOpenNow(it)) }
+    val showDiscovery = filter == HomeFilter.All && !searching
+    val promos = state.appConfig.promos.filter { it.enabled && it.title.isNotBlank() }
+    val reorders = state.orders.distinctBy { it.order.store_id }
+        .mapNotNull { o -> state.stores.firstOrNull { it.id == o.order.store_id }?.let { s -> s to o } }
+        .take(6)
+
     var refreshing by remember { mutableStateOf(false) }
     LaunchedEffect(refreshing) {
         if (!refreshing) return@LaunchedEffect
@@ -100,70 +160,238 @@ internal fun CleanHomeTab(
     LaunchedEffect(state.busy) { if (refreshing && !state.busy) refreshing = false }
 
     Box(Modifier.fillMaxSize().background(Cream)) {
-        PullToRefreshBox(
-            isRefreshing = refreshing,
-            onRefresh = { refreshing = true; onRefresh() },
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            LazyColumn(Modifier.fillMaxSize()) {
-                item {
-                    Text(
-                        "Fresh2GO",
-                        fontSize = 32.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = FreshInk,
-                        modifier = Modifier
-                            .then(if (!state.isOffline) Modifier.statusBarsPadding() else Modifier)
-                            .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 14.dp),
-                    )
-                }
-                item {
-                    Row(
+        Column(Modifier.fillMaxSize()) {
+            // ── Fixed header: address · location · cart · profile, then search and filters
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Color.White)
+                    .then(if (!state.isOffline) Modifier.statusBarsPadding() else Modifier)
+                    .padding(top = 6.dp, bottom = 10.dp),
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Fresh2GoBagMark(size = 36.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Column(
                         Modifier
-                            .padding(horizontal = 16.dp)
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Color.White)
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
                             .clickable(onClick = onEditAddress)
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                            .padding(vertical = 4.dp, horizontal = 4.dp),
                     ) {
-                        Icon(Icons.Outlined.LocationOn, null, tint = FreshGreen, modifier = Modifier.size(22.dp))
-                        Spacer(Modifier.width(10.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("Παράδοση σε", color = FreshGreen, style = MaterialTheme.typography.labelMedium)
+                        Text("Παράδοση σε", color = FreshGreenDark, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 state.deliveryAddress.ifBlank { "Πρόσθεσε διεύθυνση" },
                                 color = FreshInk,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleSmall,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
                             )
-                        }
-                        Icon(Icons.Outlined.ExpandMore, null, tint = FreshGreen)
-                    }
-                }
-                item {
-                    Text(
-                        "Καταστήματα",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = FreshInk,
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
-                    )
-                }
-                if (stores.isEmpty()) {
-                    item {
-                        Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
-                            if (state.busy) CircularProgressIndicator(color = FreshGreen)
-                            else Text("Δεν υπάρχουν καταστήματα ακόμα.", color = FreshMuted)
+                            Icon(Icons.Outlined.ExpandMore, null, tint = FreshInk, modifier = Modifier.size(20.dp))
                         }
                     }
+                    IconButton(onClick = onUseLocation) {
+                        Icon(Icons.Outlined.MyLocation, "Χρήση τρέχουσας τοποθεσίας", tint = FreshInk)
+                    }
+                    Box {
+                        IconButton(onClick = onOpenCart) {
+                            Icon(Icons.Outlined.ShoppingBag, "Καλάθι", tint = FreshInk)
+                        }
+                        if (state.cartCount > 0) {
+                            Surface(color = FreshGreen, shape = CircleShape, modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp)) {
+                                Text(
+                                    if (state.cartCount > 9) "9+" else "${state.cartCount}",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 10.sp,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                )
+                            }
+                        }
+                    }
+                    IconButton(onClick = { onTab(com.freshdelivery.nativecustomer.data.CustomerTab.Profile) }) {
+                        Icon(Icons.Outlined.AccountCircle, "Λογαριασμός", tint = FreshInk)
+                    }
                 }
-                items(stores, key = { it.id }) { store ->
-                    CleanStoreCard(store, state.deliveryLat, state.deliveryLng) { onOpenStore(store) }
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = state.searchQuery,
+                    onValueChange = onSearch,
+                    singleLine = true,
+                    placeholder = { Text("Κατάστημα ή πιάτο (π.χ. πίτσα, κρέπα)", color = FreshMuted) },
+                    leadingIcon = { Icon(Icons.Outlined.Search, null, tint = FreshMuted) },
+                    trailingIcon = if (searching) {
+                        { IconButton(onClick = { onSearch(""); focus.clearFocus() }) { Icon(Icons.Outlined.Close, "Καθαρισμός", tint = FreshMuted) } }
+                    } else null,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = Color(0xFFF5F2EE),
+                        focusedContainerColor = Color.White,
+                        unfocusedBorderColor = Color.Transparent,
+                        focusedBorderColor = FreshGreen,
+                        cursorColor = FreshGreen,
+                    ),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                )
+                if (!searching && base.size > 1) {
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FreshFilterChip("Όλα", filter == HomeFilter.All) { filter = HomeFilter.All }
+                        FreshFilterChip("Ανοιχτά τώρα", filter == HomeFilter.Open) { filter = HomeFilter.Open }
+                        if (anyDeals) FreshFilterChip("Προσφορές", filter == HomeFilter.Deals) { filter = HomeFilter.Deals }
+                        if (anyFree) FreshFilterChip("Δωρεάν παράδοση", filter == HomeFilter.FreeDelivery) { filter = HomeFilter.FreeDelivery }
+                        if (anyFav) FreshFilterChip("Αγαπημένα", filter == HomeFilter.Fav) { filter = HomeFilter.Fav }
+                        if (hasLocation) FreshFilterChip("Κοντά μου", filter == HomeFilter.Near) { filter = HomeFilter.Near }
+                    }
                 }
-                item { Spacer(Modifier.height(if (state.cartCount > 0) 110.dp else 24.dp)) }
+            }
+            HorizontalDivider(color = FreshDivider)
+
+            PullToRefreshBox(
+                isRefreshing = refreshing,
+                onRefresh = { refreshing = true; onRefresh() },
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                LazyColumn(Modifier.fillMaxSize()) {
+                    if (state.isOffline) {
+                        item {
+                            Surface(color = Color(0xFFFFF3E0), modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    "Χωρίς σύνδεση — τα δεδομένα μπορεί να μην είναι ενημερωμένα.",
+                                    color = Color(0xFFB45309),
+                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                                )
+                            }
+                        }
+                    }
+                    // Search: matching dishes first
+                    if (searching && state.dishHits.isNotEmpty()) {
+                        item { SectionTitle("Πιάτα") }
+                        item {
+                            Column(
+                                Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White),
+                            ) {
+                                state.dishHits.take(12).forEachIndexed { i, dish ->
+                                    if (i > 0) HorizontalDivider(Modifier.padding(start = 16.dp), color = FreshDivider)
+                                    Row(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .clickable { focus.clearFocus(); onOpenStoreHighlight(dish.store_id, dish.id) }
+                                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(dish.name, fontWeight = FontWeight.Bold, color = FreshInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(dish.store_name ?: "Κατάστημα", color = FreshMuted, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                        Text("€%.2f".format(dish.price), fontWeight = FontWeight.Bold, color = FreshInk)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    // Offers carousel (admin-managed)
+                    if (showDiscovery && promos.isNotEmpty()) {
+                        item(key = "promos") {
+                            Box(Modifier.padding(top = 12.dp)) {
+                                PromoCarousel(
+                                    promos = promos,
+                                    onPromoClick = { promo ->
+                                        val sid = promo.storeId?.trim().orEmpty()
+                                        val q = sid.ifBlank { promo.title }.lowercase()
+                                        val store = state.stores.firstOrNull { it.id == sid }
+                                            ?: state.stores.firstOrNull { s -> val n = s.name?.lowercase().orEmpty(); n.isNotBlank() && (n.contains(q) || q.contains(n)) }
+                                        if (store != null) onOpenStore(store)
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    // Order again
+                    if (showDiscovery && reorders.isNotEmpty()) {
+                        item { SectionTitle("Παράγγειλε ξανά", action = "Ιστορικό") { onTab(com.freshdelivery.nativecustomer.data.CustomerTab.Orders) } }
+                        item {
+                            Row(
+                                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                reorders.forEach { (store, o) ->
+                                    Row(
+                                        Modifier
+                                            .width(220.dp)
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(Color.White)
+                                            .clickable { onOpenStore(store) }
+                                            .padding(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        val url = store.cover_image_url?.takeIf { it.isNotBlank() } ?: store.image_url
+                                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(Peach)) {
+                                            if (!url.isNullOrBlank()) AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                        }
+                                        Spacer(Modifier.width(10.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(store.name ?: o.storeName ?: "Κατάστημα", fontWeight = FontWeight.Bold, color = FreshInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text("Τελευταία: €%.2f".format(o.order.total_amount ?: 0.0), color = FreshMuted, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    // Stores — open first, then closed (each store once)
+                    if (openStores.isNotEmpty()) {
+                        item { SectionTitle(if (searching) "Καταστήματα" else "Ανοιχτά τώρα", count = openStores.size) }
+                        items(openStores, key = { "o-${it.id}" }) { store ->
+                            CleanStoreCard(store, state.deliveryLat, state.deliveryLng, state.storeRatings[store.id], state.favoriteStoreIds.contains(store.id), { onToggleFavorite(store.id) }) { onOpenStore(store) }
+                        }
+                    }
+                    if (closedStores.isNotEmpty() && filter != HomeFilter.Open) {
+                        item { SectionTitle(if (openStores.isEmpty()) "Κλειστά αυτή τη στιγμή" else "Κλειστά τώρα", count = closedStores.size) }
+                        items(closedStores, key = { "c-${it.id}" }) { store ->
+                            CleanStoreCard(store, state.deliveryLat, state.deliveryLng, state.storeRatings[store.id], state.favoriteStoreIds.contains(store.id), { onToggleFavorite(store.id) }) { onOpenStore(store) }
+                        }
+                    }
+                    if (filtered.isEmpty() || (filter == HomeFilter.Open && openStores.isEmpty())) {
+                        item {
+                            Column(Modifier.fillMaxWidth().padding(36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                if (state.busy && base.isEmpty()) {
+                                    CircularProgressIndicator(color = FreshGreen)
+                                } else {
+                                    Icon(Icons.Outlined.Restaurant, null, tint = FreshMuted, modifier = Modifier.size(44.dp))
+                                    Spacer(Modifier.height(10.dp))
+                                    Text(
+                                        when {
+                                            searching -> "Κανένα κατάστημα για «${state.searchQuery.trim()}»"
+                                            filter == HomeFilter.Open -> "Κανένα κατάστημα δεν είναι ανοιχτό τώρα."
+                                            else -> "Δεν βρέθηκαν καταστήματα."
+                                        },
+                                        color = FreshMuted,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    if (searching || filter != HomeFilter.All) {
+                                        TextButton(onClick = { onSearch(""); filter = HomeFilter.All }) {
+                                            Text("Δες όλα τα καταστήματα", color = FreshGreen, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    item { Spacer(Modifier.height(if (state.cartCount > 0) 110.dp else 24.dp)) }
+                }
             }
         }
         if (state.cartCount > 0) {
@@ -180,41 +408,85 @@ internal fun CleanHomeTab(
 }
 
 @Composable
-private fun CleanStoreCard(store: StoreRow, lat: Double?, lng: Double?, onClick: () -> Unit) {
+private fun SectionTitle(title: String, count: Int? = null, action: String? = null, onAction: () -> Unit = {}) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 20.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = FreshInk)
+        if (count != null) {
+            Spacer(Modifier.width(8.dp))
+            Text("$count", color = FreshMuted, style = MaterialTheme.typography.titleMedium)
+        }
+        Spacer(Modifier.weight(1f))
+        if (action != null) TextButton(onClick = onAction) { Text(action, color = FreshGreenDark, fontWeight = FontWeight.Bold) }
+    }
+}
+
+@Composable
+private fun CleanStoreCard(
+    store: StoreRow,
+    lat: Double?,
+    lng: Double?,
+    rating: StoreRating?,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
+    onClick: () -> Unit,
+) {
     val open = store.is_active != false && isStoreOpenNow(store)
-    val freeDelivery = store.covers_delivery_fee == true || (store.delivery_fee ?: 0.0) <= 0.0
+    val freeDelivery = isFreeDeliveryStore(store)
+    val badge = store.promo_badge?.trim().orEmpty()
     Column(
         Modifier
             .padding(horizontal = 16.dp, vertical = 7.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(Color.White)
-            .alpha(if (open) 1f else 0.6f)
             .clickable(onClick = onClick),
     ) {
-        Box(Modifier.fillMaxWidth().height(150.dp).background(Peach)) {
+        Box(Modifier.fillMaxWidth().height(156.dp).background(Peach)) {
             val url = store.cover_image_url?.takeIf { it.isNotBlank() } ?: store.image_url
             if (!url.isNullOrBlank()) {
-                AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().alpha(if (open) 1f else 0.55f))
             }
-            if (!open) {
+            val label = if (!open) storeClosedLabel(store) else badge.takeIf { it.isNotEmpty() }
+            if (label != null) {
                 Surface(
-                    color = Color.Black.copy(alpha = 0.7f),
+                    color = if (open) FreshGreen else Color.Black.copy(alpha = 0.72f),
                     shape = RoundedCornerShape(50),
                     modifier = Modifier.align(Alignment.TopStart).padding(10.dp),
                 ) {
-                    Text(
-                        storeClosedLabel(store),
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    Text(label, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium, maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                }
+            }
+            Surface(
+                onClick = onToggleFavorite,
+                shape = CircleShape,
+                color = Color.White,
+                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(36.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                        if (isFavorite) "Αφαίρεση από αγαπημένα" else "Προσθήκη στα αγαπημένα",
+                        tint = if (isFavorite) FreshRose else FreshInk,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
         }
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(store.name ?: "Κατάστημα", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, color = FreshInk)
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(store.name ?: "Κατάστημα", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium,
+                    color = if (open) FreshInk else FreshMuted, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (rating != null && rating.count > 0) {
+                    Icon(Icons.Filled.Star, null, tint = Color(0xFFF59E0B), modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(3.dp))
+                    Text("%.1f".format(rating.avg), fontWeight = FontWeight.Bold, color = FreshInk, style = MaterialTheme.typography.labelLarge)
+                    Text(" (${rating.count})", color = FreshMuted, style = MaterialTheme.typography.labelMedium)
+                }
+            }
             store.tagline?.takeIf { it.isNotBlank() }?.let {
                 Text(it, color = FreshMuted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -223,18 +495,30 @@ private fun CleanStoreCard(store: StoreRow, lat: Double?, lng: Double?, onClick:
                 Spacer(Modifier.width(4.dp))
                 Text(storeDeliveryEstimate(store, lat, lng), color = FreshMuted, style = MaterialTheme.typography.labelMedium)
                 Spacer(Modifier.width(12.dp))
-                Icon(Icons.Outlined.PedalBike, null, tint = FreshMuted, modifier = Modifier.size(14.dp))
+                Icon(Icons.Outlined.PedalBike, null, tint = if (freeDelivery) FreshGreenDark else FreshMuted, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(4.dp))
                 Text(
                     if (freeDelivery) "Δωρεάν παράδοση" else "€%.2f".format(store.delivery_fee ?: 0.0),
-                    color = FreshMuted,
+                    color = if (freeDelivery) FreshGreenDark else FreshMuted,
+                    fontWeight = if (freeDelivery) FontWeight.SemiBold else FontWeight.Normal,
                     style = MaterialTheme.typography.labelMedium,
                 )
+                val minOrder = store.min_order_amount ?: 0.0
+                if (minOrder > 0) {
+                    Spacer(Modifier.width(12.dp))
+                    Text("Ελάχ. €%.0f".format(minOrder), color = FreshMuted, style = MaterialTheme.typography.labelMedium)
+                }
             }
         }
     }
 }
 
+private fun isOfferCategory(cat: String): Boolean {
+    val c = cat.lowercase()
+    return c.contains("προσφορ") || c.contains("offer") || c.contains("deal")
+}
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun CleanMenuScreen(
     state: CustomerUiState,
@@ -245,6 +529,7 @@ internal fun CleanMenuScreen(
     onToggleFavorite: () -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
     val store = state.selectedStore
     var showInfo by remember(store?.id) { mutableStateOf(false) }
     // Store's own category order; offers first; the rest alphabetically (same as iPhone and web).
@@ -256,48 +541,62 @@ internal fun CleanMenuScreen(
             .sortedBy { (cat, _) ->
                 val l = cat.lowercase()
                 when {
-                    l.contains("προσφορ") || l.contains("offer") -> "0$cat"
+                    isOfferCategory(cat) -> "0$cat"
                     order[l] != null -> "1" + order[l].toString().padStart(3, '0')
                     else -> "2$cat"
                 }
             }
     }
+    val showChips = groups.size > 1
+    // LazyColumn indexes: 0 hero, 1 details, (2 chips), then per group a header + its items.
+    val firstGroupIndex = if (showChips) 3 else 2
+    val headerIndex = remember(groups, showChips) {
+        var i = firstGroupIndex
+        groups.associate { (cat, items) -> (cat to i).also { i += 1 + items.size } }
+    }
     val listState = rememberLazyListState()
+    val currentCategory by remember(headerIndex) {
+        derivedStateOf {
+            val first = listState.firstVisibleItemIndex + 1
+            headerIndex.entries.lastOrNull { it.value <= first }?.key ?: groups.firstOrNull()?.first
+        }
+    }
+    val collapsed by remember { derivedStateOf { listState.firstVisibleItemIndex >= 2 } }
     LaunchedEffect(state.highlightMenuItemId, groups) {
         val hid = state.highlightMenuItemId ?: return@LaunchedEffect
-        var idx = 2
-        for ((_, items) in groups) {
-            idx += 1
+        for ((cat, items) in groups) {
             val pos = items.indexOfFirst { it.id == hid }
-            if (pos >= 0) { runCatching { listState.animateScrollToItem(idx + pos) }; break }
-            idx += items.size
+            if (pos >= 0) { runCatching { listState.animateScrollToItem((headerIndex[cat] ?: 0) + 1 + pos, -160) }; break }
         }
     }
 
     Box(Modifier.fillMaxSize().background(Color.White)) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+                Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 4.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onBack).padding(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Πίσω", tint = FreshGreen, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Fresh2GO", color = FreshGreen, fontWeight = FontWeight.SemiBold)
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Πίσω", tint = FreshInk)
                 }
-                Spacer(Modifier.weight(1f))
+                Text(
+                    if (collapsed) store?.name ?: "" else "",
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = FreshInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
                 IconButton(onClick = onToggleFavorite) {
                     Icon(
                         if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                        "Αγαπημένο",
-                        tint = if (isFavorite) FreshRose else FreshMuted,
+                        if (isFavorite) "Αφαίρεση από αγαπημένα" else "Προσθήκη στα αγαπημένα",
+                        tint = if (isFavorite) FreshRose else FreshInk,
                     )
                 }
                 IconButton(onClick = { showInfo = true }) {
-                    Icon(Icons.Outlined.Info, "Πληροφορίες", tint = FreshMuted)
+                    Icon(Icons.Outlined.Info, "Πληροφορίες καταστήματος", tint = FreshInk)
                 }
             }
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
@@ -310,26 +609,55 @@ internal fun CleanMenuScreen(
                     }
                 }
                 item {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(store?.name ?: "Μενού", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = FreshInk)
-                        store?.address?.takeIf { it.isNotBlank() }?.let {
+                    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(store?.name ?: "Μενού", fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, color = FreshInk)
+                        store?.tagline?.takeIf { it.isNotBlank() }?.let {
                             Text(it, color = FreshMuted, style = MaterialTheme.typography.bodyMedium)
                         }
-                        val minOrder = store?.min_order_amount ?: 0.0
-                        if (minOrder > 0) {
-                            Text("Ελάχιστη παραγγελία €%.2f".format(minOrder), color = FreshMuted, style = MaterialTheme.typography.bodyMedium)
-                        }
-                        if (store != null && !isStoreOpenNow(store)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Outlined.DarkMode, null, tint = FreshGreenDark, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    "Κλειστό τώρα — μπορείς να δεις το μενού",
-                                    color = FreshGreenDark,
-                                    fontWeight = FontWeight.Bold,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
+                        if (store != null) {
+                            val rating = state.storeRatings[store.id]
+                            val free = isFreeDeliveryStore(store)
+                            Row(
+                                Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                if (rating != null && rating.count > 0) InfoPill("★ %.1f (%d)".format(rating.avg, rating.count))
+                                InfoPill(storeDeliveryEstimate(store, state.deliveryLat, state.deliveryLng))
+                                InfoPill(if (free) "Δωρεάν παράδοση" else "Παράδοση €%.2f".format(store.delivery_fee ?: 0.0), strong = free)
+                                val minOrder = store.min_order_amount ?: 0.0
+                                if (minOrder > 0) InfoPill("Ελάχ. παραγγελία €%.2f".format(minOrder))
                             }
+                            if (!isStoreOpenNow(store)) {
+                                Surface(color = Color(0xFFFFF3E0), shape = RoundedCornerShape(12.dp), modifier = Modifier.padding(top = 6.dp)) {
+                                    Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Outlined.DarkMode, null, tint = Color(0xFFB45309), modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            storeClosedLabel(store) + " — μπορείς να δεις το μενού.",
+                                            color = Color(0xFF9A3412),
+                                            fontWeight = FontWeight.SemiBold,
+                                            style = MaterialTheme.typography.bodySmall,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (showChips) {
+                    stickyHeader(key = "chips") {
+                        Column(Modifier.fillMaxWidth().background(Color.White)) {
+                            Row(
+                                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                groups.forEach { (cat, _) ->
+                                    FreshFilterChip(cat, selected = currentCategory == cat) {
+                                        scope.launch { listState.animateScrollToItem(headerIndex[cat] ?: 0, -56) }
+                                    }
+                                }
+                            }
+                            HorizontalDivider(color = FreshDivider)
                         }
                     }
                 }
@@ -347,11 +675,11 @@ internal fun CleanMenuScreen(
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = FreshInk,
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 6.dp),
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp),
                         )
                     }
                     items(items, key = { it.id }) { item ->
-                        CleanMenuRow(item, highlighted = item.id == state.highlightMenuItemId) {
+                        CleanMenuRow(item, highlighted = item.id == state.highlightMenuItemId, offer = isOfferCategory(category)) {
                             if (item.is_available != false) {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 onAdd(item)
@@ -380,7 +708,23 @@ internal fun CleanMenuScreen(
 }
 
 @Composable
-private fun CleanMenuRow(item: MenuItemRow, highlighted: Boolean, onAdd: () -> Unit) {
+private fun InfoPill(text: String, strong: Boolean = false) {
+    Surface(
+        color = if (strong) Color(0xFFFFEDD5) else Color(0xFFF5F2EE),
+        shape = RoundedCornerShape(50),
+    ) {
+        Text(
+            text,
+            color = if (strong) FreshGreenDark else FreshInk,
+            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+        )
+    }
+}
+
+@Composable
+private fun CleanMenuRow(item: MenuItemRow, highlighted: Boolean, offer: Boolean = false, onAdd: () -> Unit) {
     val available = item.is_available != false
     Row(
         Modifier
@@ -391,6 +735,12 @@ private fun CleanMenuRow(item: MenuItemRow, highlighted: Boolean, onAdd: () -> U
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (offer) {
+                Surface(color = Color(0xFFFFEDD5), shape = RoundedCornerShape(6.dp)) {
+                    Text("Προσφορά", color = FreshGreenDark, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                }
+            }
             Text(
                 item.name,
                 fontWeight = FontWeight.Bold,

@@ -525,6 +525,11 @@ fun CustomerShell(
                     onEditAddress = { addressOpen = true; onClearSuggestions() },
                     onRefresh = onRefresh,
                     onOpenCart = { onToggleCart(true) },
+                    onOpenStoreHighlight = onOpenStoreHighlight,
+                    onSearch = onSearch,
+                    onUseLocation = onUseLocation,
+                    onTab = onTab,
+                    onToggleFavorite = onToggleFavorite,
                 )
                 CustomerTab.Browse -> BrowseTab(
                     state = state,
