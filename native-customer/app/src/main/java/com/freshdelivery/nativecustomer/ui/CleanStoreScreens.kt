@@ -433,12 +433,21 @@ private fun CleanStoreCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
             .background(Color.White)
+            .alpha(if (open) 1f else 0.6f)
             .clickable(onClick = onClick),
     ) {
-        Box(Modifier.fillMaxWidth().height(156.dp).background(Peach)) {
+        Box(Modifier.fillMaxWidth().height(156.dp).background(if (open) Peach else Color(0xFFEDEDED))) {
             val url = store.cover_image_url?.takeIf { it.isNotBlank() } ?: store.image_url
             if (!url.isNullOrBlank()) {
-                AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().alpha(if (open) 1f else 0.55f))
+                AsyncImage(
+                    url, null,
+                    contentScale = ContentScale.Crop,
+                    // Closed: black-and-white and faded, like the iPhone app.
+                    colorFilter = if (open) null else androidx.compose.ui.graphics.ColorFilter.colorMatrix(
+                        androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0f) },
+                    ),
+                    modifier = Modifier.fillMaxSize().alpha(if (open) 1f else 0.5f),
+                )
             }
             val label = if (!open) storeClosedLabel(store) else badge.takeIf { it.isNotEmpty() }
             if (label != null) {
