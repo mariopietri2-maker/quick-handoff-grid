@@ -20,6 +20,7 @@ const STATUS_LABEL: Record<string, string> = {
   waiting_for_stripe_funds: 'Αναμονή χρημάτων στη Stripe',
   already_paid_this_week: 'Πληρώθηκε ήδη αυτή την εβδομάδα',
   account_error: 'Σφάλμα λογαριασμού Stripe',
+  held_no_statement: 'Σε αναμονή — δεν εκδόθηκε παραστατικό Epsilon',
 };
 
 /** Automatic weekly store payouts (Stripe Connect): on/off, minimum, status, history, run now. */
@@ -33,10 +34,10 @@ export default function AdminStorePayouts() {
     queryFn: async () => {
       const { data } = await (supabase as any)
         .from('platform_settings')
-        .select('store_auto_payouts_enabled, store_payout_min')
+        .select('store_auto_payouts_enabled, store_payout_min, store_payout_statement_required')
         .eq('id', 1)
         .maybeSingle();
-      return data as { store_auto_payouts_enabled: boolean; store_payout_min: number } | null;
+      return data as { store_auto_payouts_enabled: boolean; store_payout_min: number; store_payout_statement_required: boolean } | null;
     },
   });
 
@@ -64,7 +65,23 @@ export default function AdminStorePayouts() {
     },
   });
 
-  const save = async (patch: Partial<{ store_auto_payouts_enabled: boolean; store_payout_min: number }>) => {
+  const statements = useQuery({
+    queryKey: ['payout-statements'],
+    queryFn: async () => {
+      const { data } = await (supabase as any)
+        .from('store_payout_statements')
+        .select('id, period_key, amount, status, number, fiscal_mark, error, payout_id, totals, created_at, stores(name)')
+        .order('created_at', { ascending: false })
+        .limit(10);
+      return (data ?? []) as {
+        id: string; period_key: string; amount: number; status: string; number: string | null; fiscal_mark: string | null;
+        error: string | null; payout_id: string | null; totals: { food?: number; tips?: number; charges?: number } | null;
+        created_at: string; stores: { name: string } | null;
+      }[];
+    },
+  });
+
+  const save = async (patch: Partial<{ store_auto_payouts_enabled: boolean; store_payout_min: number; store_payout_statement_required: boolean }>) => {
     const { error } = await (supabase as any).from('platform_settings').update(patch).eq('id', 1);
     if (error) toast.error(error.message);
     else void qc.invalidateQueries({ queryKey: ['payout-settings'] });
@@ -76,8 +93,10 @@ export default function AdminStorePayouts() {
       const { data, error } = await supabase.functions.invoke('store-payouts', { body: { dry_run: dry } });
       if (error) throw error;
       setLastRun((data?.results ?? []) as RunResult[]);
+      void qc.invalidateQueries({ queryKey: ['payout-statements'] });
       if (!dry) {
         void qc.invalidateQueries({ queryKey: ['payout-history'] });
+        void qc.invalidateQueries({ queryKey: ['payout-statements'] });
         toast.success('Η πληρωμή ολοκληρώθηκε — δες τα αποτελέσματα');
       }
     } catch (e) {
@@ -103,6 +122,20 @@ export default function AdminStorePayouts() {
             <span className="text-sm font-heading">{enabled ? 'Ενεργές' : 'Ανενεργές'}</span>
             <Switch checked={enabled} onCheckedChange={(v) => void save({ store_auto_payouts_enabled: v })} />
           </div>
+        </div>
+
+        <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-border p-3">
+          <div className="min-w-0">
+            <p className="font-heading font-semibold text-sm">Παραστατικό Epsilon πριν την πληρωμή</p>
+            <p className="text-xs text-muted-foreground">
+              Πριν σταλούν χρήματα, εκδίδεται μέσω Epsilon Digital η εκκαθάριση της εβδομάδας (πωλήσεις, φιλοδωρήματα,
+              χρεώσεις). Αν δεν εκδοθεί, η πληρωμή του καταστήματος μένει σε αναμονή και έρχεται ειδοποίηση.
+            </p>
+          </div>
+          <Switch
+            checked={settings.data?.store_payout_statement_required !== false}
+            onCheckedChange={(v) => void save({ store_payout_statement_required: v })}
+          />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -162,6 +195,31 @@ export default function AdminStorePayouts() {
                 {typeof r.amount === 'number' ? ` · €${r.amount.toFixed(2)}` : ''}
                 {r.error ? ` · ${r.error}` : ''}
               </p>
+            ))}
+          </div>
+        )}
+
+        {(statements.data?.length ?? 0) > 0 && (
+          <div className="rounded-lg border border-border divide-y divide-border text-sm">
+            <p className="px-3 py-2 font-semibold">Παραστατικά πληρωμών (Epsilon)</p>
+            {statements.data!.map((st) => (
+              <div key={st.id} className="px-3 py-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground w-24">{st.period_key}</span>
+                  <span className="flex-1 truncate">{st.stores?.name ?? '—'}</span>
+                  <span className={st.status === 'issued' ? 'text-emerald-700' : st.status === 'failed' ? 'text-destructive' : 'text-amber-700'}>
+                    {st.status === 'issued' ? `Εκδόθηκε${st.number ? ` · ${st.number}` : ''}` : st.status === 'failed' ? 'Απέτυχε' : 'Σε αναμονή'}
+                  </span>
+                  <b className="tabular-nums w-20 text-right">€{Number(st.amount).toFixed(2)}</b>
+                </div>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Πωλήσεις €{Number(st.totals?.food ?? 0).toFixed(2)} · Φιλοδωρήματα €{Number(st.totals?.tips ?? 0).toFixed(2)}
+                  {Number(st.totals?.charges ?? 0) !== 0 ? ` · Χρεώσεις €${Number(st.totals?.charges).toFixed(2)}` : ''}
+                  {st.fiscal_mark ? ` · ΜΑΡΚ ${st.fiscal_mark}` : ''}
+                  {st.payout_id ? ' · πληρώθηκε' : ''}
+                  {st.error ? ` · ${st.error}` : ''}
+                </p>
+              </div>
             ))}
           </div>
         )}
