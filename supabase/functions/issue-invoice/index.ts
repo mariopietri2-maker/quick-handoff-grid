@@ -82,12 +82,6 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (oErr || !order) throw new Error(oErr?.message ?? "order_not_found");
 
-    // orders has no subtotal/discount columns — derive like the receipt does.
-    const total = Number(order["total_amount"] ?? 0);
-    const deliveryFee = Number(order["delivery_fee"] ?? 0);
-    const tip = Number(order["tip_amount"] ?? 0);
-    const subtotal = total - deliveryFee - tip;
-
     // Find or create the invoice row (unique on order_id + issuer_role).
     let { data: invoice } = await admin
       .from("order_invoices")
@@ -185,6 +179,13 @@ async function issueViaEpsilon(
 > {
   const settings = (cfg.settings ?? {}) as Record<string, unknown>;
 
+  // orders.total_amount is the food total after discount; delivery fee and
+  // tip are separate (same as src/lib/money.ts orderMoney).
+  const subtotal = round2(Number(order["total_amount"] ?? 0));
+  const deliveryFee = round2(Number(order["delivery_fee"] ?? 0));
+  const tip = round2(Number(order["tip_amount"] ?? 0));
+  const total = round2(subtotal + deliveryFee + tip);
+
   // Gather lines + counterpart info for the provider payload (best effort;
   // missing tables must not break issuance — provider needs at least totals).
   const [{ data: items }, { data: store }] = await Promise.all([
@@ -206,8 +207,33 @@ async function issueViaEpsilon(
       // order_items carries no per-line VAT — food default 13%, in sync with
       // CheckoutPage FOOD_VAT_RATE and aade_platform_config.vat_rate_food.
       vatRate: 0.13,
+      type: "goods",
     };
   });
+  if (deliveryFee > 0) {
+    lines.push({
+      line: lines.length + 1,
+      description: "Μεταφορικά",
+      quantity: 1,
+      unitPrice: deliveryFee,
+      netValue: deliveryFee,
+      vatRate: 0.24,
+      type: "delivery",
+    });
+  }
+  // Tip: belongs to the store, outside VAT, shown on its own line as a tip
+  // (φιλοδώρημα). Never part of the platform's commission invoice.
+  if (tip > 0 && issuerRole !== "platform") {
+    lines.push({
+      line: lines.length + 1,
+      description: "Φιλοδώρημα (για το κατάστημα)",
+      quantity: 1,
+      unitPrice: tip,
+      netValue: tip,
+      vatRate: 0,
+      type: "tip",
+    });
+  }
 
   const payload = {
     issuerRole,
@@ -219,10 +245,11 @@ async function issueViaEpsilon(
     environment: cfg.environment ?? "sandbox",
     paymentMethod: order["payment_method"] ?? cfg.default_payment_method ?? "cash",
     totals: {
-      total,
+      total: issuerRole === "platform" ? round2(total - tip) : total,
       subtotal,
       deliveryFee,
-      tip,
+      tip: issuerRole === "platform" ? 0 : tip,
+      tipBeneficiary: tip > 0 ? "store" : null,
       discount: 0,
     },
     store: store ? { id: store["id"], name: store["name"], afm: store["afm"], doy: store["doy"] } : { id: order["store_id"] },
@@ -298,4 +325,8 @@ async function issueViaEpsilon(
   } finally {
     clearTimeout(t);
   }
+}
+
+function round2(n: number): number {
+  return Math.round((Number.isFinite(n) ? n : 0) * 100) / 100;
 }
