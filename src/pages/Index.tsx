@@ -115,7 +115,7 @@ const Index = () => {
             return (
               <Link
                 key={s.id}
-                to={`/order?q=${encodeURIComponent(s.name ?? '')}`}
+                to={`/restaurant/${s.id}`}
                 className="block bg-white rounded-[22px] overflow-hidden hover:shadow-lg transition-shadow"
                 style={{ color: INK }}
               >
