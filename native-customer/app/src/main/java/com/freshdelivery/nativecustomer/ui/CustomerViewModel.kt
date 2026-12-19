@@ -1628,6 +1628,13 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             }.onFailure { e ->
                 val raw = e.message.orEmpty()
                 val msg = when {
+                    raw.contains("Menu item unavailable", ignoreCase = true) -> {
+                        val item = raw.substringAfter("unavailable:", "").substringBefore("URL:").trim()
+                        if (item.isNotEmpty())
+                            "Το «$item» δεν είναι διαθέσιμο τώρα. Αφαίρεσέ το από το καλάθι και δοκίμασε ξανά."
+                        else
+                            "Κάποιο προϊόν δεν είναι διαθέσιμο τώρα. Έλεγξε το καλάθι και δοκίμασε ξανά."
+                    }
                     raw.contains("Store is closed", ignoreCase = true) ->
                         "Το κατάστημα είναι κλειστό — δοκίμασε όταν ανοίξει"
                     raw.contains("ενεργή παραγγελία", ignoreCase = true) ->
