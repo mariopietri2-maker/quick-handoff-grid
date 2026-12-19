@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fresh2GO logo A: full mark (orange rounded square). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp" android:height="100dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path android:pathData="M23,0 H77 A23,23 0 0 1 100,23 V77 A23,23 0 0 1 77,100 H23 A23,23 0 0 1 0,77 V23 A23,23 0 0 1 23,0 Z" android:fillColor="#EA580C"/>
+        <path android:pathData="M38,37 V31 a12,12 0 0 1 24,0 V37" android:strokeColor="#FFFFFF" android:strokeWidth="6" android:strokeLineCap="round" android:fillColor="#00000000"/>
+        <path android:pathData="M25,38 h50 l-3.4,39.6 a5,5 0 0 1 -5,4.4 H33.4 a5,5 0 0 1 -5,-4.4 Z" android:fillColor="#FFFFFF"/>
+        <path android:pathData="M44,51 l11,8.5 -11,8.5" android:strokeColor="#EA580C" android:strokeWidth="7" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000"/>
+        <path android:pathData="M63,22 c5,-8 14,-9 18,-7 c-1,8 -9,13 -18,7z" android:fillColor="#FDE68A"/>
+</vector>

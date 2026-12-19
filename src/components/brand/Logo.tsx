@@ -28,7 +28,7 @@ const CONFIG: Record<LogoVariant, { stops: string[]; bag: string; fold: string; 
  * Wordmark renders as Fresh**2GO** + .GR pill so the domain
  * is always visible: Fresh2GO.GR.
  */
-export function Logo({ variant = 'core', size = 28, withWordmark = false, withTld = true, className, animated = false }: LogoProps) {
+export function Logo({ variant = 'core', size = 28, withWordmark = false, withTld = false, className, animated = false }: LogoProps) {
   const id = useId().replace(/:/g, '');
   const cfg = CONFIG[variant];
 
@@ -37,7 +37,7 @@ export function Logo({ variant = 'core', size = 28, withWordmark = false, withTl
     return (
       <span className={className} style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
         <img
-          src="/brand/fresh2go-mark.png"
+          src="/brand/fresh2go-mark.svg"
           alt={BRAND.name}
           width={size}
           height={size}
@@ -45,14 +45,13 @@ export function Logo({ variant = 'core', size = 28, withWordmark = false, withTl
             flexShrink: 0,
             borderRadius: size * 0.22,
             objectFit: 'cover',
-            boxShadow: '0 1px 2px rgba(15,23,42,.12), 0 4px 12px -4px rgba(234,88,12,.35)',
+            boxShadow: '0 1px 2px rgba(15,23,42,.10)',
           }}
         />
         {withWordmark && (
-          <span style={{ fontFamily: '"Plus Jakarta Sans", system-ui, sans-serif', fontWeight: 800, fontSize: size * 0.55, letterSpacing: '-0.02em', lineHeight: 1 }}>
+          <span style={{ fontFamily: '"Plus Jakarta Sans", system-ui, sans-serif', fontWeight: 900, fontSize: size * 0.6, letterSpacing: '-0.03em', lineHeight: 1 }}>
             <span style={{ color: cfg.dark ? '#fff' : 'currentColor' }}>Fresh</span>
-            <span style={{ color: '#FF6B00' }}>2</span>
-            <span style={{ color: '#F4A125' }}>GO</span>
+            <span style={{ color: cfg.dark ? '#FEF3C7' : '#EA580C' }}>2GO</span>
             {withTld && (
               <span style={{ marginLeft: 6, background: '#FF8A3D', color: '#fff', borderRadius: 6, padding: '2px 6px', fontSize: size * 0.32, verticalAlign: 'middle' }}>.GR</span>
             )}
