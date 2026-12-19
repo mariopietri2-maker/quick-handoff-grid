@@ -12,6 +12,9 @@ concurrency:
   group: build-ios-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: macos-15
@@ -64,6 +67,19 @@ jobs:
           shot;                     xcrun simctl io "$UDID" screenshot screenshots/01-home.png
           shot -f2gScreen store;    xcrun simctl io "$UDID" screenshot screenshots/02-store.png
           ls -la screenshots
+          for f in screenshots/*.png; do
+            sips -Z 640 -s format jpeg -s formatOptions 55 "$f" --out "/tmp/$(basename "$f" .png).jpg" >/dev/null
+            echo "PREVIEW_BEGIN $(basename "$f")"; base64 -i "/tmp/$(basename "$f" .png).jpg" | tr -d '\n'; echo; echo "PREVIEW_END"
+          done
+
+      - name: Publish screenshots to release "ios-screenshots"
+        if: steps.shots.outcome == 'success' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view ios-screenshots >/dev/null 2>&1 || gh release create ios-screenshots --title "iOS App Store screenshots" --notes "iPhone 6.9-inch screenshots, refreshed by every iOS build on main." --prerelease
+          gh release upload ios-screenshots native-ios/screenshots/*.png --clobber
 
       - name: Upload screenshots
         if: steps.shots.outcome == 'success'
