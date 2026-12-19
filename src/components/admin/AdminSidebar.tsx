@@ -62,6 +62,7 @@ export const NAV_SECTIONS = [
     defaultTab: 'stores',
     tabs: [
       { id: 'stores', label: 'Καταστήματα' },
+      { id: 'store_applications', label: 'Αιτήσεις' },
       { id: 'store_registry', label: 'Μητρώο' },
       { id: 'platform_mode', label: 'Παράδοση & ETA' },
       { id: 'store_photos', label: 'Φωτογραφίες' },

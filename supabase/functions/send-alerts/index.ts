@@ -71,6 +71,7 @@ Deno.serve(async (req) => {
     "poll_failed",
     "status_push_failed",
     "daily_summary",
+    "store_application",
   ]);
   function shouldNotifyOwner(row: AlertRow): boolean {
     if (NTFY_EVENT_ALLOWLIST.has(row.event_type)) return true;

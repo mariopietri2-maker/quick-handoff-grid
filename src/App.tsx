@@ -40,6 +40,7 @@ const MyOrdersPage = lazyWithRetry(() => import("./pages/MyOrdersPage.tsx"));
 const NotFound = lazyWithRetry(() => import("./pages/NotFound.tsx"));
 const LegalPage = lazyWithRetry(() => import("./pages/LegalPage.tsx"));
 const DownloadAppPage = lazyWithRetry(() => import("./pages/DownloadAppPage.tsx"));
+const PartnerApplyPage = lazyWithRetry(() => import("./pages/PartnerApplyPage.tsx"));
 const PresentationPage = lazyWithRetry(() => import("./pages/PresentationPage.tsx"));
 
 const queryClient = new QueryClient({
@@ -142,6 +143,7 @@ const App = () => (
                     } />
                     <Route path="/legal/:doc" element={<LegalPage />} />
                     <Route path="/download" element={<DownloadAppPage />} />
+                    <Route path="/partners" element={<PartnerApplyPage />} />
                     <Route path="/presentation" element={<PresentationPage />} />
                     <Route path="*" element={<NotFound />} />
                   </Routes>

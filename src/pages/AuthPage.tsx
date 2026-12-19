@@ -81,6 +81,8 @@ export default function AuthPage() {
     return isDriverShell ? '/driver' : isStoreShell ? '/store' : customerHomePath();
   })();
 
+  const isStaffNext = /^\/(store|admin|support|m)(\/|\?|$)/.test(nextPath);
+
   const driverIntent = (() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -535,7 +537,10 @@ export default function AuthPage() {
                   </div>
                 )}
                 <Button type="submit" className="w-full" disabled={submitting || (isSignup && (!acceptTerms || !acceptPrivacy))}>{submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : isLogin ? 'Σύνδεση' : 'Εγγραφή'}</Button>
-                {flavor === 'shared' && (
+                {flavor === 'shared' && isStaffNext && isLogin && (
+                  <button type="button" className="w-full text-sm text-[hsl(220,10%,55%)]" onClick={() => navigate('/partners')}>Νέο κατάστημα; Κάνε αίτηση συνεργασίας</button>
+                )}
+                {flavor === 'shared' && !isStaffNext && (
                   <button type="button" className="w-full text-sm text-[hsl(220,10%,55%)]" onClick={() => navigate(customerHomePath())}>Συνέχεια χωρίς λογαριασμό</button>
                 )}
               </form>
