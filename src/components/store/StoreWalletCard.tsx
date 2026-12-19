@@ -30,10 +30,11 @@ export default function StoreWalletCard({ storeId }: Props) {
       ]);
 
       const rows = (ledger ?? []) as Array<any>;
-      const earnings = rows.filter(r => r.amount > 0).reduce((s, r) => s + Number(r.amount), 0);
+      const tips = rows.filter(r => r.type === 'tip').reduce((s, r) => s + Number(r.amount), 0);
+      const earnings = rows.filter(r => r.amount > 0 && r.type !== 'tip').reduce((s, r) => s + Number(r.amount), 0);
       const charges = rows.filter(r => r.amount < 0 && r.type !== 'payout').reduce((s, r) => s + Number(r.amount), 0);
       const payouts = rows.filter(r => r.type === 'payout').reduce((s, r) => s + Number(r.amount), 0);
-      const net = earnings + charges + payouts;
+      const net = earnings + tips + charges + payouts;
 
       const header = ['Ημερομηνία', 'Τύπος', 'Περιγραφή', 'Παραγγελία', 'Ποσό (€)'];
       const csv = [
@@ -41,6 +42,7 @@ export default function StoreWalletCard({ storeId }: Props) {
         `Περίοδος: ${format(subDays(new Date(), 30), 'dd/MM/yyyy')} - ${format(new Date(), 'dd/MM/yyyy')}`,
         '',
         `Συνολικά κέρδη,${earnings.toFixed(2)}`,
+        `Φιλοδωρήματα πελατών,${tips.toFixed(2)}`,
         `Συνολικές χρεώσεις,${charges.toFixed(2)}`,
         `Πληρωμές προς εσάς,${payouts.toFixed(2)}`,
         `ΚΑΘΑΡΟ ΥΠΟΛΟΙΠΟ,${net.toFixed(2)}`,
