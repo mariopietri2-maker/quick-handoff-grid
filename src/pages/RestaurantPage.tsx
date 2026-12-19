@@ -684,7 +684,7 @@ export default function RestaurantPage() {
                       : 'border-transparent c-soft hover:text-[hsl(var(--c-text))]'
                   }`}
                 >
-                  {cat}
+                  {cat.replace(/^!\s*/, '')}
                 </button>
               ))}
             </div>
@@ -708,7 +708,7 @@ export default function RestaurantPage() {
                       : 'border-transparent c-soft hover:bg-[hsl(var(--c-surface-muted))]'
                   }`}
                 >
-                  {cat}
+                  {cat.replace(/^!\s*/, '')}
                 </button>
               ))}
             </nav>
@@ -736,7 +736,7 @@ export default function RestaurantPage() {
               className="scroll-mt-[110px]"
             >
               <h2 className="font-heading font-black text-[18px] c-ink tracking-tight mb-1">
-                {category}
+                {category.replace(/^!\s*/, '')}
               </h2>
               <div className="divide-y divide-[hsl(var(--c-border))]">
                 {(() => {

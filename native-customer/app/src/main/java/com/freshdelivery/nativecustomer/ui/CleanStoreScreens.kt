@@ -643,7 +643,7 @@ internal fun CleanMenuScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 groups.forEach { (cat, _) ->
-                                    FreshFilterChip(cat, selected = currentCategory == cat) {
+                                    FreshFilterChip(cat.removePrefix("!").trim(), selected = currentCategory == cat) {
                                         scope.launch { listState.animateScrollToItem(headerIndex[cat] ?: 0, -56) }
                                     }
                                 }
@@ -662,7 +662,7 @@ internal fun CleanMenuScreen(
                 groups.forEach { (category, items) ->
                     item(key = "cat-$category") {
                         Text(
-                            category,
+                            category.removePrefix("!").trim(),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = FreshInk,

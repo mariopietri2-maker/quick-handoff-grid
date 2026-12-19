@@ -890,7 +890,7 @@ const displayAddress = deliveryAddress
                   <ul className="mt-3 space-y-1.5 text-[13px] c-ink">
                     <li>· Βάλε διεύθυνση για ακριβή χρόνο παράδοσης</li>
                     <li>· Πρόσθεσε προϊόντα και επίλεξε επιλογές όπου υπάρχουν</li>
-                    <li>· Παρακολούθησε τον οδηγό ζωντανά στον χάρτη</li>
+                    <li>· Δες σε ποιο στάδιο είναι η παραγγελία σου</li>
                   </ul>
                   <button
                     type="button"
