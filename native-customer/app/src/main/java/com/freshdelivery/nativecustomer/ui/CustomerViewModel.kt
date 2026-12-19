@@ -889,6 +889,12 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         private fun signOut(info: String) {
         viewModelScope.launch {
             clearSessionPrefs()
+            // Unregister this phone first (needs the session), so a signed-out phone gets no notifications.
+            runCatching {
+                val token = PushTokenHolder.pendingToken
+                    ?: FirebaseMessaging.getInstance().token.await()
+                if (!token.isNullOrBlank()) repo.deletePushToken(token)
+            }
             runCatching { repo.signOut() }
             // Clear UI immediately even if sessionStatus is slow/missed.
             pollJob?.cancel()
