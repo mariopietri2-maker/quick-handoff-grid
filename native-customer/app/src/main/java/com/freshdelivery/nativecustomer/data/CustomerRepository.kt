@@ -196,13 +196,18 @@ class CustomerRepository(
     suspend fun subscribeMenu(storeId: String): Flow<Unit> {
         unsubscribeMenu()
         val channel = client.channel("customer-menu-$storeId")
-        val flow = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
+        val items = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
             table = "menu_items"
             filter("store_id", FilterOperator.EQ, storeId)
         }
+        // Options/ingredients (sizes, extras, prices). No store column to filter on;
+        // changes are rare, and the reload only touches the open store's menu.
+        val modifiers = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
+            table = "menu_item_modifiers"
+        }
         channel.subscribe()
         menuChannel = channel
-        return flow.map { }
+        return kotlinx.coroutines.flow.merge(items.map { }, modifiers.map { })
     }
 
     suspend fun unsubscribeMenu() {
