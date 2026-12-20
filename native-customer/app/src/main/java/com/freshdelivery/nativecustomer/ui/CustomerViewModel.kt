@@ -32,6 +32,8 @@ import com.freshdelivery.nativecustomer.data.GameConfig
 import com.freshdelivery.nativecustomer.data.GameDeal
 import com.freshdelivery.nativecustomer.data.GamePrize
 import com.freshdelivery.nativecustomer.data.LoyaltyStatus
+import com.freshdelivery.nativecustomer.data.InviteStatus
+import com.freshdelivery.nativecustomer.data.GrowthAction
 import com.freshdelivery.nativecustomer.data.LiveChatMessageRow
 import com.freshdelivery.nativecustomer.data.MenuItemRow
 import com.freshdelivery.nativecustomer.data.MysteryCardDef
@@ -198,6 +200,12 @@ data class CustomerUiState(
     val promoMinOrder: Double = 0.0,
     val redeemingPoints: Boolean = false,
     val promoFreeDelivery: Boolean = false,
+    /** "delivery" or "pickup" (collect at the store, no delivery fee). */
+    val fulfilment: String = "delivery",
+    /** Order for later: ISO time, or null for "as soon as possible". */
+    val scheduledFor: String? = null,
+    val invite: InviteStatus? = null,
+    val applyingInvite: Boolean = false,
     val adminOpen: Boolean = false,
     // Live support chat (live_chat_messages, customer channel)
     val supportOpen: Boolean = false,
@@ -246,6 +254,7 @@ data class CustomerUiState(
         }
     val effectiveDeliveryFee: Double
         get() {
+            if (fulfilment == "pickup") return 0.0
             if (promoFreeDelivery) return 0.0
             val deal = appliedDeal
             if (deal?.freeDelivery == true) return 0.0
@@ -1650,12 +1659,19 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             scheduleBannerClear()
             return
         }
-        if (s.deliveryAddress.isBlank()) {
+        val storeForMode = s.stores.find { it.id == storeId } ?: s.selectedStore
+        val pickup = s.fulfilment == "pickup" && storeForMode?.pickup_enabled != false
+        if (!pickup && s.deliveryAddress.isBlank()) {
             _state.value = s.copy(error = "Βάλε διεύθυνση παράδοσης")
             return
         }
-        if (s.deliveryLat == null || s.deliveryLng == null) {
+        if (!pickup && (s.deliveryLat == null || s.deliveryLng == null)) {
             _state.value = s.copy(error = "Πάτα «Εύρεση στον χάρτη» ή «Η τοποθεσία μου» για ακριβείς συντεταγμένες")
+            return
+        }
+        val schedAt = s.scheduledFor?.let { runCatching { java.time.OffsetDateTime.parse(it) }.getOrNull() }
+        if (s.scheduledFor != null && (schedAt == null || schedAt.isBefore(java.time.OffsetDateTime.now().plusMinutes(20)))) {
+            _state.value = s.copy(error = "Η ώρα που διάλεξες πέρασε — διάλεξε νέα ώρα", scheduledFor = null)
             return
         }
         val store = s.stores.find { it.id == storeId } ?: s.selectedStore
@@ -1700,19 +1716,23 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                 repo.placeOrder(
                     storeId = storeId,
                     items = s.cart,
-                    deliveryAddress = s.deliveryAddress.trim(),
-                    deliveryLat = s.deliveryLat,
-                    deliveryLng = s.deliveryLng,
+                    deliveryAddress = if (pickup) "Παραλαβή · ${store.name ?: s.cartStoreName ?: "κατάστημα"}" else s.deliveryAddress.trim(),
+                    deliveryLat = if (pickup) null else s.deliveryLat,
+                    deliveryLng = if (pickup) null else s.deliveryLng,
                     paymentMethod = payMethod,
                     tipAmount = s.tipAmount,
                     deliveryFee = s.effectiveDeliveryFee,
                     notes = listOfNotNull(s.doorbell.trim().takeIf { it.isNotEmpty() }?.let { "ΚΟΥΔΟΥΝΙ: $it" }, s.notes.trim().takeIf { it.isNotEmpty() }).joinToString("\n").ifBlank { null },
-                    distanceKm = distanceKm,
+                    distanceKm = if (pickup) null else distanceKm,
                     promoCode = s.promoCodeApplied ?: s.appliedDeal?.code,
+                    fulfilment = if (pickup) "pickup" else "delivery",
+                    scheduledFor = s.scheduledFor,
                 )
             }.onSuccess { placedId ->
-                persistLastAddress()
-                saveAddress()
+                if (!pickup) {
+                    persistLastAddress()
+                    saveAddress()
+                }
                 val placed = placedId.trim().trim('"').takeIf { it.isNotBlank() }
                 val storeName = s.cartStoreName ?: store?.name
                 val wasCard = s.paymentMethod == "card"
@@ -1745,6 +1765,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                     tipAmount = 0.0,
                     notes = "",
                     doorbell = "",
+                    scheduledFor = null,
                     addressSuggestions = emptyList(),
                     // Keep the customer's chosen method for the next order (one-tap reorder).
                     paymentMethod = if (wasCard) "card" else "cash",
@@ -2419,6 +2440,44 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             runCatching { repo.fetchLoyaltyStatus() }
                 .onSuccess { loyalty -> _state.value = _state.value.copy(loyalty = loyalty) }
+            runCatching { repo.fetchInvite() }
+                .onSuccess { inv -> _state.value = _state.value.copy(invite = inv) }
+        }
+    }
+
+    /** Pickup / order-for-later / invite-a-friend actions from the UI. */
+    fun onGrowth(action: GrowthAction) {
+        when (action) {
+            is GrowthAction.SetFulfilment ->
+                _state.value = _state.value.copy(fulfilment = if (action.mode == "pickup") "pickup" else "delivery")
+            is GrowthAction.SetSchedule ->
+                _state.value = _state.value.copy(scheduledFor = action.iso)
+            GrowthAction.RefreshInvite -> refreshLoyalty()
+            is GrowthAction.ApplyInvite -> {
+                val code = action.code.trim()
+                if (code.isEmpty() || _state.value.applyingInvite) return
+                _state.value = _state.value.copy(applyingInvite = true)
+                viewModelScope.launch {
+                    runCatching { repo.applyInviteCode(code) }
+                        .onSuccess { mine ->
+                            val inv = runCatching { repo.fetchInvite() }.getOrNull()
+                            _state.value = _state.value.copy(
+                                applyingInvite = false,
+                                invite = inv ?: _state.value.invite,
+                                promoCodeInput = mine,
+                                info = "Τέλεια! Ο κωδικός $mine (−€3) σε περιμένει στο καλάθι.",
+                            )
+                            if (_state.value.cart.isNotEmpty()) applyPromoCode()
+                        }
+                        .onFailure { e ->
+                            _state.value = _state.value.copy(
+                                applyingInvite = false,
+                                error = e.message?.substringBefore("\n")?.take(160) ?: "Ο κωδικός δεν έγινε δεκτός",
+                            )
+                            scheduleBannerClear()
+                        }
+                }
+            }
         }
     }
 

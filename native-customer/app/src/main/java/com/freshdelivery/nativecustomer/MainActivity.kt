@@ -215,6 +215,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     else -> {
+                        androidx.compose.runtime.CompositionLocalProvider(com.freshdelivery.nativecustomer.ui.LocalGrowth provides vm::onGrowth) {
                         CustomerShell(
                             state = state,
                             onTab = vm::selectTab,
@@ -291,6 +292,7 @@ class MainActivity : ComponentActivity() {
                             onSubmitTicket = vm::submitTicket,
                             onSendTicket = vm::sendTicketMessage,
                         )
+                        }
                     }
                 }
             }

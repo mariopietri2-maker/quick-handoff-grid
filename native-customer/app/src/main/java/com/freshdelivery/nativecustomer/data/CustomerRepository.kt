@@ -254,7 +254,7 @@ class CustomerRepository(
             "image_url", "cover_image_url", "tagline", "promo_badge", "highlight_color",
             "covers_delivery_fee", "delivery_fee", "delivery_free_min", "min_order_amount",
             "prep_buffer_minutes", "busy_mode", "opening_hours", "holiday_dates",
-            "fulfilment_mode", "status_override", "created_at", "menu_category_order",
+            "fulfilment_mode", "status_override", "created_at", "menu_category_order", "pickup_enabled",
         )
         val legacy = listOf(
             "id", "name", "address", "latitude", "longitude", "is_active",
@@ -385,6 +385,7 @@ class CustomerRepository(
             .select(Columns.list(
                 "id", "store_id", "name", "price", "description", "category",
                 "is_available", "image_url",
+                "allergens", "is_vegetarian", "is_vegan", "is_gluten_free", "spicy_level",
             )) {
                 filter {
                     eq("store_id", storeId)
@@ -670,6 +671,16 @@ class CustomerRepository(
     )
 
     /** 100 points → one personal €3 code. Returns the code. */
+    suspend fun fetchInvite(): InviteStatus =
+        client.postgrest.rpc("get_my_invite").decodeAs<InviteStatus>()
+
+    /** Friend's invite code → returns the new customer's €3 code. */
+    suspend fun applyInviteCode(code: String): String {
+        val resp = client.postgrest.rpc("apply_invite_code", buildJsonObject { put("p_code", code.trim()) })
+        val obj = resp.decodeAs<kotlinx.serialization.json.JsonObject>()
+        return obj["code"]?.jsonPrimitive?.contentOrNull ?: error("Δεν δημιουργήθηκε κωδικός")
+    }
+
     suspend fun redeemPointsCoupon(): String {
         val resp = client.postgrest.rpc("redeem_points_coupon")
         val obj = resp.decodeAs<kotlinx.serialization.json.JsonObject>()
@@ -770,6 +781,8 @@ class CustomerRepository(
         notes: String?,
         distanceKm: Double?,
         promoCode: String? = null,
+        fulfilment: String = "delivery",
+        scheduledFor: String? = null,
     ): String {
         // place_order returns a bare UUID string (not a JSON array).
         // decodeSingle/decodeList expect '[' and crash with:
@@ -808,9 +821,10 @@ class CustomerRepository(
                 put("p_tip_amount", tipAmount)
                 put("p_delivery_fee", deliveryFee)
                 put("p_notes", buildOrderNotes(notes, items))
-                put("p_scheduled_for", JsonNull)
+                if (scheduledFor.isNullOrBlank()) put("p_scheduled_for", JsonNull) else put("p_scheduled_for", scheduledFor)
                 put("p_distance_km", distanceKm)
                 put("p_promo_code", promoCode)
+                put("p_fulfilment", fulfilment)
             },
         )
         val orderId = runCatching {
@@ -838,7 +852,7 @@ class CustomerRepository(
             "image_url", "cover_image_url", "tagline", "promo_badge", "highlight_color",
             "covers_delivery_fee", "delivery_fee", "delivery_free_min", "min_order_amount",
             "prep_buffer_minutes", "busy_mode", "opening_hours", "holiday_dates",
-            "fulfilment_mode", "status_override", "created_at", "menu_category_order",
+            "fulfilment_mode", "status_override", "created_at", "menu_category_order", "pickup_enabled",
         )
         return runCatching {
             client.from("stores_public")
@@ -855,7 +869,7 @@ class CustomerRepository(
             "image_url", "cover_image_url", "tagline", "promo_badge", "highlight_color",
             "covers_delivery_fee", "delivery_fee", "delivery_free_min", "min_order_amount",
             "prep_buffer_minutes", "busy_mode", "opening_hours", "holiday_dates",
-            "fulfilment_mode", "status_override", "created_at", "menu_category_order",
+            "fulfilment_mode", "status_override", "created_at", "menu_category_order", "pickup_enabled",
         )
         val legacy = listOf(
             "id", "name", "address", "latitude", "longitude", "is_active",
@@ -952,7 +966,7 @@ class CustomerRepository(
                 "total_amount", "created_at", "store_order_number",
                 "estimated_prep_time", "predicted_ready_at",
                 "payment_method", "payment_status", "refunded_amount",
-                "delivery_fee", "tip_amount", "notes",
+                "delivery_fee", "tip_amount", "notes", "scheduled_for",
             )) {
                 filter { eq("customer_id", userId) }
                 order("created_at", Order.DESCENDING)
