@@ -35,6 +35,9 @@ data class StoreRow(
     val status_override: String? = null,
     /** Customer may collect the order at the store (no delivery fee). */
     val pickup_enabled: Boolean? = true,
+    /** Set when the owner opens the store: the store closes automatically at this time. */
+    val auto_close_at: String? = null,
+    val pause_until: String? = null,
     /** Used for automatic «Νέο» badge (first 30 days). */
     val created_at: String? = null,
 )

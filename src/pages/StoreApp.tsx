@@ -27,7 +27,7 @@ import StoreOrderPnl from '@/components/store/StoreOrderPnl';
 import StoreOrderHistory from '@/components/store/StoreOrderHistory';
 import { StoreOpennessToggle } from '@/components/store/StoreOpennessToggle';
 import { StoreDayClose } from '@/components/store/StoreDayClose';
-import { isStoreOpenNow } from '@/lib/store-hours';
+import { isWithinScheduleNow } from '@/lib/store-hours';
 import { orderMoney, formatEuro } from '@/lib/money';
 import { StoreSupportButton } from '@/components/store/StoreSupportButton';
 import { OwnerStoresPortal } from '@/components/store/OwnerStoresPortal';
@@ -696,11 +696,12 @@ export default function StoreApp() {
                   </div>
                 )}
                 <StoreOpennessToggle
-                  scheduleOpen={isStoreOpenNow(store.opening_hours, store.holiday_dates, null)}
+                  scheduleOpen={isWithinScheduleNow(store.opening_hours)}
                   statusOverride={store.status_override}
                   openingHours={store.opening_hours}
                   holidayDates={store.holiday_dates}
                   isActive={store.is_active}
+                  autoCloseAt={(store as any).auto_close_at ?? null}
                   onChange={(override) => updateStore({ status_override: override }, store.id)}
                 />
                 <div className="mb-3 flex items-center gap-2">

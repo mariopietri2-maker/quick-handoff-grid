@@ -20,44 +20,48 @@ function toMinutes(hhmm: string): number {
 }
 
 /** Returns true when the store is open for customers.
- *  A schedule alone is not enough. The owner must manually set status_override to 'open'.
- *  'closed' or null (not opened yet) stays closed, even inside scheduled hours. */
+ *  Stores never open by themselves: only after the owner taps "open" (status_override = 'open').
+ *  The server closes the store automatically at the end of the shift (stores.auto_close_at),
+ *  so the weekly hours are not checked here (an owner may open a little early). */
 export function isStoreOpenNow(
   openingHours: OpeningHours | unknown,
   holidayDates?: string[] | null,
   statusOverride?: 'open' | 'closed' | string | null,
   now: Date = new Date(),
   pauseUntil?: string | null,
+  autoCloseAt?: string | null,
 ): boolean {
-  if (statusOverride !== 'open') return false;
+  void openingHours;
+  if (statusOverride !== 'open' && statusOverride !== 'force_open') return false;
   if (pauseUntil) {
     const until = new Date(pauseUntil).getTime();
     if (!Number.isNaN(until) && until > now.getTime()) return false;
   }
-
-  const hours = openingHours as OpeningHours;
-  if (!hours || typeof hours !== 'object') return true;
-
-  const todayKey = DAY_KEYS[now.getDay()];
-  const today = hours[todayKey];
-  if (!today) return true;
-  if (today.enabled === false) return false;
-
+  if (autoCloseAt) {
+    const close = new Date(autoCloseAt).getTime();
+    if (!Number.isNaN(close) && close <= now.getTime()) return false;
+  }
   // Holiday closures (dates stored as YYYY-MM-DD)
   if (holidayDates && holidayDates.length > 0) {
     const iso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     if (holidayDates.includes(iso)) return false;
   }
+  return true;
+}
 
+/** Whether the weekly schedule says the store is normally open now (info only, never opens it). */
+export function isWithinScheduleNow(openingHours: OpeningHours | unknown, now: Date = new Date()): boolean {
+  const hours = openingHours as OpeningHours;
+  if (!hours || typeof hours !== 'object') return true;
+  const today = hours[DAY_KEYS[now.getDay()]];
+  if (!today) return true;
+  if (today.enabled === false) return false;
   const open = typeof today.open === 'string' ? today.open : '';
   const close = typeof today.close === 'string' ? today.close : '';
   if (!open || !close) return true;
-
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const openMin = toMinutes(open);
   const closeMin = toMinutes(close);
-
-  // Overnight (17:00–04:00): open from open until midnight, and after midnight until close.
   if (closeMin <= openMin) return nowMin >= openMin || nowMin <= closeMin;
   return nowMin >= openMin && nowMin <= closeMin;
 }
