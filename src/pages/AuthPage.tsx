@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { customerHomePath } from '@/lib/customer-home';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
+import { rememberInviteFromUrl } from '@/hooks/useCustomerReferral';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button'
 import { PhoneSmsVerify } from '@/components/PhoneSmsVerify';
@@ -50,6 +51,7 @@ function clearResetQuery() {
 }
 
 export default function AuthPage() {
+  useEffect(() => { rememberInviteFromUrl(); }, []);
   const [mode, setMode] = useState<AuthMode>('login');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');

@@ -123,6 +123,11 @@ export function useMenuItems(storeId: string | null) {
       price?: number;
       category?: string;
       description?: string | null;
+      allergens?: string[] | null;
+      is_vegan?: boolean;
+      is_vegetarian?: boolean;
+      is_gluten_free?: boolean;
+      spicy_level?: number;
     },
   ) => {
     const { error } = await supabase.from('menu_items').update(patch).eq('id', id);

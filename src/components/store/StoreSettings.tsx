@@ -167,6 +167,17 @@ export function StoreSettings({ storeId }: StoreSettingsProps) {
             />
           </div>
 
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium">Παραλαβή από το κατάστημα</p>
+              <p className="text-xs text-muted-foreground">Ο πελάτης έρχεται και την παίρνει · χωρίς χρέωση διανομής</p>
+            </div>
+            <Switch
+              checked={(store as any).pickup_enabled !== false}
+              onCheckedChange={(checked) => updateStore({ pickup_enabled: checked } as any, storeId)}
+            />
+          </div>
+
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <div>

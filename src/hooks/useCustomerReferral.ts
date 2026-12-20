@@ -2,54 +2,63 @@ import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 
-export interface CustomerReferral {
-  id: string;
-  referrer_id: string;
-  referral_code: string;
-  status: string;
-  reward_amount: number;
-  referred_id: string | null;
-  created_at: string;
-  completed_at: string | null;
+/** Invite-a-friend status (get_my_invite RPC): €3 for the friend, €3 for you after their first order. */
+export interface InviteStatus {
+  enabled: boolean;
+  code: string | null;
+  reward_euro: number;
+  min_order: number;
+  invited: number;
+  completed: number;
+  earned_euro: number;
+  can_apply: boolean;
+  unused_code: string | null;
 }
 
-function generateCode(prefix = 'INVITE') {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let s = '';
-  for (let i = 0; i < 6; i++) s += chars[Math.floor(Math.random() * chars.length)];
-  return `${prefix}-${s}`;
+const PENDING_KEY = 'f2g_pending_invite';
+
+/** Remember ?ref=CODE from an invite link until the visitor has an account. */
+export function rememberInviteFromUrl() {
+  try {
+    const ref = new URLSearchParams(window.location.search).get('ref');
+    if (ref && /^[A-Za-z0-9-]{5,20}$/.test(ref)) localStorage.setItem(PENDING_KEY, ref.toUpperCase());
+  } catch { /* ignore */ }
 }
 
 export function useCustomerReferral() {
   const { user } = useAuth();
-  const [code, setCode] = useState<string | null>(null);
-  const [referrals, setReferrals] = useState<CustomerReferral[]>([]);
+  const [invite, setInvite] = useState<InviteStatus | null>(null);
   const [loading, setLoading] = useState(true);
+  const [applying, setApplying] = useState(false);
 
-  const ensureCode = useCallback(async () => {
+  const refresh = useCallback(async () => {
     if (!user) { setLoading(false); return; }
-    const { data: existing } = await supabase
-      .from('customer_referrals')
-      .select('*')
-      .eq('referrer_id', user.id)
-      .order('created_at', { ascending: false });
-
-    let active = (existing ?? []).find(r => r.status === 'pending' && r.referred_id === null);
-    if (!active) {
-      const newCode = generateCode();
-      const { data: created } = await supabase
-        .from('customer_referrals')
-        .insert({ referrer_id: user.id, referral_code: newCode })
-        .select()
-        .single();
-      if (created) active = created as CustomerReferral;
-    }
-    setCode(active?.referral_code ?? null);
-    setReferrals((existing ?? []) as CustomerReferral[]);
+    const { data } = await (supabase as any).rpc('get_my_invite');
+    setInvite((data as InviteStatus) ?? null);
     setLoading(false);
   }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { ensureCode(); }, [ensureCode]);
+  const apply = useCallback(async (code: string): Promise<{ code?: string; error?: string }> => {
+    setApplying(true);
+    const { data, error } = await (supabase as any).rpc('apply_invite_code', { p_code: code.trim() });
+    setApplying(false);
+    if (error) return { error: error.message };
+    try { localStorage.removeItem(PENDING_KEY); } catch { /* ignore */ }
+    await refresh();
+    return { code: (data as { code?: string })?.code };
+  }, [refresh]);
 
-  return { code, referrals, loading, refresh: ensureCode };
+  useEffect(() => { refresh(); }, [refresh]);
+
+  // Invite link opened before sign-up → apply it once the new customer is signed in.
+  useEffect(() => {
+    if (!invite?.can_apply) return;
+    let pending: string | null = null;
+    try { pending = localStorage.getItem(PENDING_KEY); } catch { /* ignore */ }
+    if (pending && pending !== invite.code) {
+      apply(pending).catch(() => undefined);
+    }
+  }, [invite?.can_apply]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return { invite, loading, applying, apply, refresh };
 }
