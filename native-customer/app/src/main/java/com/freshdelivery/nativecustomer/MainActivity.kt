@@ -74,6 +74,12 @@ class MainActivity : ComponentActivity() {
             }
             PaymentSheetBridge.onResult(ok, msg)
         }
+        // English when the phone isn't set to Greek.
+        com.freshdelivery.nativecustomer.i18n.L.en = !java.util.Locale.getDefault().language.equals("el", ignoreCase = true)
+        // Dark mode follows the phone setting (the activity restarts when it changes).
+        com.freshdelivery.nativecustomer.ui.theme.FreshPalette.dark =
+            (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+                android.content.res.Configuration.UI_MODE_NIGHT_YES
         enableEdgeToEdge()
         setContent {
             FreshCustomerTheme {

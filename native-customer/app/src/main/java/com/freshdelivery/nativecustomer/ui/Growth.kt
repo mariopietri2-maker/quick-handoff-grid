@@ -1,6 +1,9 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 package com.freshdelivery.nativecustomer.ui
 
+import com.freshdelivery.nativecustomer.i18n.tr
+import com.freshdelivery.nativecustomer.i18n.trf
+import com.freshdelivery.nativecustomer.ui.theme.FreshSurface
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -96,14 +99,14 @@ internal fun FulfilmentAndTimeSection(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 ModeTab(
-                    title = "🛵 Παράδοση",
-                    sub = if (deliveryFee > 0) "€%.2f".format(deliveryFee) else "δωρεάν",
+                    title = tr("🛵 Παράδοση"),
+                    sub = if (deliveryFee > 0) "€%.2f".format(deliveryFee) else tr("δωρεάν"),
                     selected = !pickup,
                     modifier = Modifier.weight(1f),
                 ) { act(GrowthAction.SetFulfilment("delivery")) }
                 ModeTab(
-                    title = "🛍️ Παραλαβή",
-                    sub = "χωρίς κόστος",
+                    title = tr("🛍️ Παραλαβή"),
+                    sub = tr("χωρίς κόστος"),
                     selected = pickup,
                     modifier = Modifier.weight(1f),
                 ) { act(GrowthAction.SetFulfilment("pickup")) }
@@ -112,12 +115,12 @@ internal fun FulfilmentAndTimeSection(
                 Spacer(Modifier.height(8.dp))
                 Surface(color = FreshGreenSoft, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {
-                        Text("Παραλαβή από ${store?.name?.trim() ?: "το κατάστημα"}", fontWeight = FontWeight.Bold, color = FreshInk)
+                        Text(trf("Παραλαβή από %s", store?.name?.trim() ?: "το κατάστημα"), fontWeight = FontWeight.Bold, color = FreshInk)
                         store?.address?.takeIf { it.isNotBlank() }?.let {
                             Text(it, color = FreshGreenDark, style = MaterialTheme.typography.bodySmall)
                         }
                         Text(
-                            "Θα σου στείλουμε ειδοποίηση μόλις είναι έτοιμη. Πες το όνομά σου στο κατάστημα.",
+                            tr("Θα σου στείλουμε ειδοποίηση μόλις είναι έτοιμη. Πες το όνομά σου στο κατάστημα."),
                             color = FreshMuted,
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -131,7 +134,7 @@ internal fun FulfilmentAndTimeSection(
             store?.let { scheduleSlots(it) }.orEmpty()
         }
         if (slots.isNotEmpty() || scheduledFor != null) {
-            Text(if (pickup) "Πότε θα την παραλάβεις;" else "Πότε τη θέλεις;", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+            Text(if (pickup) tr("Πότε θα την παραλάβεις;") else tr("Πότε τη θέλεις;"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.height(8.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 item {
@@ -150,7 +153,7 @@ internal fun FulfilmentAndTimeSection(
             scheduledLabel(scheduledFor)?.let {
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    if (pickup) "Θα είναι έτοιμη για παραλαβή γύρω στις $it" else "Θα έρθει γύρω στις $it",
+                    if (pickup) trf("Θα είναι έτοιμη για παραλαβή γύρω στις %s", it) else trf("Θα έρθει γύρω στις %s", it),
                     color = FreshGreenDark,
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold,
@@ -207,16 +210,16 @@ internal fun InviteCard(invite: InviteStatus, applying: Boolean, onUseCode: (Str
             .background(Brush.linearGradient(listOf(Color(0xFFEA580C), Color(0xFFF97316))))
             .padding(16.dp),
     ) {
-        Text("Κάλεσε φίλους · κερδίστε €$euro", color = Color.White, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
+        Text(trf("Κάλεσε φίλους · κερδίστε €%s", euro), color = Color.White, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
         Text(
-            "Ο φίλος σου παίρνει €$euro στην πρώτη του παραγγελία. Εσύ παίρνεις €$euro μόλις την παραλάβει.",
+            trf("Ο φίλος σου παίρνει €%s στην πρώτη του παραγγελία. Εσύ παίρνεις €%s μόλις την παραλάβει.", euro, euro),
             color = Color.White.copy(alpha = 0.9f),
             style = MaterialTheme.typography.bodySmall,
         )
         if (code != null) {
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(color = Color.White, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) {
+                Surface(color = FreshSurface, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) {
                     Text(
                         code,
                         color = FreshInk,
@@ -231,23 +234,23 @@ internal fun InviteCard(invite: InviteStatus, applying: Boolean, onUseCode: (Str
                     onClick = { copyText(ctx, code) },
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                ) { Text("Αντιγραφή") }
+                ) { Text(tr("Αντιγραφή")) }
             }
             Spacer(Modifier.height(8.dp))
             Button(
                 onClick = {
-                    val msg = "Παράγγειλε φαγητό στα Γιάννενα με το Fresh2GO και πάρε €$euro έκπτωση στην πρώτη σου παραγγελία " +
+                    val msg = trf("Παράγγειλε φαγητό στα Γιάννενα με το Fresh2GO και πάρε €%s έκπτωση στην πρώτη σου παραγγελία ", euro) +
                         "με τον κωδικό μου $code (από €%.0f). $PLAY_URL".format(invite.min_order)
                     val send = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
                         putExtra(Intent.EXTRA_TEXT, msg)
                     }
-                    runCatching { ctx.startActivity(Intent.createChooser(send, "Στείλε την πρόσκληση")) }
+                    runCatching { ctx.startActivity(Intent.createChooser(send, tr("Στείλε την πρόσκληση"))) }
                 },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = FreshGreenDark),
-            ) { Text("Στείλε σε φίλους", fontWeight = FontWeight.Bold) }
+                colors = ButtonDefaults.buttonColors(containerColor = FreshSurface, contentColor = FreshGreenDark),
+            ) { Text(tr("Στείλε σε φίλους"), fontWeight = FontWeight.Bold) }
         }
         if (invite.invited > 0) {
             Spacer(Modifier.height(8.dp))
@@ -260,13 +263,13 @@ internal fun InviteCard(invite: InviteStatus, applying: Boolean, onUseCode: (Str
         }
         invite.unused_code?.let { c ->
             Spacer(Modifier.height(10.dp))
-            Surface(onClick = { onUseCode(c) }, color = Color.White.copy(alpha = 0.18f), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+            Surface(onClick = { onUseCode(c) }, color = FreshSurface.copy(alpha = 0.18f), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("🎁", fontSize = 18.sp)
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Έχεις κωδικό $c (−€$euro)", color = Color.White, fontWeight = FontWeight.Bold)
-                        Text("Για παραγγελία από €%.0f · πάτα για χρήση στο καλάθι".format(invite.min_order), color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall)
+                        Text(trf("Έχεις κωδικό %s (−€%s)", c, euro), color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(tr("Για παραγγελία από €%.0f · πάτα για χρήση στο καλάθι").format(invite.min_order), color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -274,16 +277,16 @@ internal fun InviteCard(invite: InviteStatus, applying: Boolean, onUseCode: (Str
         if (invite.can_apply) {
             var friend by remember { mutableStateOf("") }
             Spacer(Modifier.height(12.dp))
-            Surface(color = Color.White, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+            Surface(color = FreshSurface, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
-                    Text("Σε κάλεσε φίλος; Βάλε τον κωδικό του", fontWeight = FontWeight.Bold, color = FreshInk)
+                    Text(tr("Σε κάλεσε φίλος; Βάλε τον κωδικό του"), fontWeight = FontWeight.Bold, color = FreshInk)
                     Spacer(Modifier.height(6.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(
                             value = friend,
                             onValueChange = { friend = it.uppercase().filter { ch -> ch.isLetterOrDigit() || ch == '-' }.take(16) },
                             singleLine = true,
-                            placeholder = { Text("π.χ. F2GAB12CD") },
+                            placeholder = { Text(tr("π.χ. F2GAB12CD")) },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(12.dp),
                         )
@@ -305,15 +308,15 @@ private fun copyText(ctx: Context, text: String) {
     runCatching {
         val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         cm.setPrimaryClip(ClipData.newPlainText("code", text))
-        Toast.makeText(ctx, "Αντιγράφηκε", Toast.LENGTH_SHORT).show()
+        Toast.makeText(ctx, tr("Αντιγράφηκε"), Toast.LENGTH_SHORT).show()
     }
 }
 
 private val ALLERGEN_EL = mapOf(
-    "gluten" to "Γλουτένη", "dairy" to "Γαλακτοκομικά", "milk" to "Γαλακτοκομικά", "eggs" to "Αυγά", "egg" to "Αυγά",
-    "nuts" to "Ξηροί καρποί", "peanuts" to "Φιστίκια", "soy" to "Σόγια", "fish" to "Ψάρι", "shellfish" to "Οστρακοειδή",
-    "sesame" to "Σουσάμι", "mustard" to "Μουστάρδα", "celery" to "Σέλινο", "sulphites" to "Θειώδη", "lupin" to "Λούπινο",
-    "molluscs" to "Μαλάκια",
+    "gluten" to tr("Γλουτένη"), "dairy" to tr("Γαλακτοκομικά"), "milk" to tr("Γαλακτοκομικά"), "eggs" to tr("Αυγά"), "egg" to tr("Αυγά"),
+    "nuts" to tr("Ξηροί καρποί"), "peanuts" to tr("Φιστίκια"), "soy" to tr("Σόγια"), "fish" to tr("Ψάρι"), "shellfish" to tr("Οστρακοειδή"),
+    "sesame" to tr("Σουσάμι"), "mustard" to tr("Μουστάρδα"), "celery" to tr("Σέλινο"), "sulphites" to tr("Θειώδη"), "lupin" to tr("Λούπινο"),
+    "molluscs" to tr("Μαλάκια"),
 )
 
 internal fun allergenLabel(key: String): String = ALLERGEN_EL[key.lowercase()] ?: key
@@ -327,7 +330,7 @@ internal fun DishTags(item: MenuItemRow) {
         else if (item.is_vegetarian == true) add("🥗 Χορτοφαγικό" to Color(0xFF15803D))
         if (item.is_gluten_free == true) add("🌾 Χωρίς γλουτένη" to Color(0xFFB45309))
         val sp = (item.spicy_level ?: 0).coerceIn(0, 3)
-        if (sp > 0) add("🌶".repeat(sp) + " Καυτερό" to Color(0xFFBE123C))
+        if (sp > 0) add("🌶".repeat(sp) + tr(" Καυτερό") to Color(0xFFBE123C))
     }
     val allergens = item.allergens.orEmpty().filter { it.isNotBlank() }
     if (tags.isEmpty() && allergens.isEmpty()) return
@@ -341,7 +344,7 @@ internal fun DishTags(item: MenuItemRow) {
         if (allergens.isNotEmpty()) {
             Box(Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFFF59E0B).copy(alpha = 0.12f)).padding(horizontal = 6.dp, vertical = 2.dp)) {
                 Text(
-                    "⚠️ Περιέχει: " + allergens.joinToString(", ") { allergenLabel(it) },
+                    tr("⚠️ Περιέχει: ") + allergens.joinToString(", ") { allergenLabel(it) },
                     color = Color(0xFF92400E),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,

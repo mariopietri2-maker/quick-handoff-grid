@@ -1,5 +1,7 @@
 package com.freshdelivery.nativecustomer.ui
 
+import com.freshdelivery.nativecustomer.i18n.tr
+import com.freshdelivery.nativecustomer.i18n.trf
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,16 +40,16 @@ internal fun SummaryLine(label: String, amount: Double) {
 }
 
 internal fun statusLabel(status: String): String = when (status) {
-    "placed" -> "Καταχωρήθηκε"
-    "pending" -> "Σε αναμονή"
-    "accepted", "confirmed" -> "Αποδεκτή"
-    "preparing" -> "Ετοιμάζεται"
-    "ready" -> "Έτοιμη"
-    "picked_up", "on_the_way", "in_transit" -> "Καθ' οδόν"
-    "delivered" -> "Παραδόθηκε"
-    "cancelled" -> "Ακυρώθηκε"
-    "rejected" -> "Απορρίφθηκε"
-    "refunded" -> "Επιστροφή στην κάρτα"
+    "placed" -> tr("Καταχωρήθηκε")
+    "pending" -> tr("Σε αναμονή")
+    "accepted", "confirmed" -> tr("Αποδεκτή")
+    "preparing" -> tr("Ετοιμάζεται")
+    "ready" -> tr("Έτοιμη")
+    "picked_up", "on_the_way", "in_transit" -> tr("Καθ' οδόν")
+    "delivered" -> tr("Παραδόθηκε")
+    "cancelled" -> tr("Ακυρώθηκε")
+    "rejected" -> tr("Απορρίφθηκε")
+    "refunded" -> tr("Επιστροφή στην κάρτα")
     else -> status
 }
 
@@ -91,9 +93,9 @@ internal fun paymentStatusLabel(method: String?, status: String?, orderStatus: S
     return when {
         ps in setOf("paid", "succeeded", "complete", "completed") -> "Πληρώθηκε με κάρτα ✓"
         orderStatus != null && orderStatus !in setOf("pending", "placed") && ps !in setOf("failed", "unpaid") ->
-            "Πληρώθηκε με κάρτα ✓"
+            tr("Πληρώθηκε με κάρτα ✓")
         ps in setOf("failed", "canceled", "cancelled") -> "Πληρωμή απέτυχε"
-        else -> "Αναμονή πληρωμής κάρτας"
+        else -> tr("Αναμονή πληρωμής κάρτας")
     }
 }
 
@@ -119,5 +121,5 @@ internal fun refundStatusLabel(
     val ps = paymentStatus?.lowercase().orEmpty()
     if (ps !in setOf("paid", "succeeded", "complete", "completed", "refunded")) return null
     val amt = refundedAmount ?: 0.0
-    return if (amt > 0) "Επιστροφή στην κάρτα €%.2f".format(amt) else "Επιστροφή στην κάρτα σε εξέλιξη"
+    return if (amt > 0) tr("Επιστροφή στην κάρτα €%.2f").format(amt) else tr("Επιστροφή στην κάρτα σε εξέλιξη")
 }

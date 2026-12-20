@@ -1,5 +1,8 @@
 package com.freshdelivery.nativecustomer.ui
 
+import com.freshdelivery.nativecustomer.i18n.tr
+import com.freshdelivery.nativecustomer.i18n.trf
+import com.freshdelivery.nativecustomer.ui.theme.FreshSurface
 import java.util.Locale
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -128,7 +131,7 @@ fun LuckyWheelCard(
                 Icon(Icons.Outlined.CardGiftcard, contentDescription = null, tint = FreshGold, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(7.dp))
                 Text(
-                    "ΡΟΔΑ ΕΚΠΤΩΣΕΩΝ",
+                    tr("ΡΟΔΑ ΕΚΠΤΩΣΕΩΝ"),
                     color = Color.White,
                     fontWeight = FontWeight.Black,
                     fontSize = 13.sp,
@@ -137,7 +140,7 @@ fun LuckyWheelCard(
             }
             Spacer(Modifier.weight(1f))
             Text(
-                "λήγει σε ${formatDealTime(state.dealSeconds)}",
+                trf("λήγει σε %s", formatDealTime(state.dealSeconds)),
                 color = FreshGold,
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 11.sp,
@@ -150,7 +153,7 @@ fun LuckyWheelCard(
         }
         Spacer(Modifier.height(4.dp))
         Text(
-            "Μία δωρεάν περιστροφή την ημέρα · ισχύει αμέσως στο καλάθι",
+            tr("Μία δωρεάν περιστροφή την ημέρα · ισχύει αμέσως στο καλάθι"),
             color = Color.White.copy(alpha = 0.6f),
             fontSize = 11.sp,
         )
@@ -234,14 +237,14 @@ fun LuckyWheelCard(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        if (wheelLocked) "ΟΛΟΚΛΗΡΩΘΗΚΕ" else "ΓΥΡΙΣΕ",
+                        if (wheelLocked) tr("ΟΛΟΚΛΗΡΩΘΗΚΕ") else tr("ΓΥΡΙΣΕ"),
                         color = Color.White,
                         fontWeight = FontWeight.Black,
                         fontSize = 10.sp,
                         textAlign = TextAlign.Center,
                     )
                     Text(
-                        if (wheelLocked) "1 φορά / κύκλο" else "δωρεάν",
+                        if (wheelLocked) tr("1 φορά / κύκλο") else tr("δωρεάν"),
                         color = Color.White.copy(alpha = 0.8f),
                         fontSize = 8.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -272,7 +275,7 @@ fun LuckyWheelCard(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Κωδικός: ", color = Color.White.copy(alpha = 0.65f), fontSize = 11.sp)
+            Text(tr("Κωδικός: "), color = Color.White.copy(alpha = 0.65f), fontSize = 11.sp)
             Text(
                 state.wheelResult?.code ?: "—",
                 color = Color.White,
@@ -311,7 +314,7 @@ fun LuckyWheelCard(
                     }
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        "Χρησιμοποίησε το κωδικό σε κατάστημα:",
+                        tr("Χρησιμοποίησε το κωδικό σε κατάστημα:"),
                         color = Color.White.copy(alpha = 0.85f),
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 12.sp,
@@ -335,14 +338,14 @@ fun LuckyWheelCard(
                                 ) {
                                     Column {
                                         Text(
-                                            store.name ?: "Κατάστημα",
+                                            store.name ?: tr("Κατάστημα"),
                                             color = Color.White,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 12.sp,
                                             maxLines = 1,
                                         )
                                         Text(
-                                            "Πάτα για μενού · έκπτωση ενεργή",
+                                            tr("Πάτα για μενού · έκπτωση ενεργή"),
                                             color = Color.White.copy(alpha = 0.7f),
                                             fontSize = 10.sp,
                                             maxLines = 1,
@@ -355,7 +358,7 @@ fun LuckyWheelCard(
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "Ή άνοιξε οποιοδήποτε κατάστημα — ο κωδικός ${res.code} εφαρμόζεται στο ταμείο.",
+                        trf("Ή άνοιξε οποιοδήποτε κατάστημα — ο κωδικός %s εφαρμόζεται στο ταμείο.", res.code),
                         color = Color.White.copy(alpha = 0.65f),
                         fontSize = 10.sp,
                         modifier = Modifier.clickable(onClick = onBrowseDeals),
@@ -386,7 +389,7 @@ fun MysteryCardsSection(
                 Icon(Icons.Outlined.CardGiftcard, contentDescription = null, tint = FreshTeal, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(7.dp))
                 Text(
-                    "ΜΥΣΤΙΚΕΣ ΚΑΡΤΕΣ",
+                    tr("ΜΥΣΤΙΚΕΣ ΚΑΡΤΕΣ"),
                     color = FreshInk,
                     fontWeight = FontWeight.Black,
                     fontSize = 13.sp,
@@ -394,7 +397,7 @@ fun MysteryCardsSection(
                 )
             }
             Text(
-                "Άνοιξε μία · τα υπόλοιπα αποκαλύπτονται",
+                tr("Άνοιξε μία · τα υπόλοιπα αποκαλύπτονται"),
                 color = FreshMuted,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
@@ -493,7 +496,7 @@ private fun MysteryCard(
             )
             if (!card.enabled) {
                 Text(
-                    "ΑΝΕΝΕΡΓΗ",
+                    tr("ΑΝΕΝΕΡΓΗ"),
                     color = Color.White.copy(alpha = 0.9f),
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 9.sp,
@@ -511,7 +514,7 @@ private fun MysteryCard(
                     rotationY = 180f
                     alpha = if (rotation <= 90f) 0f else 1f
                 }
-                .background(Color.White)
+                .background(FreshSurface)
                 .border(
                     width = if (isClaimed) 1.5.dp else 1.dp,
                     color = if (isClaimed) FreshGreen else FreshDivider,
@@ -577,8 +580,8 @@ fun AdminPanel(
             }
             Spacer(Modifier.width(4.dp))
             Column(Modifier.weight(1f)) {
-                Text("Πίνακας διαχειριστή", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
-                Text("Διαχείριση των μυστικών καρτών", color = FreshMuted, style = MaterialTheme.typography.bodySmall)
+                Text(tr("Πίνακας διαχειριστή"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+                Text(tr("Διαχείριση των μυστικών καρτών"), color = FreshMuted, style = MaterialTheme.typography.bodySmall)
             }
         }
         Column(
@@ -599,7 +602,7 @@ fun AdminPanel(
                 Icon(Icons.Outlined.LocalOffer, contentDescription = null, tint = FreshGreenDark, modifier = Modifier.size(15.dp))
                 Spacer(Modifier.width(7.dp))
                 Text(
-                    "Οι αλλαγές εφαρμόζονται αμέσως στις οθόνες πελατών",
+                    tr("Οι αλλαγές εφαρμόζονται αμέσως στις οθόνες πελατών"),
                     color = FreshGreenDark,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
@@ -614,14 +617,14 @@ fun AdminPanel(
                 AdminGameChip(
                     modifier = Modifier.weight(1f),
                     game = "wheel",
-                    label = "ΡΟΔΑ\nΕΚΠΤΩΣΕΩΝ",
+                    label = tr("ΡΟΔΑ\nΕΚΠΤΩΣΕΩΝ"),
                     active = state.gameActive == "wheel",
                     onClick = { onGameSelect("wheel") },
                 )
                 AdminGameChip(
                     modifier = Modifier.weight(1f),
                     game = "cards",
-                    label = "ΜΥΣΤΙΚΕΣ\nΚΑΡΤΕΣ",
+                    label = tr("ΜΥΣΤΙΚΕΣ\nΚΑΡΤΕΣ"),
                     active = state.gameActive == "cards",
                     onClick = { onGameSelect("cards") },
                 )
@@ -635,7 +638,7 @@ fun AdminPanel(
                 )
             }
             Text(
-                "Μόνο ένα παιχνίδι ενεργό κάθε φορά · ο πελάτης κερδίζει μία φορά (1 περιστροφή / 1 κάρτα). Επεξεργάσου το έπαθλο — αποθηκεύεται αυτόματα.",
+                tr("Μόνο ένα παιχνίδι ενεργό κάθε φορά · ο πελάτης κερδίζει μία φορά (1 περιστροφή / 1 κάρτα). Επεξεργάσου το έπαθλο — αποθηκεύεται αυτόματα."),
                 color = FreshMuted,
                 fontSize = 10.sp,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -698,7 +701,7 @@ private fun AdminCardRow(
             .padding(horizontal = 16.dp, vertical = 4.dp)
             .shadow(4.dp, RoundedCornerShape(20.dp))
             .clip(RoundedCornerShape(20.dp))
-            .background(Color.White)
+            .background(FreshSurface)
             .padding(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -715,7 +718,7 @@ private fun AdminCardRow(
             Column(Modifier.weight(1f)) {
                 Text(card.name, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
                 Text(
-                    if (card.enabled) "Ενεργή" else "Απενεργοποιημένη",
+                    if (card.enabled) tr("Ενεργή") else tr("Απενεργοποιημένη"),
                     color = if (card.enabled) FreshGreenDark else FreshRose,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
@@ -732,7 +735,7 @@ private fun AdminCardRow(
         }
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Έπαθλο:", color = FreshMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(tr("Έπαθλο:"), color = FreshMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.width(8.dp))
             OutlinedTextField(
                 value = card.prize,
@@ -749,8 +752,8 @@ private fun AdminCardRow(
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = FreshGreen,
                     unfocusedBorderColor = FreshDivider,
-                    focusedContainerColor = Color.White,
-                    unfocusedContainerColor = Color.White,
+                    focusedContainerColor = FreshSurface,
+                    unfocusedContainerColor = FreshSurface,
                 ),
             )
         }

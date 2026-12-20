@@ -1,5 +1,7 @@
 package com.freshdelivery.nativecustomer.update
 
+import com.freshdelivery.nativecustomer.i18n.tr
+import com.freshdelivery.nativecustomer.i18n.trf
 import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
@@ -175,7 +177,7 @@ class AppUpdateChecker(
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
                     appContext.startActivity(intent)
-                    _state.value = UpdateUiState.Failed("Επίτρεψε την εγκατάσταση από αυτή την πηγή και ξαναπροσπάθησε.")
+                    _state.value = UpdateUiState.Failed(tr("Επίτρεψε την εγκατάσταση από αυτή την πηγή και ξαναπροσπάθησε."))
                     return
                 }
             }
@@ -211,7 +213,7 @@ class AppUpdateChecker(
                         }
                         DownloadManager.STATUS_FAILED -> {
                             suppress(info.version)
-                            _state.value = UpdateUiState.Failed("Η λήψη απέτυχε")
+                            _state.value = UpdateUiState.Failed(tr("Η λήψη απέτυχε"))
                             return
                         }
                     }
@@ -219,7 +221,7 @@ class AppUpdateChecker(
             }
         } catch (e: Exception) {
             suppress(info.version)
-            _state.value = UpdateUiState.Failed(e.message ?: "Αποτυχία ενημέρωσης")
+            _state.value = UpdateUiState.Failed(e.message ?: tr("Αποτυχία ενημέρωσης"))
         }
     }
 
@@ -238,7 +240,7 @@ class AppUpdateChecker(
             }
             appContext.startActivity(intent)
         } catch (e: Exception) {
-            _state.value = UpdateUiState.Failed(e.message ?: "Αποτυχία εγκατάστασης")
+            _state.value = UpdateUiState.Failed(e.message ?: tr("Αποτυχία εγκατάστασης"))
         }
     }
     fun openPlayStore() {

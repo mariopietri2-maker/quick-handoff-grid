@@ -1,4 +1,6 @@
 package com.freshdelivery.nativecustomer.ui
+import com.freshdelivery.nativecustomer.i18n.tr
+import com.freshdelivery.nativecustomer.i18n.trf
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.Json
@@ -535,7 +537,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun signInWithGoogle(idToken: String) {
         if (idToken.isBlank()) {
-            _state.value = _state.value.copy(error = "Δεν ελήφθη token Google")
+            _state.value = _state.value.copy(error = tr("Δεν ελήφθη token Google"))
             return
         }
         viewModelScope.launch {
@@ -596,7 +598,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                         busy = false,
                         signupMode = false,
                         error = null,
-                        info = "Ο λογαριασμός δημιουργήθηκε. Καλώς ήρθες στο Fresh2GO!",
+                        info = tr("Ο λογαριασμός δημιουργήθηκε. Καλώς ήρθες στο Fresh2GO!"),
                     )
                 }
         }
@@ -613,7 +615,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                 _state.value = _state.value.copy(
                     savingProfile = false,
                     profile = profile ?: _state.value.profile,
-                    info = "Το προφίλ αποθηκεύτηκε",
+                    info = tr("Το προφίλ αποθηκεύτηκε"),
                 )
             }.onFailure { e ->
                 _state.value = _state.value.copy(savingProfile = false, error = e.message)
@@ -684,7 +686,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         if (ContextCompat.checkSelfPermission(app, android.Manifest.permission.ACCESS_FINE_LOCATION)
             != PackageManager.PERMISSION_GRANTED
         ) {
-            _state.value = _state.value.copy(error = "Ενεργοποίησε την πρόσβαση τοποθεσίας από τις ρυθμίσεις της συσκευής")
+            _state.value = _state.value.copy(error = tr("Ενεργοποίησε την πρόσβαση τοποθεσίας από τις ρυθμίσεις της συσκευής"))
             return
         }
         viewModelScope.launch {
@@ -702,7 +704,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                     deliveryAddress = label ?: _state.value.deliveryAddress,
                     addressSuggestions = emptyList(),
                     cachedSuggestions = emptyList(),
-                    info = "Η τοποθεσία ενημερώθηκε",
+                    info = tr("Η τοποθεσία ενημερώθηκε"),
                 )
                 recomputeDeliveryFee()
                 persistLastAddress()
@@ -744,7 +746,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             val hits = runCatching { forwardGeocodeMany(address) }.getOrNull().orEmpty()
             when {
                 hits.isEmpty() -> {
-                    _state.value = _state.value.copy(locating = false, error = "Δεν βρέθηκε η διεύθυνση")
+                    _state.value = _state.value.copy(locating = false, error = tr("Δεν βρέθηκε η διεύθυνση"))
                 }
                 hits.size == 1 -> {
                     val h = hits.first()
@@ -755,7 +757,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                         deliveryLng = h.lng,
                         addressSuggestions = emptyList(),
                         cachedSuggestions = emptyList(),
-                        info = "Η διεύθυνση εντοπίστηκε στον χάρτη",
+                        info = tr("Η διεύθυνση εντοπίστηκε στον χάρτη"),
                     )
                     recomputeDeliveryFee()
                     persistLastAddress()
@@ -765,7 +767,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                     _state.value = _state.value.copy(
                         locating = false,
                         addressSuggestions = hits,
-                        info = "Επίλεξε διεύθυνση από τις προτάσεις",
+                        info = tr("Επίλεξε διεύθυνση από τις προτάσεις"),
                     )
                 }
             }
@@ -774,7 +776,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun pickAddressSuggestion(s: AddressSuggestion) {
         applyAddress(s.label, s.lat, s.lng)
-        _state.value = _state.value.copy(info = "Η διεύθυνση επιλέχθηκε")
+        _state.value = _state.value.copy(info = tr("Η διεύθυνση επιλέχθηκε"))
         seedGeocodeCache(s.label, s.lat, s.lng)
     }
 
@@ -886,7 +888,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             _state.value = _state.value.copy(busy = true, error = null)
             val failure = runCatching { repo.deleteAccount() }.exceptionOrNull()
             if (failure == null) {
-                signOut(info = "Ο λογαριασμός σου διαγράφηκε.")
+                signOut(info = tr("Ο λογαριασμός σου διαγράφηκε."))
                 return@launch
             }
             val raw = (failure.message ?: "") + " " + failure.toString()
@@ -900,7 +902,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-        fun signOut() = signOut(info = "Αποσυνδέθηκες.")
+        fun signOut() = signOut(info = tr("Αποσυνδέθηκες."))
 
         private fun signOut(info: String) {
         viewModelScope.launch {
@@ -1071,12 +1073,12 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                 ?: st.stores.firstOrNull { it.id == (st.cartStoreId ?: item.store_id) }
             if (store != null) {
                 if (store.is_active == false) {
-                    _state.value = st.copy(error = "Το κατάστημα δεν δέχεται παραγγελίες")
+                    _state.value = st.copy(error = tr("Το κατάστημα δεν δέχεται παραγγελίες"))
                     scheduleBannerClear()
                     return
                 }
                 if (store.status_override == "closed" || !isStoreOpenNow(store)) {
-                    _state.value = st.copy(error = "Το κατάστημα είναι κλειστό — δεν μπορείς να προσθέσεις στο καλάθι")
+                    _state.value = st.copy(error = tr("Το κατάστημα είναι κλειστό — δεν μπορείς να προσθέσεις στο καλάθι"))
                     scheduleBannerClear()
                     return
                 }
@@ -1246,7 +1248,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                     _state.value = _state.value.copy(
                         selectedStore = store,
                         menu = menu,
-                        info = "Κανένα είδος διαθέσιμο από την παλιά παραγγελία (${items.size} μη διαθέσιμα)",
+                        info = trf("Κανένα είδος διαθέσιμο από την παλιά παραγγελία (%s μη διαθέσιμα)", items.size),
                         tab = com.freshdelivery.nativecustomer.data.CustomerTab.Home,
                     )
                     scheduleBannerClear()
@@ -1321,7 +1323,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             cartStoreId = null,
             cartStoreName = null,
             showCart = false,
-            info = "Το καλάθι άδειασε",
+            info = tr("Το καλάθι άδειασε"),
         )
         scheduleBannerClear()
     }
@@ -1377,7 +1379,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                     applyAddress(hit.label, hit.lat, hit.lng)
                     saveAddress()
                 } else {
-                    _state.value = _state.value.copy(locating = false, error = "Δεν βρέθηκε η διεύθυνση")
+                    _state.value = _state.value.copy(locating = false, error = tr("Δεν βρέθηκε η διεύθυνση"))
                 }
             }
         }
@@ -1481,7 +1483,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                     _state.value = _state.value.copy(
                         redeemingPoints = false,
                         loyalty = loyalty ?: _state.value.loyalty,
-                        info = "Το κουπόνι $code είναι έτοιμο — χρησιμοποίησέ το στο καλάθι.",
+                        info = trf("Το κουπόνι %s είναι έτοιμο — χρησιμοποίησέ το στο καλάθι.", code),
                     )
                 }
                 .onFailure { e ->
@@ -1494,13 +1496,13 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
     fun usePointsCoupon(code: String) {
         _state.value = _state.value.copy(promoCodeInput = code)
         if (_state.value.cart.isNotEmpty()) applyPromoCode()
-        else _state.value = _state.value.copy(info = "Ο κωδικός $code μπήκε στο καλάθι — πάτα OK όταν προσθέσεις προϊόντα.")
+        else _state.value = _state.value.copy(info = trf("Ο κωδικός %s μπήκε στο καλάθι — πάτα OK όταν προσθέσεις προϊόντα.", code))
     }
 
     fun applyPromoCode() {
         val raw = _state.value.promoCodeInput.trim()
         if (raw.isEmpty()) {
-            _state.value = _state.value.copy(promoCodeMessage = "Γράψε κωδικό κουπονιού")
+            _state.value = _state.value.copy(promoCodeMessage = tr("Γράψε κωδικό κουπονιού"))
             return
         }
         viewModelScope.launch {
@@ -1512,7 +1514,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                             promoPercentOff = 0.0,
                 promoFixedOff = 0.0,
                             promoFreeDelivery = false,
-                            promoCodeMessage = "Μη έγκυρος ή ανενεργός κωδικός",
+                            promoCodeMessage = tr("Μη έγκυρος ή ανενεργός κωδικός"),
                         )
                     } else {
                         // One coupon per order: replace any previous code + clear game deal
@@ -1626,7 +1628,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             if (_state.value.signedIn) {
                 runCatching { refreshStores(force = true) }
                 runCatching { refreshOrders() }
-                _state.value = _state.value.copy(info = "Σύνδεση επανήλθε — ενημερώθηκαν τα δεδομένα")
+                _state.value = _state.value.copy(info = tr("Σύνδεση επανήλθε — ενημερώθηκαν τα δεδομένα"))
                 scheduleBannerClear()
             } else {
                 runCatching { refreshStores(force = true) }
@@ -1650,45 +1652,45 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         val storeId = s.cartStoreId ?: return
         if (s.cart.isEmpty()) return
         if (s.activeOrders.isNotEmpty()) {
-            _state.value = s.copy(error = "Έχεις ήδη μία ενεργή παραγγελία. Ολοκλήρωσέ την πριν παραγγείλεις ξανά.")
+            _state.value = s.copy(error = tr("Έχεις ήδη μία ενεργή παραγγελία. Ολοκλήρωσέ την πριν παραγγείλεις ξανά."))
             scheduleBannerClear()
             return
         }
         if (s.isOffline) {
-            _state.value = s.copy(error = "Χωρίς σύνδεση — δεν μπορεί να σταλεί η παραγγελία")
+            _state.value = s.copy(error = tr("Χωρίς σύνδεση — δεν μπορεί να σταλεί η παραγγελία"))
             scheduleBannerClear()
             return
         }
         val storeForMode = s.stores.find { it.id == storeId } ?: s.selectedStore
         val pickup = s.fulfilment == "pickup" && storeForMode?.pickup_enabled != false
         if (!pickup && s.deliveryAddress.isBlank()) {
-            _state.value = s.copy(error = "Βάλε διεύθυνση παράδοσης")
+            _state.value = s.copy(error = tr("Βάλε διεύθυνση παράδοσης"))
             return
         }
         if (!pickup && (s.deliveryLat == null || s.deliveryLng == null)) {
-            _state.value = s.copy(error = "Πάτα «Εύρεση στον χάρτη» ή «Η τοποθεσία μου» για ακριβείς συντεταγμένες")
+            _state.value = s.copy(error = tr("Πάτα «Εύρεση στον χάρτη» ή «Η τοποθεσία μου» για ακριβείς συντεταγμένες"))
             return
         }
         val schedAt = s.scheduledFor?.let { runCatching { java.time.OffsetDateTime.parse(it) }.getOrNull() }
         if (s.scheduledFor != null && (schedAt == null || schedAt.isBefore(java.time.OffsetDateTime.now().plusMinutes(20)))) {
-            _state.value = s.copy(error = "Η ώρα που διάλεξες πέρασε — διάλεξε νέα ώρα", scheduledFor = null)
+            _state.value = s.copy(error = tr("Η ώρα που διάλεξες πέρασε — διάλεξε νέα ώρα"), scheduledFor = null)
             return
         }
         val store = s.stores.find { it.id == storeId } ?: s.selectedStore
         if (store == null) {
-            _state.value = s.copy(error = "Δεν βρέθηκε το κατάστημα")
+            _state.value = s.copy(error = tr("Δεν βρέθηκε το κατάστημα"))
             return
         }
         if (store.is_active == false) {
-            _state.value = s.copy(error = "Το κατάστημα δεν δέχεται παραγγελίες αυτή τη στιγμή")
+            _state.value = s.copy(error = tr("Το κατάστημα δεν δέχεται παραγγελίες αυτή τη στιγμή"))
             return
         }
         if (store.status_override == "closed") {
-            _state.value = s.copy(error = "Το κατάστημα είναι προσωρινά κλειστό — δοκίμασε αργότερα")
+            _state.value = s.copy(error = tr("Το κατάστημα είναι προσωρινά κλειστό — δοκίμασε αργότερα"))
             return
         }
         if (!isStoreOpenNow(store)) {
-            _state.value = s.copy(error = "Το κατάστημα φαίνεται κλειστό τώρα — δοκίμασε όταν ανοίξει")
+            _state.value = s.copy(error = tr("Το κατάστημα φαίνεται κλειστό τώρα — δοκίμασε όταν ανοίξει"))
             return
         }
         // No hard km limit — Ioannina soft launch delivers city-wide.
@@ -1696,7 +1698,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         val payable = s.grandTotal
         if (minOrder > 0 && payable < minOrder) {
             val need = minOrder - payable
-            _state.value = s.copy(error = "Ελάχιστη παραγγελία €%.2f — πρόσθεσε ακόμα €%.2f".format(minOrder, need))
+            _state.value = s.copy(error = tr("Ελάχιστη παραγγελία €%.2f — πρόσθεσε ακόμα €%.2f").format(minOrder, need))
             return
         }
         viewModelScope.launch {
@@ -1931,7 +1933,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             runCatching { repo.createSetupIntent() }
                 .onSuccess { payload ->
                     if (payload.publishableKey.isBlank() || payload.paymentIntentClientSecret.isBlank()) {
-                        _state.value = _state.value.copy(busy = false, error = "Stripe δεν είναι ρυθμισμένο.")
+                        _state.value = _state.value.copy(busy = false, error = tr("Stripe δεν είναι ρυθμισμένο."))
                         return@onSuccess
                     }
                     _state.value = _state.value.copy(
@@ -1943,7 +1945,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                             ephemeralKey = payload.ephemeralKey,
                             customerId = payload.customerId,
                         ),
-                        info = "Πρόσθεσε την κάρτα στο ασφαλές παράθυρο.",
+                        info = tr("Πρόσθεσε την κάρτα στο ασφαλές παράθυρο."),
                     )
                 }
                 .onFailure { e ->
@@ -1966,14 +1968,14 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
     fun submitFeedback(rating: Int?, kind: String, message: String) {
         if (_state.value.feedbackSending) return
         if (rating == null && message.isBlank()) {
-            _state.value = _state.value.copy(error = "Βάλε αστέρια ή γράψε λίγα λόγια")
+            _state.value = _state.value.copy(error = tr("Βάλε αστέρια ή γράψε λίγα λόγια"))
             return
         }
         _state.value = _state.value.copy(feedbackSending = true)
         viewModelScope.launch {
             runCatching { repo.submitFeedback(rating, kind, message.trim(), com.freshdelivery.nativecustomer.BuildConfig.VERSION_NAME) }
                 .onSuccess { _state.value = _state.value.copy(feedbackSending = false, feedbackSent = true) }
-                .onFailure { _state.value = _state.value.copy(feedbackSending = false, error = "Δεν στάλθηκε. Δοκίμασε ξανά.") }
+                .onFailure { _state.value = _state.value.copy(feedbackSending = false, error = tr("Δεν στάλθηκε. Δοκίμασε ξανά.")) }
         }
     }
 
@@ -2013,7 +2015,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun launchVivaCheckout(orderId: String) {
         viewModelScope.launch {
-            _state.value = _state.value.copy(busy = true, error = null, info = "Άνοιγμα Viva Wallet…")
+            _state.value = _state.value.copy(busy = true, error = null, info = tr("Άνοιγμα Viva Wallet…"))
             runCatching {
                 val url = repo.createVivaCheckoutUrl(orderId)
                 val context = getApplication<Application>().applicationContext
@@ -2024,7 +2026,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                     busy = false,
                     tab = CustomerTab.Track,
                     showCart = false,
-                    info = "Άνοιξε η σελίδα πληρωμής Viva. Μετά την πληρωμή η παραγγελία θα ενημερωθεί.",
+                    info = tr("Άνοιξε η σελίδα πληρωμής Viva. Μετά την πληρωμή η παραγγελία θα ενημερωθεί."),
                 )
                 refreshOrders()
             }.onFailure { e ->
@@ -2044,7 +2046,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         if (paymentSheetInFlight || _state.value.paymentSheetRequest != null) return
         paymentSheetInFlight = true
         viewModelScope.launch {
-            _state.value = _state.value.copy(busy = true, error = null, info = "Άνοιγμα πληρωμής…")
+            _state.value = _state.value.copy(busy = true, error = null, info = tr("Άνοιγμα πληρωμής…"))
             var lastErr: String? = null
             var payload: com.freshdelivery.nativecustomer.data.PaymentSheetPayload? = null
             // Up to 3 attempts, stop at the first success.
@@ -2065,7 +2067,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                 _state.value = _state.value.copy(
                     busy = false,
                     error = friendlyEdgeError(lastErr),
-                    info = "Η πληρωμή με κάρτα δεν άνοιξε. Δοκίμασε ξανά ή πλήρωσε με μετρητά.",
+                    info = tr("Η πληρωμή με κάρτα δεν άνοιξε. Δοκίμασε ξανά ή πλήρωσε με μετρητά."),
                 )
                 refreshOrders()
                 return@launch
@@ -2084,7 +2086,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                     customerId = p.customerId,
                     googlePay = p.googlePay,
                 ),
-                info = "Ολοκλήρωσε την πληρωμή στο ασφαλές παράθυρο…",
+                info = tr("Ολοκλήρωσε την πληρωμή στο ασφαλές παράθυρο…"),
             )
         }
     }
@@ -2120,7 +2122,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         if (success) {
             refreshSavedCards()
             _state.value = _state.value.copy(
-                info = "Πληρώθηκε ✓ — στέλνουμε την παραγγελία στο κατάστημα…",
+                info = tr("Πληρώθηκε ✓ — στέλνουμε την παραγγελία στο κατάστημα…"),
                 busy = true,
             )
             viewModelScope.launch {
@@ -2150,7 +2152,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                 refreshOrders()
                 _state.value = _state.value.copy(
                     busy = false,
-                    info = "Πληρώθηκε ✓ Η παραγγελία στάλθηκε στο κατάστημα.",
+                    info = tr("Πληρώθηκε ✓ Η παραγγελία στάλθηκε στο κατάστημα."),
                 )
             }
         } else if (!message.isNullOrBlank()) {
@@ -2176,7 +2178,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             }
             _state.value = _state.value.copy(
                 error = friendly,
-                info = "Η παραγγελία δεν στάλθηκε ακόμα. Πλήρωσε με κάρτα ή άλλαξε σε μετρητά.",
+                info = tr("Η παραγγελία δεν στάλθηκε ακόμα. Πλήρωσε με κάρτα ή άλλαξε σε μετρητά."),
             )
         }
     }
@@ -2187,10 +2189,10 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             if (ok) {
                 _state.value = _state.value.copy(
                     reviewedOrderIds = _state.value.reviewedOrderIds + orderId,
-                    info = "Ευχαριστούμε για την κριτική!",
+                    info = tr("Ευχαριστούμε για την κριτική!"),
                 )
             } else {
-                _state.value = _state.value.copy(error = "Αποτυχία υποβολής κριτικής")
+                _state.value = _state.value.copy(error = tr("Αποτυχία υποβολής κριτικής"))
             }
         }
     }
@@ -2345,7 +2347,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                 android.util.Log.w("CustomerVM", "refreshStores failed", e)
                 if (_state.value.stores.isEmpty() && allStoresCache.isEmpty()) {
                     _state.value = _state.value.copy(
-                        error = "Δεν ήταν δυνατή η φόρτωση καταστημάτων. Δοκίμασε ξανά.",
+                        error = tr("Δεν ήταν δυνατή η φόρτωση καταστημάτων. Δοκίμασε ξανά."),
                     )
                     scheduleBannerClear()
                 }
@@ -2427,7 +2429,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                     _state.value.orders.isNotEmpty()
                 ) {
                     _state.value = _state.value.copy(
-                        error = "Δεν ήταν δυνατή η ανανέωση παραγγελιών. Δοκίμασε ξανά.",
+                        error = tr("Δεν ήταν δυνατή η ανανέωση παραγγελιών. Δοκίμασε ξανά."),
                     )
                     scheduleBannerClear()
                 }
@@ -2465,7 +2467,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                                 applyingInvite = false,
                                 invite = inv ?: _state.value.invite,
                                 promoCodeInput = mine,
-                                info = "Τέλεια! Ο κωδικός $mine (−€3) σε περιμένει στο καλάθι.",
+                                info = trf("Τέλεια! Ο κωδικός %s (−€3) σε περιμένει στο καλάθι.", mine),
                             )
                             if (_state.value.cart.isNotEmpty()) applyPromoCode()
                         }
@@ -2524,7 +2526,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         val s = _state.value
         if (!s.gameEnabled || s.spinning || s.spinLocked || !s.gameShow || s.gameActive != "wheel") return
         if (!canSpinToday()) {
-            _state.value = s.copy(info = "Η ρόδα είναι διαθέσιμη μία φορά την ημέρα")
+            _state.value = s.copy(info = tr("Η ρόδα είναι διαθέσιμη μία φορά την ημέρα"))
             return
         }
         val segs = s.wheelSegments.ifEmpty { WHEEL_SEGMENTS }
@@ -2541,7 +2543,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                     wheelPendingTarget = null,
                     spinLocked = true,
                     wheelResult = GamePrize(label = "Δεν κέρδισες αυτή τη φορά. Δοκίμασε αύριο.", code = "", pct = null, freeDelivery = false),
-                    info = "Καλή τύχη την επόμενη φορά",
+                    info = tr("Καλή τύχη την επόμενη φορά"),
                 )
                 return@launch
             }
@@ -2584,7 +2586,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         val card = s.cards.getOrNull(index) ?: return
         if (!s.gameEnabled || !card.enabled || s.cardClaimed || !s.gameShow || s.gameActive != "cards") return
         if (!canClaimCardToday()) {
-            _state.value = s.copy(info = "Οι κάρτες ξαναεμφανίζονται αύριο")
+            _state.value = s.copy(info = tr("Οι κάρτες ξαναεμφανίζονται αύριο"))
             return
         }
         _state.value = s.copy(
@@ -2715,7 +2717,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             val sessionId = repo.ensureMyLiveChatSession(topic)
             if (sessionId.isNullOrBlank()) {
                 _state.value = _state.value.copy(
-                    liveChatError = "Δεν άνοιξε νέα συνομιλία. Δοκίμασε ξανά.",
+                    liveChatError = tr("Δεν άνοιξε νέα συνομιλία. Δοκίμασε ξανά."),
                     supportView = SupportView.Topics,
                     liveChatClosed = false,
                 )
@@ -2726,7 +2728,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             val closed = session?.status == "closed"
             if (closed) {
                 _state.value = _state.value.copy(
-                    liveChatError = "Η προηγούμενη συνομιλία είναι κλειστή. Δοκίμασε ξανά.",
+                    liveChatError = tr("Η προηγούμενη συνομιλία είναι κλειστή. Δοκίμασε ξανά."),
                     supportView = SupportView.Topics,
                     liveChatClosed = true,
                 )
@@ -3040,7 +3042,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return
         if (_state.value.liveChatClosed) {
-            _state.value = _state.value.copy(liveChatError = "Η συνομιλία έκλεισε από την υποστήριξη")
+            _state.value = _state.value.copy(liveChatError = tr("Η συνομιλία έκλεισε από την υποστήριξη"))
             return
         }
         viewModelScope.launch {
@@ -3086,7 +3088,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                                 _state.value = _state.value.copy(
                                     liveChatClosed = true,
                                     supportView = SupportView.Topics,
-                                    info = "Η υποστήριξη έκλεισε τη συνομιλία. Διάλεξε νέο θέμα για νέα συνομιλία.",
+                                    info = tr("Η υποστήριξη έκλεισε τη συνομιλία. Διάλεξε νέο θέμα για νέα συνομιλία."),
                                 )
                             }
                             return@collect

@@ -1,5 +1,9 @@
 package com.freshdelivery.nativecustomer.ui
 
+import com.freshdelivery.nativecustomer.i18n.tr
+import com.freshdelivery.nativecustomer.i18n.trf
+import com.freshdelivery.nativecustomer.ui.theme.FreshPlaceholder
+import com.freshdelivery.nativecustomer.ui.theme.FreshSurface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -55,7 +59,7 @@ internal fun FreshMenuRow(item: MenuItemRow, highlightOffer: Boolean = false, hi
             .then(if (highlighted) Modifier.border(2.dp, Color(0xFFEA580C), RoundedCornerShape(20.dp)) else Modifier)
             .shadow(3.dp, RoundedCornerShape(20.dp))
             .clip(RoundedCornerShape(20.dp))
-            .background(Color.White)
+            .background(FreshSurface)
             .clickable(enabled = available, onClick = onAdd)
             .padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -68,7 +72,7 @@ internal fun FreshMenuRow(item: MenuItemRow, highlightOffer: Boolean = false, hi
                     modifier = Modifier.padding(bottom = 6.dp),
                 ) {
                     Text(
-                        "Προσφορά",
+                        tr("Προσφορά"),
                         color = FreshGreenDark,
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.labelSmall,
@@ -87,7 +91,7 @@ internal fun FreshMenuRow(item: MenuItemRow, highlightOffer: Boolean = false, hi
                 if (!available) {
                     Surface(color = FreshChip, shape = RoundedCornerShape(8.dp)) {
                         Text(
-                            "Μη διαθέσιμο",
+                            tr("Μη διαθέσιμο"),
                             color = FreshMuted,
                             fontWeight = FontWeight.SemiBold,
                             style = MaterialTheme.typography.labelSmall,
@@ -119,7 +123,7 @@ internal fun FreshMenuRow(item: MenuItemRow, highlightOffer: Boolean = false, hi
                 Modifier
                     .size(96.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xFFEEEEEC)),
+                    .background(FreshPlaceholder),
                 contentAlignment = Alignment.Center,
             ) {
                 if (!item.image_url.isNullOrBlank()) {

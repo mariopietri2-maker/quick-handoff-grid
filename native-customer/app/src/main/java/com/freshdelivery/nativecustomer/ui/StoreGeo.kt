@@ -1,5 +1,7 @@
 package com.freshdelivery.nativecustomer.ui
 
+import com.freshdelivery.nativecustomer.i18n.tr
+import com.freshdelivery.nativecustomer.i18n.trf
 import com.freshdelivery.nativecustomer.data.StoreRow
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -155,19 +157,19 @@ internal fun nextOpenHint(store: StoreRow): String? {
         val openMin = toMin(open) ?: continue
         val minuteOfDay = now.hour * 60 + now.minute
         if (offset == 0 && minuteOfDay < openMin) {
-            return "Ανοίγει ${fmt(openMin)}"
+            return trf("Ανοίγει %s", fmt(openMin))
         }
         if (offset > 0) {
             val label = when (offset) {
-                1 -> "Αύριο"
+                1 -> tr("Αύριο")
                 else -> when (day) {
-                    DayOfWeek.MONDAY -> "Δευ"
-                    DayOfWeek.TUESDAY -> "Τρί"
-                    DayOfWeek.WEDNESDAY -> "Τετ"
-                    DayOfWeek.THURSDAY -> "Πέμ"
-                    DayOfWeek.FRIDAY -> "Παρ"
-                    DayOfWeek.SATURDAY -> "Σάβ"
-                    DayOfWeek.SUNDAY -> "Κυρ"
+                    DayOfWeek.MONDAY -> tr("Δευ")
+                    DayOfWeek.TUESDAY -> tr("Τρί")
+                    DayOfWeek.WEDNESDAY -> tr("Τετ")
+                    DayOfWeek.THURSDAY -> tr("Πέμ")
+                    DayOfWeek.FRIDAY -> tr("Παρ")
+                    DayOfWeek.SATURDAY -> tr("Σάβ")
+                    DayOfWeek.SUNDAY -> tr("Κυρ")
                 }
             }
             return "$label ${fmt(openMin)}"
@@ -185,19 +187,19 @@ internal fun isFreeDeliveryStore(store: StoreRow): Boolean {
 }
 
 internal fun storeDeliveryFeeLabel(store: StoreRow): String {
-    if (isFreeDeliveryStore(store)) return "Δωρεάν"
+    if (isFreeDeliveryStore(store)) return tr("Δωρεάν")
     val fee = store.delivery_fee
     return if (fee != null && fee > 0.0) {
         val s = if (fee % 1.0 == 0.0) fee.toInt().toString() else "%.1f".format(fee)
-        "€$s παράδοση"
+        trf("€%s παράδοση", s)
     } else {
-        "Παράδοση"
+        tr("Παράδοση")
     }
 }
 
 /** Who delivers this store — shown so customers know Fresh2GO vs store courier. */
 internal fun storeFulfilmentLabel(store: StoreRow): String =
-    if (isPlatformFulfilment(store)) "Παράδοση Fresh2GO" else "Παράδοση καταστήματος"
+    if (isPlatformFulfilment(store)) tr("Παράδοση Fresh2GO") else tr("Παράδοση καταστήματος")
 
 /**
  * Fresh2GO driver fleet master switch (platform_settings.delivery_enabled), set at sign-in.
@@ -215,7 +217,7 @@ internal fun isPlatformFulfilment(store: StoreRow): Boolean {
 
 /** Compact label for mini cards. */
 internal fun storeFulfilmentLabelShort(store: StoreRow): String =
-    if (isPlatformFulfilment(store)) "Fresh2GO" else "Κατάστημα"
+    if (isPlatformFulfilment(store)) "Fresh2GO" else tr("Κατάστημα")
 
 internal fun storeDistanceLabel(store: StoreRow, deliveryLat: Double?, deliveryLng: Double?): String? {
     if (deliveryLat == null || deliveryLng == null) return null

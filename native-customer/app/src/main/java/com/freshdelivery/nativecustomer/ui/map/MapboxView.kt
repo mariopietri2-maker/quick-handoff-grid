@@ -1,5 +1,8 @@
 package com.freshdelivery.nativecustomer.ui.map
 
+import com.freshdelivery.nativecustomer.i18n.tr
+import com.freshdelivery.nativecustomer.i18n.trf
+import com.freshdelivery.nativecustomer.ui.theme.FreshMist
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,10 +52,10 @@ fun MapboxView(
         buildStaticMapUrl(token, lat, lng, markers)
     }
 
-    Box(modifier.background(Color(0xFFE8EEF2))) {
+    Box(modifier.background(FreshMist)) {
         SubcomposeAsyncImage(
             model = url,
-            contentDescription = "Χάρτης παραγγελίας",
+            contentDescription = tr("Χάρτης παραγγελίας"),
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop,
             loading = {
@@ -61,7 +64,7 @@ fun MapboxView(
                 }
             },
             error = {
-                Box(Modifier.fillMaxSize().background(Color(0xFFE8EEF2)))
+                Box(Modifier.fillMaxSize().background(FreshMist))
             },
         )
     }

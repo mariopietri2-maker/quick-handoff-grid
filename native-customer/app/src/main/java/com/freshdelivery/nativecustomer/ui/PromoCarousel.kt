@@ -1,6 +1,8 @@
 @file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package com.freshdelivery.nativecustomer.ui
 
+import com.freshdelivery.nativecustomer.i18n.tr
+import com.freshdelivery.nativecustomer.i18n.trf
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -187,7 +189,7 @@ internal fun PromoCarousel(
                         if (photo != null) {
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                "Παράγγειλε →",
+                                tr("Παράγγειλε →"),
                                 color = Color(0xFF7C2D12),
                                 fontWeight = FontWeight.ExtraBold,
                                 style = MaterialTheme.typography.labelMedium,

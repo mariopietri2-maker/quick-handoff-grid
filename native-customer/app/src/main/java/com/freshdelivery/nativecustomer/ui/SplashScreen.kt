@@ -1,5 +1,9 @@
 package com.freshdelivery.nativecustomer.ui
 
+import com.freshdelivery.nativecustomer.i18n.tr
+import com.freshdelivery.nativecustomer.i18n.trf
+import com.freshdelivery.nativecustomer.ui.theme.FreshSurface
+import com.freshdelivery.nativecustomer.ui.theme.FreshInk
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -49,7 +53,7 @@ import kotlin.math.sin
 @Composable
 fun SplashScreen(
     appName: String = "Fresh2GO",
-    tagline: String = "Φρέσκο φαγητό. Γρήγορη παράδοση.",
+    tagline: String = tr("Φρέσκο φαγητό. Γρήγορη παράδοση."),
 ) {
     val infinite = rememberInfiniteTransition(label = "splash")
 
@@ -89,7 +93,7 @@ fun SplashScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.White),
+            .background(FreshSurface),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -105,7 +109,7 @@ fun SplashScreen(
 
         // Wordmark: Fresh + 2GO
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Fresh", color = Color(0xFF1C1917), fontWeight = FontWeight.Black, fontSize = 30.sp)
+            Text("Fresh", color = FreshInk, fontWeight = FontWeight.Black, fontSize = 30.sp)
             Text("2GO", color = Color(0xFFEA580C), fontWeight = FontWeight.Black, fontSize = 30.sp)
         }
 
