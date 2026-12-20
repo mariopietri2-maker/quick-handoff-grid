@@ -1,5 +1,7 @@
 package com.freshdelivery.nativecustomer.ui
 
+import com.freshdelivery.nativecustomer.ui.theme.FreshSurface
+import com.freshdelivery.nativecustomer.ui.theme.FreshSand
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -159,7 +161,7 @@ fun FeedbackScreen(
                         onClick = { kind = key },
                         color = if (sel) FreshGreenSoft else Color.White,
                         shape = RoundedCornerShape(999.dp),
-                        border = androidx.compose.foundation.BorderStroke(if (sel) 1.5.dp else 1.dp, if (sel) FreshGreen else Color(0xFFEEE6DC)),
+                        border = androidx.compose.foundation.BorderStroke(if (sel) 1.5.dp else 1.dp, if (sel) FreshGreen else FreshSand),
                     ) {
                         Text(
                             label,
@@ -190,8 +192,8 @@ fun FeedbackScreen(
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = FreshGreen,
                     cursorColor = FreshGreen,
-                    focusedContainerColor = Color.White,
-                    unfocusedContainerColor = Color.White,
+                    focusedContainerColor = FreshSurface,
+                    unfocusedContainerColor = FreshSurface,
                 ),
                 modifier = Modifier.fillMaxWidth(),
             )

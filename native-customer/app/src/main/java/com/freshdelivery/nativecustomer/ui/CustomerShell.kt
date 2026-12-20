@@ -4,6 +4,9 @@
 )
 package com.freshdelivery.nativecustomer.ui
 
+import com.freshdelivery.nativecustomer.ui.theme.FreshWarnBg
+import com.freshdelivery.nativecustomer.ui.theme.FreshCream
+import com.freshdelivery.nativecustomer.ui.theme.FreshTealSoft
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -706,12 +709,12 @@ private fun HomeTab(
         state = pullState,
         modifier = Modifier
             .fillMaxSize()
-            .background(if (nightMode) Color(0xFFF3F0EB) else FreshBg),
+            .background(if (nightMode) FreshCream else FreshBg),
     ) {
     Column(
         Modifier
             .fillMaxSize()
-            .background(if (nightMode) Color(0xFFF3F0EB) else FreshBg),
+            .background(if (nightMode) FreshCream else FreshBg),
     ) {
         // FIXED top (Wolt-style)
 Column(
@@ -826,7 +829,7 @@ Column(
                         .fillMaxWidth()
                         .shadow(4.dp, RoundedCornerShape(18.dp))
                         .clip(RoundedCornerShape(18.dp))
-                        .background(Color.White),
+                        .background(FreshSurface),
                 ) {
                     OutlinedTextField(
                         value = state.searchQuery,
@@ -888,13 +891,13 @@ Row(
         modifier = Modifier
             .weight(1f)
             .fillMaxWidth()
-            .background(if (nightMode) Color(0xFFF3F0EB) else FreshBg),
+            .background(if (nightMode) FreshCream else FreshBg),
         contentPadding = PaddingValues(bottom = 96.dp),
     ) {
         if (state.isOffline) {
             item {
                 Surface(
-                    color = Color(0xFFFFF3E0),
+                    color = FreshWarnBg,
                     modifier = Modifier
                         .fillMaxWidth()
                         .statusBarsPadding(),
@@ -978,7 +981,7 @@ Row(
                                     .width(140.dp)
                                     .shadow(2.dp, RoundedCornerShape(16.dp))
                                     .clip(RoundedCornerShape(16.dp))
-                                    .background(Color.White)
+                                    .background(FreshSurface)
                                     .clickable { onOpenStore(store) }
                                     .padding(12.dp),
                             ) {
@@ -1022,7 +1025,7 @@ Row(
                                     .width(140.dp)
                                     .shadow(2.dp, RoundedCornerShape(16.dp))
                                     .clip(RoundedCornerShape(16.dp))
-                                    .background(Color.White)
+                                    .background(FreshSurface)
                                     .clickable { onOpenStore(store) }
                                     .padding(12.dp),
                             ) {
@@ -1548,7 +1551,7 @@ private fun AnimatedDemoStoreCard(store: DemoStoreCardData, onClick: () -> Unit)
             .width(168.dp)
             .shadow(4.dp, RoundedCornerShape(18.dp))
             .clip(RoundedCornerShape(18.dp))
-            .background(Color.White)
+            .background(FreshSurface)
             .clickable(onClick = onClick),
     ) {
         Box(
@@ -1571,7 +1574,7 @@ private fun AnimatedDemoStoreCard(store: DemoStoreCardData, onClick: () -> Unit)
                     },
             )
             Surface(
-                color = Color.White.copy(alpha = 0.95f),
+                color = FreshSurface.copy(alpha = 0.95f),
                 shape = RoundedCornerShape(7.dp),
                 modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
             ) {
@@ -1640,7 +1643,7 @@ private fun StoreCardSkeleton() {
             .padding(horizontal = 16.dp, vertical = 6.dp)
             .shadow(2.dp, RoundedCornerShape(20.dp))
             .clip(RoundedCornerShape(20.dp))
-            .background(Color.White),
+            .background(FreshSurface),
     ) {
         Box(Modifier.fillMaxWidth().height(148.dp).background(FreshChip))
         Column(Modifier.padding(14.dp)) {
@@ -1678,7 +1681,7 @@ private fun FreshStoreCard(
             .padding(horizontal = 16.dp, vertical = 6.dp)
             .shadow(3.dp, RoundedCornerShape(20.dp))
             .clip(RoundedCornerShape(20.dp))
-            .background(Color.White)
+            .background(FreshSurface)
             .then(if (!active || !openNow) Modifier.graphicsLayer { alpha = 0.72f } else Modifier)
             .clickable(onClick = onClick),
     ) {
@@ -1697,7 +1700,7 @@ private fun FreshStoreCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (active && openNow) {
-                        Box(Modifier.size(6.dp).clip(CircleShape).background(Color.White))
+                        Box(Modifier.size(6.dp).clip(CircleShape).background(FreshSurface))
                         Spacer(Modifier.width(5.dp))
                     }
                     Text(
@@ -1716,7 +1719,7 @@ private fun FreshStoreCard(
                 }
             }
             Surface(
-                color = Color.White.copy(alpha = 0.92f),
+                color = FreshSurface.copy(alpha = 0.92f),
                 shape = CircleShape,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -1752,7 +1755,7 @@ private fun FreshStoreCard(
             // Rating, or «Νέο» only for stores created in the last 30 days — more prominent
             if (ratingLabel != null) {
                 Surface(
-                    color = Color.White,
+                    color = FreshSurface,
                     shape = RoundedCornerShape(10.dp),
                     shadowElevation = 2.dp,
                     modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp),
@@ -1783,7 +1786,7 @@ private fun FreshStoreCard(
             store.image_url?.takeIf { it.isNotBlank() }?.let { logo ->
                 Surface(
                     shape = CircleShape,
-                    color = Color.White,
+                    color = FreshSurface,
                     shadowElevation = 2.dp,
                     modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).size(36.dp),
                 ) {
@@ -1918,7 +1921,7 @@ private fun StoreMiniCard(
             .width(156.dp)
             .shadow(3.dp, RoundedCornerShape(16.dp))
             .clip(RoundedCornerShape(16.dp))
-            .background(Color.White)
+            .background(FreshSurface)
             .clickable(onClick = onClick),
     ) {
         Box(Modifier.fillMaxWidth().height(88.dp)) {
@@ -1928,7 +1931,7 @@ private fun StoreMiniCard(
             )
             storeRatingOrNewLabel(rating?.avg ?: 0.0, rating?.count ?: 0, store)?.let { label ->
                 Surface(
-                    color = Color.White.copy(alpha = 0.92f),
+                    color = FreshSurface.copy(alpha = 0.92f),
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp),
                 ) {
@@ -1972,7 +1975,7 @@ private fun StoreMiniCard(
             store.image_url?.takeIf { it.isNotBlank() }?.let { logo ->
                 Surface(
                     shape = CircleShape,
-                    color = Color.White,
+                    color = FreshSurface,
                     shadowElevation = 1.dp,
                     modifier = Modifier.align(Alignment.BottomStart).padding(6.dp).size(30.dp),
                 ) {
@@ -2168,7 +2171,7 @@ private fun MenuScreen(
             }
             if (store != null && !isStoreOpenNow(store)) {
                 Surface(
-                    color = Color(0xFFFFF3E0),
+                    color = FreshWarnBg,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
@@ -2414,7 +2417,7 @@ private fun PaymentMethodsScreen(
             } else {
                 state.savedCards.forEach { card ->
                     Surface(
-                        color = Color.White,
+                        color = FreshSurface,
                         shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -2481,8 +2484,8 @@ private fun CartCheckoutScreen(
         focusedBorderColor = FreshGreen,
         focusedLabelColor = FreshGreen,
         cursorColor = FreshGreen,
-        focusedContainerColor = Color.White,
-        unfocusedContainerColor = Color.White,
+        focusedContainerColor = FreshSurface,
+        unfocusedContainerColor = FreshSurface,
     )
     Column(
         Modifier
@@ -2587,7 +2590,7 @@ private fun CartCheckoutScreen(
                         .fillMaxWidth()
                         .shadow(3.dp, RoundedCornerShape(18.dp))
                         .clip(RoundedCornerShape(18.dp))
-                        .background(Color.White)
+                        .background(FreshSurface)
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -2654,7 +2657,7 @@ private fun CartCheckoutScreen(
                     val pinnedAddr = state.deliveryLat != null && state.deliveryLng != null
                     if (!pinnedAddr || state.deliveryAddress.isBlank()) {
                         Surface(
-                            color = Color(0xFFFFF3E0),
+                            color = FreshWarnBg,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
                         ) {
@@ -2768,7 +2771,7 @@ private fun CartCheckoutScreen(
                 if (pointsCode != null && state.promoCodeApplied == null) {
                     Surface(
                         onClick = { onPromoCodeInput(pointsCode); onApplyPromoCode() },
-                        color = Color(0xFFFFF3E0),
+                        color = FreshWarnBg,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                     ) {
@@ -2786,7 +2789,7 @@ private fun CartCheckoutScreen(
                 if (friendCode != null && state.promoCodeApplied == null) {
                     Surface(
                         onClick = { onPromoCodeInput(friendCode); onApplyPromoCode() },
-                        color = Color(0xFFFFF3E0),
+                        color = FreshWarnBg,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                     ) {
@@ -2794,8 +2797,8 @@ private fun CartCheckoutScreen(
                             Text("🤝", fontSize = 20.sp)
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
-                                Text("Κωδικός φίλου −€%.0f".format(state.invite?.reward_euro ?: 3.0), fontWeight = FontWeight.Bold, color = Color(0xFF1C1917))
-                                Text("Για παραγγελία από €%.0f · πάτα για χρήση".format(state.invite?.min_order ?: 10.0), color = Color(0xFF78716C), style = MaterialTheme.typography.bodySmall)
+                                Text("Κωδικός φίλου −€%.0f".format(state.invite?.reward_euro ?: 3.0), fontWeight = FontWeight.Bold, color = FreshInk)
+                                Text("Για παραγγελία από €%.0f · πάτα για χρήση".format(state.invite?.min_order ?: 10.0), color = FreshMuted, style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
@@ -2836,7 +2839,7 @@ item {
                         .fillMaxWidth()
                         .shadow(3.dp, RoundedCornerShape(18.dp))
                         .clip(RoundedCornerShape(18.dp))
-                        .background(Color.White)
+                        .background(FreshSurface)
                         .padding(14.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -3207,8 +3210,8 @@ private fun AddressPickerScreen(
         focusedBorderColor = FreshGreen,
         focusedLabelColor = FreshGreen,
         cursorColor = FreshGreen,
-        focusedContainerColor = Color.White,
-        unfocusedContainerColor = Color.White,
+        focusedContainerColor = FreshSurface,
+        unfocusedContainerColor = FreshSurface,
     )
     Column(
         Modifier
@@ -3531,7 +3534,7 @@ private fun itemMatchesCategory(item: MenuItemRow, cat: BrowseCategory): Boolean
 private fun DishSearchRow(dish: MenuItemRow, storeName: String?, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        color = Color.White,
+        color = FreshSurface,
         shape = RoundedCornerShape(16.dp),
         shadowElevation = 2.dp,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
@@ -3657,7 +3660,7 @@ private fun BrowseTab(
                         modifier = Modifier
                             .size(40.dp)
                             .clip(RoundedCornerShape(14.dp))
-                            .background(Color.White)
+                            .background(FreshSurface)
                             .shadow(3.dp, RoundedCornerShape(14.dp)),
                     ) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Αρχική", tint = FreshInk)
@@ -3686,7 +3689,7 @@ private fun BrowseTab(
                         .fillMaxWidth()
                         .shadow(4.dp, RoundedCornerShape(18.dp))
                         .clip(RoundedCornerShape(18.dp))
-                        .background(Color.White),
+                        .background(FreshSurface),
                 ) {
                     OutlinedTextField(
                         value = state.searchQuery,
@@ -4005,7 +4008,7 @@ private fun OrdersTab(
                         modifier = Modifier
                             .size(40.dp)
                             .clip(RoundedCornerShape(14.dp))
-                            .background(Color.White)
+                            .background(FreshSurface)
                             .shadow(3.dp, RoundedCornerShape(14.dp)),
                     ) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Αρχική", tint = FreshInk)
@@ -4018,7 +4021,7 @@ private fun OrdersTab(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(Color.White)
+                        .background(FreshSurface)
                         .shadow(3.dp, RoundedCornerShape(14.dp)),
                 ) {
                     Icon(Icons.Outlined.Receipt, contentDescription = "Ανανέωση", tint = FreshGreen)
@@ -4079,7 +4082,7 @@ private fun OrdersTab(
                     .padding(vertical = 6.dp)
                     .shadow(4.dp, RoundedCornerShape(20.dp))
                     .clip(RoundedCornerShape(20.dp))
-                    .background(Color.White)
+                    .background(FreshSurface)
                     .clickable { onToggleOrderDetail(item.order.id) }
                     .padding(16.dp),
             ) {
@@ -4252,7 +4255,7 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
                 CancelledHero(order.order)
             } else if (needsPayEarly) {
                 Column(
-                    Modifier.fillMaxSize().background(Color(0xFFFFF7ED)).padding(24.dp),
+                    Modifier.fillMaxSize().background(FreshTealSoft).padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
@@ -4730,7 +4733,7 @@ private fun CancelledHero(o: com.freshdelivery.nativecustomer.data.OrderRow) {
         verticalArrangement = Arrangement.Center,
     ) {
         Box(
-            Modifier.size(56.dp).clip(CircleShape).background(Color.White),
+            Modifier.size(56.dp).clip(CircleShape).background(FreshSurface),
             contentAlignment = Alignment.Center,
         ) {
             Text("✕", color = FreshRose, fontSize = 26.sp, fontWeight = FontWeight.Bold)
@@ -4798,7 +4801,7 @@ private fun OrderSummaryCard(
     val total = food + fee + tip
     val count = items.sumOf { it.quantity.coerceAtLeast(1) }
     Surface(
-        color = Color.White,
+        color = FreshSurface,
         shape = RoundedCornerShape(16.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, FreshChip),
         modifier = Modifier.fillMaxWidth(),
@@ -4978,8 +4981,8 @@ private fun ProfileTab(
         focusedBorderColor = FreshGreen,
         focusedLabelColor = FreshGreen,
         cursorColor = FreshGreen,
-        focusedContainerColor = Color.White,
-        unfocusedContainerColor = Color.White,
+        focusedContainerColor = FreshSurface,
+        unfocusedContainerColor = FreshSurface,
     )
     val displayName = fullName.trim().ifBlank { state.userEmail?.substringBefore("@") ?: "Φίλε του Fresh2GO" }
     val initials = displayName.split(Regex("\\s+")).filter { it.isNotBlank() }.take(2)
@@ -5005,7 +5008,7 @@ private fun ProfileTab(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(Color.White)
+                    .background(FreshSurface)
                     .shadow(3.dp, RoundedCornerShape(14.dp)),
             ) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Αρχική", tint = FreshInk)
@@ -5020,7 +5023,7 @@ private fun ProfileTab(
                 .fillMaxWidth()
                 .shadow(4.dp, RoundedCornerShape(22.dp))
                 .clip(RoundedCornerShape(22.dp))
-                .background(Color.White)
+                .background(FreshSurface)
                 .padding(16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -5042,7 +5045,7 @@ private fun ProfileTab(
             }
             if (!phoneOk && !editing) {
                 Spacer(Modifier.height(8.dp))
-                Surface(onClick = { editing = true }, color = Color(0xFFFFF7ED), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                Surface(onClick = { editing = true }, color = FreshTealSoft, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                     Text(
                         "Πρόσθεσε το κινητό σου, για να σε βρίσκει το κατάστημα στην παράδοση →",
                         modifier = Modifier.padding(10.dp),
@@ -5188,7 +5191,7 @@ private fun ProfileGroup(content: @Composable androidx.compose.foundation.layout
             .fillMaxWidth()
             .shadow(3.dp, RoundedCornerShape(20.dp))
             .clip(RoundedCornerShape(20.dp))
-            .background(Color.White),
+            .background(FreshSurface),
         content = content,
     )
 }
@@ -5253,7 +5256,7 @@ private fun PointsCard(
         val coupon = loyalty.coupon_code
         if (coupon != null) {
             Spacer(Modifier.height(12.dp))
-            Surface(color = Color.White.copy(alpha = 0.12f), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+            Surface(color = FreshSurface.copy(alpha = 0.12f), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(coupon, color = Color.White, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp, modifier = Modifier.weight(1f))

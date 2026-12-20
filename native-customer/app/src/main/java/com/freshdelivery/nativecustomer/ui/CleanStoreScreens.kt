@@ -1,5 +1,9 @@
 package com.freshdelivery.nativecustomer.ui
 
+import com.freshdelivery.nativecustomer.ui.theme.FreshWarnBg
+import com.freshdelivery.nativecustomer.ui.theme.FreshStone
+import com.freshdelivery.nativecustomer.ui.theme.FreshGreenSoft
+import com.freshdelivery.nativecustomer.ui.theme.FreshSurface
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -94,7 +98,7 @@ import kotlinx.coroutines.launch
 // Same look as the iPhone app: cream home with big store cards, clean white menu page.
 
 private val Cream = Color(0xFFFFF7EC)
-private val Peach = Color(0xFFFFEDD5)
+private val Peach = FreshGreenSoft
 
 private fun storeClosedLabel(store: StoreRow): String =
     nextOpenHint(store)?.let { hint ->
@@ -165,7 +169,7 @@ internal fun CleanHomeTab(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .background(Color.White)
+                    .background(FreshSurface)
                     .then(if (!state.isOffline) Modifier.statusBarsPadding() else Modifier)
                     .padding(top = 6.dp, bottom = 10.dp),
             ) {
@@ -233,8 +237,8 @@ internal fun CleanHomeTab(
                     keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
                     shape = RoundedCornerShape(16.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedContainerColor = Color(0xFFF5F2EE),
-                        focusedContainerColor = Color.White,
+                        unfocusedContainerColor = FreshStone,
+                        focusedContainerColor = FreshSurface,
                         unfocusedBorderColor = Color.Transparent,
                         focusedBorderColor = FreshGreen,
                         cursorColor = FreshGreen,
@@ -265,7 +269,7 @@ internal fun CleanHomeTab(
                 LazyColumn(Modifier.fillMaxSize()) {
                     if (state.isOffline) {
                         item {
-                            Surface(color = Color(0xFFFFF3E0), modifier = Modifier.fillMaxWidth()) {
+                            Surface(color = FreshWarnBg, modifier = Modifier.fillMaxWidth()) {
                                 Text(
                                     "Χωρίς σύνδεση — τα δεδομένα μπορεί να μην είναι ενημερωμένα.",
                                     color = Color(0xFFB45309),
@@ -281,7 +285,7 @@ internal fun CleanHomeTab(
                         item { SectionTitle("Πιάτα") }
                         item {
                             Column(
-                                Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White),
+                                Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(FreshSurface),
                             ) {
                                 state.dishHits.take(12).forEachIndexed { i, dish ->
                                     if (i > 0) HorizontalDivider(Modifier.padding(start = 16.dp), color = FreshDivider)
@@ -332,7 +336,7 @@ internal fun CleanHomeTab(
                                         Modifier
                                             .width(220.dp)
                                             .clip(RoundedCornerShape(16.dp))
-                                            .background(Color.White)
+                                            .background(FreshSurface)
                                             .clickable { onOpenStore(store) }
                                             .padding(10.dp),
                                         verticalAlignment = Alignment.CenterVertically,
@@ -432,7 +436,7 @@ private fun CleanStoreCard(
             .padding(horizontal = 16.dp, vertical = 7.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(Color.White)
+            .background(FreshSurface)
             .alpha(if (open) 1f else 0.6f)
             .clickable(onClick = onClick),
     ) {
@@ -570,10 +574,10 @@ internal fun CleanMenuScreen(
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Color.White)) {
+    Box(Modifier.fillMaxSize().background(FreshSurface)) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Row(
-                Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 4.dp, vertical = 2.dp),
+                Modifier.fillMaxWidth().background(FreshSurface).padding(horizontal = 4.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onBack) {
@@ -628,7 +632,7 @@ internal fun CleanMenuScreen(
                                 if (minOrder > 0) InfoPill("Ελάχ. παραγγελία €%.2f".format(minOrder))
                             }
                             if (!isStoreOpenNow(store)) {
-                                Surface(color = Color(0xFFFFF3E0), shape = RoundedCornerShape(12.dp), modifier = Modifier.padding(top = 6.dp)) {
+                                Surface(color = FreshWarnBg, shape = RoundedCornerShape(12.dp), modifier = Modifier.padding(top = 6.dp)) {
                                     Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Outlined.DarkMode, null, tint = Color(0xFFB45309), modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(8.dp))
@@ -646,7 +650,7 @@ internal fun CleanMenuScreen(
                 }
                 if (showChips) {
                     stickyHeader(key = "chips") {
-                        Column(Modifier.fillMaxWidth().background(Color.White)) {
+                        Column(Modifier.fillMaxWidth().background(FreshSurface)) {
                             Row(
                                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -710,7 +714,7 @@ internal fun CleanMenuScreen(
 @Composable
 private fun InfoPill(text: String, strong: Boolean = false) {
     Surface(
-        color = if (strong) Color(0xFFFFEDD5) else Color(0xFFF5F2EE),
+        color = if (strong) FreshGreenSoft else FreshStone,
         shape = RoundedCornerShape(50),
     ) {
         Text(
@@ -736,7 +740,7 @@ private fun CleanMenuRow(item: MenuItemRow, highlighted: Boolean, offer: Boolean
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (offer) {
-                Surface(color = Color(0xFFFFEDD5), shape = RoundedCornerShape(6.dp)) {
+                Surface(color = FreshGreenSoft, shape = RoundedCornerShape(6.dp)) {
                     Text("Προσφορά", color = FreshGreenDark, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                 }

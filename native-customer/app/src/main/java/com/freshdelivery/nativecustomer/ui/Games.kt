@@ -1,5 +1,6 @@
 package com.freshdelivery.nativecustomer.ui
 
+import com.freshdelivery.nativecustomer.ui.theme.FreshSurface
 import java.util.Locale
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -511,7 +512,7 @@ private fun MysteryCard(
                     rotationY = 180f
                     alpha = if (rotation <= 90f) 0f else 1f
                 }
-                .background(Color.White)
+                .background(FreshSurface)
                 .border(
                     width = if (isClaimed) 1.5.dp else 1.dp,
                     color = if (isClaimed) FreshGreen else FreshDivider,
@@ -698,7 +699,7 @@ private fun AdminCardRow(
             .padding(horizontal = 16.dp, vertical = 4.dp)
             .shadow(4.dp, RoundedCornerShape(20.dp))
             .clip(RoundedCornerShape(20.dp))
-            .background(Color.White)
+            .background(FreshSurface)
             .padding(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -749,8 +750,8 @@ private fun AdminCardRow(
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = FreshGreen,
                     unfocusedBorderColor = FreshDivider,
-                    focusedContainerColor = Color.White,
-                    unfocusedContainerColor = Color.White,
+                    focusedContainerColor = FreshSurface,
+                    unfocusedContainerColor = FreshSurface,
                 ),
             )
         }

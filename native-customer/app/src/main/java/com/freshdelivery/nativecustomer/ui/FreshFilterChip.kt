@@ -1,5 +1,6 @@
 package com.freshdelivery.nativecustomer.ui
 
+import com.freshdelivery.nativecustomer.ui.theme.FreshSurface
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -26,7 +27,7 @@ internal fun FreshFilterChip(label: String, selected: Boolean, onClick: () -> Un
         colors = FilterChipDefaults.filterChipColors(
             selectedContainerColor = FreshGreen,
             selectedLabelColor = Color.White,
-            containerColor = Color.White,
+            containerColor = FreshSurface,
             labelColor = FreshInk,
         ),
         border = null,

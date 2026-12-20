@@ -5,6 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -14,32 +15,67 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/** Light / dark switch, set from the phone's setting in MainActivity (before the UI is drawn). */
+object FreshPalette {
+    @Volatile var dark: Boolean = false
+}
+
+private inline fun pick(light: Long, dark: Long): Color = Color(if (FreshPalette.dark) dark else light)
+
 /** Fresh2GO orange brand — matches web themeColor #EA580C. */
 val FreshGreen = Color(0xFFEA580C)      // primary orange
-val FreshGreenDark = Color(0xFFC2410C)  // deep orange
-val FreshGreenSoft = Color(0xFFFFEDD5)  // soft peach chip
+val FreshGreenDark: Color get() = pick(0xFFC2410C, 0xFFFB923C)  // deep orange (lighter on dark)
+val FreshGreenSoft: Color get() = pick(0xFFFFEDD5, 0xFF3B2416)  // soft peach chip
 val FreshTeal = Color(0xFFF97316)       // bright brand orange
 val FreshTealDark = Color(0xFFEA580C)
-val FreshTealSoft = Color(0xFFFFF7ED)
+val FreshTealSoft: Color get() = pick(0xFFFFF7ED, 0xFF2A1D14)
 val FreshGold = Color(0xFFFBBF24)
 val FreshViolet = Color(0xFFF97316)     // warm orange secondary accent
-val FreshVioletSoft = Color(0xFFFFEDD5)
+val FreshVioletSoft: Color get() = pick(0xFFFFEDD5, 0xFF3B2416)
 val FreshAmber = Color(0xFFF59E0B)
-val FreshAmberSoft = Color(0xFFFFF4E5)
+val FreshAmberSoft: Color get() = pick(0xFFFFF4E5, 0xFF33270F)
 val FreshRose = Color(0xFFF43F5E)
-val FreshRoseSoft = Color(0xFFFFE9EC)
-val FreshInk = Color(0xFF1C1917)        // warm near-black ink
-val FreshMuted = Color(0xFF78716C)
-val FreshBg = Color(0xFFFAFAF9)         // warm off-white page
-val FreshSurface = Color(0xFFFFFFFF)
-val FreshChip = Color(0xFFF5F5F4)
-val FreshDivider = Color(0xFFE7E5E4)
+val FreshRoseSoft: Color get() = pick(0xFFFFE9EC, 0xFF3A1C22)
+val FreshInk: Color get() = pick(0xFF1C1917, 0xFFF5F5F4)        // text
+val FreshMuted: Color get() = pick(0xFF78716C, 0xFFA8A29E)
+val FreshBg: Color get() = pick(0xFFFAFAF9, 0xFF0F0D0C)         // page
+val FreshSurface: Color get() = pick(0xFFFFFFFF, 0xFF1C1917)    // cards
+val FreshChip: Color get() = pick(0xFFF5F5F4, 0xFF292524)
+val FreshDivider: Color get() = pick(0xFFE7E5E4, 0xFF3A3532)
+/** Light tints that used to be hard-coded. */
+val FreshWarnBg: Color get() = pick(0xFFFFF3E0, 0xFF3A2614)
+val FreshCream: Color get() = pick(0xFFF3F0EB, 0xFF1F1B18)
+val FreshSand: Color get() = pick(0xFFEEE6DC, 0xFF2A2420)
+val FreshStone: Color get() = pick(0xFFF5F2EE, 0xFF221E1B)
+val FreshMist: Color get() = pick(0xFFE8EEF2, 0xFF1E2327)
+val FreshPlaceholder: Color get() = pick(0xFFEEEEEC, 0xFF292524)
 
 val LoginGradient = Brush.linearGradient(
     listOf(Color(0xFFEA580C), Color(0xFFF97316), Color(0xFFC2410C)),
 )
 
-private val FreshColors = lightColorScheme(
+private fun freshColors() = if (FreshPalette.dark) darkColorScheme(
+    primary = FreshGreen,
+    onPrimary = Color.White,
+    primaryContainer = FreshGreenSoft,
+    onPrimaryContainer = FreshGreenDark,
+    secondary = FreshViolet,
+    onSecondary = Color.White,
+    secondaryContainer = FreshVioletSoft,
+    onSecondaryContainer = FreshGreenDark,
+    background = FreshBg,
+    surface = FreshSurface,
+    surfaceVariant = FreshChip,
+    surfaceContainer = FreshSurface,
+    surfaceContainerHigh = FreshChip,
+    surfaceContainerLow = FreshSurface,
+    onBackground = FreshInk,
+    onSurface = FreshInk,
+    onSurfaceVariant = FreshMuted,
+    outline = FreshDivider,
+    error = FreshRose,
+    onError = Color.White,
+) else lightColorScheme(
     primary = FreshGreen,
     onPrimary = Color.White,
     primaryContainer = FreshGreenSoft,
@@ -125,7 +161,7 @@ private val FreshShapes = Shapes(
 @Composable
 fun FreshTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = FreshColors,
+        colorScheme = freshColors(),
         typography = FreshType,
         shapes = FreshShapes,
         content = content,

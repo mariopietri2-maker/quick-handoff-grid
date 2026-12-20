@@ -1,6 +1,7 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 package com.freshdelivery.nativecustomer.ui
 
+import com.freshdelivery.nativecustomer.ui.theme.FreshSurface
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -216,7 +217,7 @@ internal fun InviteCard(invite: InviteStatus, applying: Boolean, onUseCode: (Str
         if (code != null) {
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(color = Color.White, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) {
+                Surface(color = FreshSurface, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) {
                     Text(
                         code,
                         color = FreshInk,
@@ -246,7 +247,7 @@ internal fun InviteCard(invite: InviteStatus, applying: Boolean, onUseCode: (Str
                 },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = FreshGreenDark),
+                colors = ButtonDefaults.buttonColors(containerColor = FreshSurface, contentColor = FreshGreenDark),
             ) { Text("Στείλε σε φίλους", fontWeight = FontWeight.Bold) }
         }
         if (invite.invited > 0) {
@@ -260,7 +261,7 @@ internal fun InviteCard(invite: InviteStatus, applying: Boolean, onUseCode: (Str
         }
         invite.unused_code?.let { c ->
             Spacer(Modifier.height(10.dp))
-            Surface(onClick = { onUseCode(c) }, color = Color.White.copy(alpha = 0.18f), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+            Surface(onClick = { onUseCode(c) }, color = FreshSurface.copy(alpha = 0.18f), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("🎁", fontSize = 18.sp)
                     Spacer(Modifier.width(8.dp))
@@ -274,7 +275,7 @@ internal fun InviteCard(invite: InviteStatus, applying: Boolean, onUseCode: (Str
         if (invite.can_apply) {
             var friend by remember { mutableStateOf("") }
             Spacer(Modifier.height(12.dp))
-            Surface(color = Color.White, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+            Surface(color = FreshSurface, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
                     Text("Σε κάλεσε φίλος; Βάλε τον κωδικό του", fontWeight = FontWeight.Bold, color = FreshInk)
                     Spacer(Modifier.height(6.dp))

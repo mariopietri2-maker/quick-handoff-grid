@@ -1,5 +1,7 @@
 package com.freshdelivery.nativecustomer.ui
 
+import com.freshdelivery.nativecustomer.ui.theme.FreshSurface
+import com.freshdelivery.nativecustomer.ui.theme.FreshChip
 import com.freshdelivery.nativecustomer.BuildConfig
 
 import android.content.Intent
@@ -185,12 +187,12 @@ fun LoginScreen(
         }
     }
     val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedTextColor = Color(0xFF1C1917),
-        unfocusedTextColor = Color(0xFF1C1917),
-        disabledTextColor = Color(0xFF78716C),
-        focusedContainerColor = Color.White,
-        unfocusedContainerColor = Color.White,
-        disabledContainerColor = Color(0xFFF5F5F4),
+        focusedTextColor = FreshInk,
+        unfocusedTextColor = FreshInk,
+        disabledTextColor = FreshMuted,
+        focusedContainerColor = FreshSurface,
+        unfocusedContainerColor = FreshSurface,
+        disabledContainerColor = FreshChip,
         cursorColor = FreshGreen,
         focusedBorderColor = FreshGreen,
         unfocusedBorderColor = Color(0xFFD6D3D1),
@@ -199,9 +201,9 @@ fun LoginScreen(
         focusedPlaceholderColor = Color(0xFFA8A29E),
         unfocusedPlaceholderColor = Color(0xFFA8A29E),
         focusedLeadingIconColor = FreshGreen,
-        unfocusedLeadingIconColor = Color(0xFF78716C),
-        focusedTrailingIconColor = Color(0xFF1C1917),
-        unfocusedTrailingIconColor = Color(0xFF78716C),
+        unfocusedLeadingIconColor = FreshMuted,
+        focusedTrailingIconColor = FreshInk,
+        unfocusedTrailingIconColor = FreshMuted,
     )
     Box(
         Modifier

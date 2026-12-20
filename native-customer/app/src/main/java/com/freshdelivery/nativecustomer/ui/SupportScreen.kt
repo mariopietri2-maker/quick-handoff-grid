@@ -1,5 +1,7 @@
 package com.freshdelivery.nativecustomer.ui
 
+import com.freshdelivery.nativecustomer.ui.theme.FreshWarnBg
+import com.freshdelivery.nativecustomer.ui.theme.FreshSand
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -360,7 +362,7 @@ private fun ColumnScope.TopicsView(
         if (activeSession?.id != null && activeSession.status != "closed") {
             Surface(
                 onClick = onResumeLive,
-                color = Color(0xFFFFF3E0),
+                color = FreshWarnBg,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -410,7 +412,7 @@ private fun ColumnScope.TopicsView(
                     onClick = { onSelectOrder(if (sel) null else ou.order.id) },
                     color = if (sel) FreshGreenSoft else Color.White,
                     shape = RoundedCornerShape(16.dp),
-                    border = androidx.compose.foundation.BorderStroke(if (sel) 2.dp else 1.dp, if (sel) FreshGreen else Color(0xFFEEE6DC)),
+                    border = androidx.compose.foundation.BorderStroke(if (sel) 2.dp else 1.dp, if (sel) FreshGreen else FreshSand),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -503,7 +505,7 @@ private fun ColumnScope.TopicsView(
                     val whenLabel = session.closed_at?.take(10)?.replace("-", "/") ?: session.created_at?.take(10)?.replace("-", "/") ?: ""
                     Surface(
                         onClick = { onOpenPastSession(session) },
-                        color = Color.White,
+                        color = FreshSurface,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
                         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFEEEEEE)),
@@ -538,9 +540,9 @@ private fun ColumnScope.TopicsView(
 private fun TopicRow(topic: SupportTopic, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        color = Color.White,
+        color = FreshSurface,
         shape = RoundedCornerShape(16.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFEEE6DC)),
+        border = androidx.compose.foundation.BorderStroke(1.dp, FreshSand),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -678,7 +680,7 @@ private fun ColumnScope.MyTicketsView(
             val (statusLabel, statusColor) = ticketStatus(t.status)
             Surface(
                 onClick = { onOpen(t) },
-                color = Color.White,
+                color = FreshSurface,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
