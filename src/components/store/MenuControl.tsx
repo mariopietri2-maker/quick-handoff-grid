@@ -14,6 +14,14 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import ItemModifiersEditor from './ItemModifiersEditor';
 
+/** EU's 14 allergens (keys match the customer apps). */
+const ALLERGENS: [string, string][] = [
+  ['gluten', 'Γλουτένη'], ['dairy', 'Γαλακτοκομικά'], ['eggs', 'Αυγά'], ['nuts', 'Ξηροί καρποί'],
+  ['peanuts', 'Φιστίκια'], ['soy', 'Σόγια'], ['fish', 'Ψάρι'], ['shellfish', 'Οστρακοειδή'],
+  ['molluscs', 'Μαλάκια'], ['sesame', 'Σουσάμι'], ['mustard', 'Μουστάρδα'], ['celery', 'Σέλινο'],
+  ['sulphites', 'Θειώδη'], ['lupin', 'Λούπινο'],
+];
+
 function isOfferItem(item: { name?: string | null; category?: string | null; description?: string | null }) {
   const blob = `${item.name ?? ''} ${item.category ?? ''} ${item.description ?? ''}`.toLowerCase();
   return /προσφορ|offer|1\s*\+\s*1|2\s*\+\s*1|έκπτωσ|discount/.test(blob);
@@ -46,7 +54,10 @@ export function MenuControl({ storeId }: MenuControlProps) {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [newItem, setNewItem] = useState({ name: '', price: '', category: '', description: '' });
   const [imageBusyId, setImageBusyId] = useState<string | null>(null);
-  const [edit, setEdit] = useState<null | { id: string; name: string; price: string; category: string; description: string }>(null);
+  const [edit, setEdit] = useState<null | {
+    id: string; name: string; price: string; category: string; description: string;
+    allergens: string[]; is_vegan: boolean; is_vegetarian: boolean; is_gluten_free: boolean; spicy_level: number;
+  }>(null);
   const [editBusy, setEditBusy] = useState(false);
   const fileRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
@@ -417,6 +428,11 @@ export function MenuControl({ storeId }: MenuControlProps) {
                           price: String(item.price ?? ''),
                           category: item.category ?? '',
                           description: item.description ?? '',
+                          allergens: ((item as any).allergens ?? []) as string[],
+                          is_vegan: !!(item as any).is_vegan,
+                          is_vegetarian: !!(item as any).is_vegetarian,
+                          is_gluten_free: !!(item as any).is_gluten_free,
+                          spicy_level: Number((item as any).spicy_level ?? 0),
                         })}
                         className="h-9 w-9 rounded-lg flex items-center justify-center bg-muted text-muted-foreground hover:text-primary"
                         title="Επεξεργασία"
@@ -476,6 +492,49 @@ export function MenuControl({ storeId }: MenuControlProps) {
                 <Label className="font-heading">Περιγραφή</Label>
                 <Input value={edit.description} onChange={(e) => setEdit({ ...edit, description: e.target.value })} />
               </div>
+              <div>
+                <Label className="font-heading">Αλλεργιογόνα (το βλέπει ο πελάτης)</Label>
+                <div className="flex flex-wrap gap-1.5 mt-1.5">
+                  {ALLERGENS.map(([key, label]) => {
+                    const on = edit.allergens.includes(key);
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setEdit({ ...edit, allergens: on ? edit.allergens.filter((a) => a !== key) : [...edit.allergens, key] })}
+                        className={`rounded-full px-2.5 py-1 text-[12px] font-heading font-semibold border ${
+                          on ? 'bg-amber-500 text-white border-amber-500' : 'bg-muted/50 border-border'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {([['is_vegetarian', '🥗 Χορτοφαγικό'], ['is_vegan', '🌱 Vegan'], ['is_gluten_free', '🌾 Χωρίς γλουτένη']] as const).map(([k, label]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setEdit({ ...edit, [k]: !edit[k] })}
+                    className={`rounded-full px-2.5 py-1 text-[12px] font-heading font-semibold border ${
+                      edit[k] ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-muted/50 border-border'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setEdit({ ...edit, spicy_level: (edit.spicy_level + 1) % 4 })}
+                  className={`rounded-full px-2.5 py-1 text-[12px] font-heading font-semibold border ${
+                    edit.spicy_level > 0 ? 'bg-rose-600 text-white border-rose-600' : 'bg-muted/50 border-border'
+                  }`}
+                >
+                  {edit.spicy_level > 0 ? '🌶'.repeat(edit.spicy_level) + ' Καυτερό' : '🌶 Καυτερό;'}
+                </button>
+              </div>
               <Button
                 className="w-full"
                 disabled={editBusy}
@@ -487,6 +546,11 @@ export function MenuControl({ storeId }: MenuControlProps) {
                     price: parseFloat(edit.price),
                     category: edit.category.trim() || 'Χωρίς Κατηγορία',
                     description: edit.description.trim() || null,
+                    allergens: edit.allergens,
+                    is_vegan: edit.is_vegan,
+                    is_vegetarian: edit.is_vegetarian || edit.is_vegan,
+                    is_gluten_free: edit.is_gluten_free,
+                    spicy_level: edit.spicy_level,
                   });
                   setEditBusy(false);
                   if (ok) setEdit(null);

@@ -124,8 +124,24 @@ function getTimeUntil(dateStr: string, now: number) {
   return `${Math.floor(diff / 60)}ω`;
 }
 
-function getNextAction(status: string, fulfilmentMode = 'platform') {
+/** Customer collects the order at the store. */
+function isPickupOrder(order: { fulfilment?: string | null; delivery_address?: string | null }) {
+  return (order as any).fulfilment === 'pickup' || String(order.delivery_address ?? '').trim().startsWith('Παραλαβή');
+}
+
+function scheduledTime(order: { scheduled_for?: string | null }): string | null {
+  const s = (order as any).scheduled_for;
+  if (!s) return null;
+  const d = new Date(s);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Athens' });
+}
+
+function getNextAction(status: string, fulfilmentMode = 'platform', pickup = false) {
   const selfDelivery = fulfilmentMode === 'store';
+  if (pickup && (status === 'ready' || status === 'picked_up')) {
+    return { label: 'Παραλήφθηκε', short: 'Παρέλ.', next: 'delivered' };
+  }
   switch (status) {
     case 'placed':
       return { label: 'Αποδοχή', short: 'OK', next: 'preparing' };
@@ -409,7 +425,9 @@ export function OrderQueue({
   };
 
   const renderCard = (order: OrderWithItems) => {
-    const nextAction = getNextAction(order.status, fulfilmentMode);
+    const pickup = isPickupOrder(order);
+    const schedAt = scheduledTime(order);
+    const nextAction = getNextAction(order.status, fulfilmentMode, pickup);
     const items = order.order_items || [];
     const open = !!(expandAll || expanded[order.id]);
     const copyOrderNo = () => {
@@ -465,15 +483,26 @@ export function OrderQueue({
                   {order.source === 'in_app' ? 'Fresh2GO' : String(order.source)}
                 </span>
               )}
-              <span
-                className={`text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded ${
-                  fulfilmentMode === 'store'
-                    ? 'bg-muted text-foreground'
-                    : 'bg-orange-600 text-white'
-                }`}
-              >
-                {fulfilmentMode === 'store' ? 'Παράδοση καταστήματος' : 'Fresh2GO'}
-              </span>
+              {pickup ? (
+                <span className="text-[11px] font-bold uppercase tracking-wide px-2 py-0.5 rounded bg-emerald-600 text-white">
+                  🛍️ Παραλαβή από το κατάστημα
+                </span>
+              ) : (
+                <span
+                  className={`text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded ${
+                    fulfilmentMode === 'store'
+                      ? 'bg-muted text-foreground'
+                      : 'bg-orange-600 text-white'
+                  }`}
+                >
+                  {fulfilmentMode === 'store' ? 'Παράδοση καταστήματος' : 'Fresh2GO'}
+                </span>
+              )}
+              {schedAt && (
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-amber-500 text-white">
+                  ⏰ Για τις {schedAt}
+                </span>
+              )}
             </div>
             <p className="text-[12px] text-muted-foreground tabular-nums">
               {(order as any).order_code || order.id.slice(0, 8)} · {nItems}{' '}

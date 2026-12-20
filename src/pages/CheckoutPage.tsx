@@ -57,11 +57,16 @@ export default function CheckoutPage() {
   const [deliveryEnabled, setDeliveryEnabled] = useState(true);
   /** Store delivers with its own courier (stores.fulfilment_mode = 'store'). */
   const [storeDelivers, setStoreDelivers] = useState(false);
+  /** Store lets customers collect the order (stores.pickup_enabled). */
+  const [pickupAllowed, setPickupAllowed] = useState(false);
+  const [fulfilment, setFulfilment] = useState<'delivery' | 'pickup'>('delivery');
+  const isPickup = pickupAllowed && fulfilment === 'pickup';
   // An address is needed whenever someone delivers — Fresh2GO or the store itself.
-  const needsAddress = deliveryEnabled || storeDelivers;
+  const needsAddress = (deliveryEnabled || storeDelivers) && !isPickup;
   const [storeCoversDelivery, setStoreCoversDelivery] = useState(false);
   // Store's own delivery fee + free-delivery threshold (place_order applies the same rules).
   const [storeFee, setStoreFee] = useState<number | null>(null);
+  const [storeInfo, setStoreInfo] = useState<{ name: string | null; address: string | null }>({ name: null, address: null });
   const [storeFreeMin, setStoreFreeMin] = useState<number | null>(null);
   const [baseDeliveryFee, setBaseDeliveryFee] = useState(0);
   const [vivaPaymentsAllowed, setVivaPaymentsAllowed] = useState(false);
@@ -111,13 +116,15 @@ export default function CheckoutPage() {
     let cancelled = false;
     supabase
       .from('stores')
-      .select('latitude, longitude, covers_delivery_fee, fulfilment_mode, delivery_fee, delivery_free_min' as any)
+      .select('latitude, longitude, covers_delivery_fee, fulfilment_mode, delivery_fee, delivery_free_min, pickup_enabled, name, address' as any)
       .eq('id', storeId)
       .maybeSingle()
       .then(({ data: raw }) => {
         const data = raw as any;
         if (cancelled || !data) return;
         setStoreDelivers(data.fulfilment_mode === 'store');
+        setPickupAllowed(data.pickup_enabled !== false);
+        setStoreInfo({ name: data.name ?? null, address: data.address ?? null });
         if (data.latitude != null && data.longitude != null) {
           setStoreCenter([Number(data.longitude), Number(data.latitude)]);
         }
@@ -209,7 +216,7 @@ export default function CheckoutPage() {
   // Same order as place_order: promo free delivery → store covers → store fee
   // (free at/above its threshold) → platform fee (0 while Fresh2GO delivery is off).
   const effectiveDeliveryFee =
-    (roulettePromo as any)?.free_delivery || (appliedPromo as any)?.free_delivery || storeCoversDelivery
+    isPickup ? 0 : (roulettePromo as any)?.free_delivery || (appliedPromo as any)?.free_delivery || storeCoversDelivery
       ? 0
       : storeFee != null
         ? (storeFreeMin != null && storeFreeMin > 0 && total >= storeFreeMin ? 0 : storeFee)
@@ -395,6 +402,7 @@ export default function CheckoutPage() {
         const storeLng = storeCenter?.[0];
         const storeLat = storeCenter?.[1];
         if (
+          !isPickup &&
           storeLat != null && storeLng != null &&
           deliveryCoords?.lat && deliveryCoords?.lon
         ) {
@@ -456,15 +464,16 @@ export default function CheckoutPage() {
             option_name: m.optionName,
           })),
         })),
-        p_delivery_address: address,
-        p_delivery_latitude: deliveryCoords?.lat ?? null,
-        p_delivery_longitude: deliveryCoords?.lon ?? null,
+        p_delivery_address: isPickup ? `Παραλαβή · ${storeInfo.name ?? 'κατάστημα'}` : address,
+        p_delivery_latitude: isPickup ? null : deliveryCoords?.lat ?? null,
+        p_delivery_longitude: isPickup ? null : deliveryCoords?.lon ?? null,
+        p_fulfilment: isPickup ? 'pickup' : 'delivery',
         p_payment_method: paymentMethod,
         p_tip_amount: tipAmount,
         p_delivery_fee: effectiveDeliveryFee,
         p_notes: mergedNotes,
         p_scheduled_for: scheduledFor,
-        p_distance_km: distanceKm,
+        p_distance_km: isPickup ? null : distanceKm,
         p_promo_code: [roulettePromo?.code, appliedPromo?.code].filter(Boolean).join('|') || null,
       });
 
@@ -679,6 +688,32 @@ export default function CheckoutPage() {
           </div>
         )}
 
+
+        {pickupAllowed && (
+          <div className="grid grid-cols-2 gap-1 rounded-2xl bg-muted p-1">
+            {(['delivery', 'pickup'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setFulfilment(m)}
+                className={`rounded-xl py-2.5 text-sm font-heading font-bold transition-all ${
+                  fulfilment === m ? 'bg-background text-foreground shadow ring-1 ring-primary' : 'text-muted-foreground'
+                }`}
+              >
+                {m === 'delivery' ? '🛵 Παράδοση' : '🛍️ Παραλαβή · χωρίς κόστος'}
+              </button>
+            ))}
+          </div>
+        )}
+        {isPickup && (
+          <Card className="rounded-3xl border-border/60">
+            <CardContent className="p-4 space-y-1">
+              <p className="font-heading font-semibold text-foreground">Παραλαβή από {storeInfo.name ?? 'το κατάστημα'}</p>
+              {storeInfo.address && <p className="text-sm text-primary">{storeInfo.address}</p>}
+              <p className="text-xs text-muted-foreground">Θα σε ειδοποιήσουμε μόλις είναι έτοιμη. Πες το όνομά σου στο κατάστημα.</p>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Delivery Address — shown when Fresh2GO or the store itself delivers */}
         {needsAddress && (

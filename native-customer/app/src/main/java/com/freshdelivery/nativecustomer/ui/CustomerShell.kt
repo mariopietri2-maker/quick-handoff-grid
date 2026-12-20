@@ -2636,6 +2636,16 @@ private fun CartCheckoutScreen(
                 }
             }
             item {
+                FulfilmentAndTimeSection(
+                    fulfilment = state.fulfilment,
+                    scheduledFor = state.scheduledFor,
+                    store = state.stores.find { it.id == state.cartStoreId } ?: state.selectedStore,
+                    deliveryFee = state.deliveryFee,
+                )
+            }
+            item {
+                val cartStoreForMode = state.stores.find { it.id == state.cartStoreId } ?: state.selectedStore
+                if (state.fulfilment == "pickup" && cartStoreForMode?.pickup_enabled != false) return@item
                 Column(
                     Modifier
                         .fillMaxWidth()
@@ -2768,6 +2778,24 @@ private fun CartCheckoutScreen(
                             Column(Modifier.weight(1f)) {
                                 Text("Έχεις κουπόνι πόντων −€%.0f".format(state.loyalty?.coupon_euro ?: 3.0), fontWeight = FontWeight.Bold, color = FreshInk)
                                 Text("Για παραγγελία από €%.0f · πάτα για χρήση".format(state.loyalty?.coupon_min_order ?: 10.0), color = FreshMuted, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+                val friendCode = state.invite?.unused_code
+                if (friendCode != null && state.promoCodeApplied == null) {
+                    Surface(
+                        onClick = { onPromoCodeInput(friendCode); onApplyPromoCode() },
+                        color = Color(0xFFFFF3E0),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    ) {
+                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("🤝", fontSize = 20.sp)
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("Κωδικός φίλου −€%.0f".format(state.invite?.reward_euro ?: 3.0), fontWeight = FontWeight.Bold, color = Color(0xFF1C1917))
+                                Text("Για παραγγελία από €%.0f · πάτα για χρήση".format(state.invite?.min_order ?: 10.0), color = Color(0xFF78716C), style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
@@ -3096,12 +3124,13 @@ item {
         if (state.cart.isNotEmpty()) {
             val cartStoreSticky = state.stores.find { it.id == state.cartStoreId } ?: state.selectedStore
             val cartMinSticky = cartStoreSticky?.min_order_amount ?: 0.0
-            val pinned = state.deliveryLat != null && state.deliveryLng != null
+            val pickupMode = state.fulfilment == "pickup" && cartStoreSticky?.pickup_enabled != false
+            val pinned = pickupMode || (state.deliveryLat != null && state.deliveryLng != null)
             val minOk = cartMinSticky <= 0 || state.cartSubtotal >= cartMinSticky
             val storeOpen = cartStoreSticky?.let { isStoreOpenNow(it) && it.status_override != "closed" && it.is_active != false } ?: false
             val canPlace = !state.busy &&
                 state.cart.isNotEmpty() &&
-                address.isNotBlank() &&
+                (pickupMode || address.isNotBlank()) &&
                 pinned &&
                 minOk &&
                 storeOpen
@@ -3109,7 +3138,7 @@ item {
             val placeLabel = when {
                 state.cart.isEmpty() -> "Το καλάθι είναι άδειο"
                 state.isOffline -> "Χωρίς σύνδεση — δοκίμασε ξανά"
-                address.isBlank() -> "Πρόσθεσε διεύθυνση παράδοσης"
+                !pickupMode && address.isBlank() -> "Πρόσθεσε διεύθυνση παράδοσης"
                 !pinned -> "Επίλεξε σημείο στον χάρτη / εύρεση"
                 !minOk -> "Ακόμα €" + "%.2f".format(cartMinSticky - state.cartSubtotal) + " για ελάχιστη"
                 !storeOpen -> "Το κατάστημα είναι κλειστό"
@@ -4284,13 +4313,23 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
                     val store = state.stores.firstOrNull { it.id == order.order.store_id }
                     val platform = store == null || isPlatformFulfilment(store)
                     val paid = isOrderPaid(order.order.payment_method, order.order.payment_status, order.order.status)
-                    trackHeadline(
+                    val base = trackHeadline(
                         order.order.status,
                         state.driverLocation != null,
                         platformDelivery = platform,
                         paid = paid,
                         paymentMethod = order.order.payment_method,
                     )
+                    val isPickup = order.order.delivery_address?.trim()?.startsWith("Παραλαβή") == true
+                    val sched = scheduledLabel(order.order.scheduled_for)
+                    when {
+                        isPickup && order.order.status == "ready" -> "Έτοιμη για παραλαβή!" to "Πέρνα από το κατάστημα και πες το όνομά σου"
+                        isPickup && order.order.status in listOf("picked_up", "on_the_way", "in_transit", "arrived") -> "Έτοιμη για παραλαβή!" to "Σε περιμένει στο κατάστημα"
+                        isPickup && order.order.status == "delivered" -> "Παραλήφθηκε" to "Καλή όρεξη!"
+                        sched != null && order.order.status in listOf("placed", "accepted", "confirmed") ->
+                            base.first to (if (isPickup) "Προγραμματισμένη παραλαβή για τις $sched" else "Προγραμματισμένη για τις $sched")
+                        else -> base
+                    }
                 }
                 // Store + order number on the left, status on the right; payment chips below.
                 Row(verticalAlignment = Alignment.Top) {
@@ -5066,6 +5105,12 @@ private fun ProfileTab(
         if (state.loyalty != null && state.loyalty!!.enabled) {
             Spacer(Modifier.height(14.dp))
             PointsCard(state.loyalty!!, redeeming = state.redeemingPoints, onRedeem = onRedeemPoints, onUse = onUsePointsCoupon)
+        }
+        state.invite?.let { inv ->
+            if (inv.enabled) {
+                Spacer(Modifier.height(14.dp))
+                InviteCard(inv, applying = state.applyingInvite, onUseCode = onUsePointsCoupon)
+            }
         }
 
         Spacer(Modifier.height(18.dp))

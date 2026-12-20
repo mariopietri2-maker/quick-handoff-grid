@@ -40,9 +40,32 @@ internal fun isStoreOpenNow(store: StoreRow): Boolean {
     return withinSchedule(store)
 }
 
-private fun withinSchedule(store: StoreRow): Boolean {
+/** Same as [isStoreOpenNow] for a future moment (order-for-later slots). */
+internal fun isStoreOpenAt(store: StoreRow, at: java.time.ZonedDateTime): Boolean {
+    if (store.is_active == false) return false
+    val ov = store.status_override?.trim()?.lowercase().orEmpty()
+    if (ov in setOf("closed", "force_closed")) return false
+    if (ov == "force_open") return true
+    return withinSchedule(store, at.withZoneSameInstant(ZoneId.of("Europe/Athens")).toLocalDateTime())
+}
+
+/** Pickable times: every 15 min from ~30 min ahead, up to 6 hours, only while the store is open. */
+internal fun scheduleSlots(store: StoreRow, now: java.time.ZonedDateTime = java.time.ZonedDateTime.now(ZoneId.of("Europe/Athens"))): List<java.time.ZonedDateTime> {
+    var t = now.plusMinutes(30).withSecond(0).withNano(0)
+    val rem = t.minute % 15
+    if (rem != 0) t = t.plusMinutes((15 - rem).toLong())
+    val end = now.plusHours(6).minusMinutes(5)
+    val out = mutableListOf<java.time.ZonedDateTime>()
+    while (!t.isAfter(end)) {
+        if (isStoreOpenAt(store, t)) out += t
+        t = t.plusMinutes(15)
+    }
+    return out
+}
+
+private fun withinSchedule(store: StoreRow, at: LocalDateTime? = null): Boolean {
     val hours = store.opening_hours ?: return true
-    val now = LocalDateTime.now(ZoneId.of("Europe/Athens"))
+    val now = at ?: LocalDateTime.now(ZoneId.of("Europe/Athens"))
     val key = when (now.dayOfWeek) {
         DayOfWeek.MONDAY -> "mon"
         DayOfWeek.TUESDAY -> "tue"

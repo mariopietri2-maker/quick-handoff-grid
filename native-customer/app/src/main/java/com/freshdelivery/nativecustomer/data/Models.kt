@@ -33,6 +33,8 @@ data class StoreRow(
     val holiday_dates: List<String>? = null,
     val fulfilment_mode: String? = "platform",
     val status_override: String? = null,
+    /** Customer may collect the order at the store (no delivery fee). */
+    val pickup_enabled: Boolean? = true,
     /** Used for automatic «Νέο» badge (first 30 days). */
     val created_at: String? = null,
 )
@@ -67,7 +69,35 @@ data class MenuItemRow(
     val category: String? = null,
     val is_available: Boolean? = true,
     val image_url: String? = null,
+    val allergens: List<String>? = null,
+    val is_vegetarian: Boolean? = null,
+    val is_vegan: Boolean? = null,
+    val is_gluten_free: Boolean? = null,
+    val spicy_level: Int? = null,
 )
+
+/** Invite-a-friend status from the get_my_invite RPC. */
+@Serializable
+data class InviteStatus(
+    val enabled: Boolean = false,
+    val code: String? = null,
+    val reward_euro: Double = 3.0,
+    val min_order: Double = 10.0,
+    val invited: Int = 0,
+    val completed: Int = 0,
+    val earned_euro: Double = 0.0,
+    val can_apply: Boolean = false,
+    /** Unused €3 friend code (FILOS-…) the customer can spend. */
+    val unused_code: String? = null,
+)
+
+/** Small actions for pickup / order-for-later / invites (passed down via LocalGrowth). */
+sealed interface GrowthAction {
+    data class SetFulfilment(val mode: String) : GrowthAction
+    data class SetSchedule(val iso: String?) : GrowthAction
+    data class ApplyInvite(val code: String) : GrowthAction
+    data object RefreshInvite : GrowthAction
+}
 
 @Serializable
 data class MenuModifierRow(
@@ -118,6 +148,7 @@ data class OrderRow(
     val tip_amount: Double? = null,
     /** Internal note; only used to tell why an order was cancelled (never shown raw). */
     val notes: String? = null,
+    val scheduled_for: String? = null,
 )
 
 @Serializable

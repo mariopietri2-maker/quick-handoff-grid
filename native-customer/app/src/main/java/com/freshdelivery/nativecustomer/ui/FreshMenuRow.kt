@@ -106,6 +106,7 @@ internal fun FreshMenuRow(item: MenuItemRow, highlightOffer: Boolean = false, hi
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            DishTags(item)
             Spacer(Modifier.height(8.dp))
             Text(
                 "€" + "%.2f".format(item.price),
