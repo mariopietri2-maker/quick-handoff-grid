@@ -17,6 +17,7 @@ fun trf(template: String, vararg args: Any?): String =
 
 private val EN: Map<String, String> by lazy {
     hashMapOf(
+        "Η παραγγελία δεν στάλθηκε ακόμα. Πλήρωσε για να πάει στο κατάστημα." to "Your order hasn't been sent yet. Pay so it goes to the store.",
         "Κλειστό" to "Closed",
         "Παράδοση σε" to "Deliver to",
         "Πρόσθεσε διεύθυνση" to "Add address",

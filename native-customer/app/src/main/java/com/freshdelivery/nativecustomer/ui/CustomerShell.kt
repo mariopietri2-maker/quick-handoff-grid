@@ -4248,14 +4248,35 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
         val needsPayEarly = order != null &&
             !isOrderPaid(order.order.payment_method, order.order.payment_status, order.order.status) &&
             (order.order.payment_method == "card" || order.order.status == "pending")
+        val payInHero = needsPayEarly && !isCancelled && order?.order?.payment_method == "card" && order.order.status == "pending"
         Box(
             Modifier
                 .fillMaxWidth()
-                .weight(if (isCancelled) 0.42f else 1f)
+                .then(if (payInHero) Modifier else Modifier.weight(if (isCancelled) 0.42f else 1f))
                 .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)),
         ) {
             if (isCancelled && order != null) {
                 CancelledHero(order.order)
+            } else if (payInHero && order != null) {
+                // Pay actions first: if the card sheet lagged or was closed, the customer sees them right away.
+                Column(
+                    Modifier.fillMaxWidth().background(FreshTealSoft).padding(horizontal = 20.dp, vertical = 18.dp),
+                ) {
+                    Text(tr("Αναμονή πληρωμής"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = FreshInk)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        tr("Η παραγγελία δεν στάλθηκε ακόμα. Πλήρωσε για να πάει στο κατάστημα."),
+                        color = FreshMuted,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    UnpaidOrderActions(
+                        busy = state.busy,
+                        onPayCard = { onPay(order.order.id) },
+                        onPayCash = { onPayCashInstead(order.order.id) },
+                        onCancel = { onCancelUnpaid(order.order.id) },
+                    )
+                }
             } else if (needsPayEarly) {
                 Column(
                     Modifier.fillMaxSize().background(FreshTealSoft).padding(24.dp),
@@ -4510,7 +4531,7 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
                 val needsPay = order.order.payment_method == "card" &&
                     order.order.status == "pending" &&
                     !isOrderPaid(order.order.payment_method, order.order.payment_status, order.order.status)
-                if (needsPay) {
+                if (needsPay && !payInHero) {
                     Spacer(Modifier.height(12.dp))
                     Surface(
                         color = FreshGreen.copy(alpha = 0.08f),

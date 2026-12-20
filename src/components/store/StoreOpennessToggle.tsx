@@ -12,6 +12,8 @@ interface Props {
   openingHours: OpeningHours | unknown;
   holidayDates?: string[] | null;
   isActive: boolean | null;
+  /** stores.auto_close_at — when the store closes by itself. */
+  autoCloseAt?: string | null;
   /** Persist the next override (null = follow schedule). */
   onChange: (override: string | null) => void;
 }
@@ -29,6 +31,7 @@ export function StoreOpennessToggle({
   openingHours,
   holidayDates,
   isActive,
+  autoCloseAt,
   onChange,
 }: Props) {
   const effectiveOpen = statusOverride === 'open' && isActive !== false;
@@ -39,9 +42,13 @@ export function StoreOpennessToggle({
 
   const sub = (() => {
     if (isActive === false) return 'Απενεργοποιημένο από τη διαχείριση';
-    if (statusOverride === 'open') return 'Ανοιχτό χειροκίνητα — οι πελάτες μπορούν να παραγγείλουν';
-    if (statusOverride === 'closed') return 'Κλειστό. Άνοιξέ το για να σε βλέπουν οι πελάτες';
-    return 'Ακολουθεί ωράριο · μετά το κλείσιμο δεν δέχεται παραγγελίες αυτόματα';
+    if (statusOverride === 'open') {
+      const t = autoCloseAt ? new Date(autoCloseAt) : null;
+      return t && !Number.isNaN(t.getTime())
+        ? `Οι πελάτες παραγγέλνουν · κλείνει αυτόματα στις ${t.toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Athens' })}`
+        : 'Ανοιχτό — οι πελάτες μπορούν να παραγγείλουν';
+    }
+    return 'Κλειστό. Πάτα για να ανοίξεις — δεν ανοίγει μόνο του';
   })();
 
   return (

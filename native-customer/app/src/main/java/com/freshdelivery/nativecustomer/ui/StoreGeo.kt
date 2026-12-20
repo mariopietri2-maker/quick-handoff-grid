@@ -33,22 +33,28 @@ internal fun storeDistanceKm(lat: Double, lng: Double, store: StoreRow): Double 
 
 /** A store is open if the owner didn't force an override and it has no holiday
  *  today and today's opening_hours window covers the current time. */
+private fun parseInstant(s: String?): java.time.Instant? =
+    s?.let { runCatching { java.time.OffsetDateTime.parse(it).toInstant() }.getOrNull() }
+
+/**
+ * A store is open only after the owner taps "open" (status_override = open). It never opens by
+ * itself; the server closes it automatically at the end of the shift (auto_close_at).
+ */
 internal fun isStoreOpenNow(store: StoreRow): Boolean {
     if (store.is_active == false) return false
-    // Store must open manually. Schedule still gates the window.
     val ov = store.status_override?.trim()?.lowercase().orEmpty()
-    if (ov in setOf("closed", "force_closed")) return false
-    if (ov == "force_open") return true
-    return withinSchedule(store)
+    if (ov !in setOf("open", "force_open")) return false
+    val now = java.time.Instant.now()
+    parseInstant(store.pause_until)?.let { if (it.isAfter(now)) return false }
+    parseInstant(store.auto_close_at)?.let { if (!it.isAfter(now)) return false }
+    return true
 }
 
 /** Same as [isStoreOpenNow] for a future moment (order-for-later slots). */
 internal fun isStoreOpenAt(store: StoreRow, at: java.time.ZonedDateTime): Boolean {
-    if (store.is_active == false) return false
-    val ov = store.status_override?.trim()?.lowercase().orEmpty()
-    if (ov in setOf("closed", "force_closed")) return false
-    if (ov == "force_open") return true
-    return withinSchedule(store, at.withZoneSameInstant(ZoneId.of("Europe/Athens")).toLocalDateTime())
+    if (!isStoreOpenNow(store)) return false
+    val close = parseInstant(store.auto_close_at) ?: return true
+    return !at.toInstant().isAfter(close.minusSeconds(600))
 }
 
 /** Pickable times: every 15 min from ~30 min ahead, up to 6 hours, only while the store is open. */
