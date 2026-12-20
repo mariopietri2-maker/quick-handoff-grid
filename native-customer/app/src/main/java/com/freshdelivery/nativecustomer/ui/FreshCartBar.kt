@@ -1,5 +1,7 @@
 package com.freshdelivery.nativecustomer.ui
 
+import com.freshdelivery.nativecustomer.i18n.tr
+import com.freshdelivery.nativecustomer.i18n.trf
 import com.freshdelivery.nativecustomer.ui.theme.FreshSurface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -57,7 +59,7 @@ internal fun FreshCartBar(
             ) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                     Text(
-                        "Πρόσθεσε €%.2f για ελάχιστη παραγγελία".format(minOrder - total),
+                        tr("Πρόσθεσε €%.2f για ελάχιστη παραγγελία").format(minOrder - total),
                         color = FreshInk,
                         fontWeight = FontWeight.SemiBold,
                         style = MaterialTheme.typography.labelLarge,
@@ -111,7 +113,7 @@ internal fun FreshCartBar(
                     )
                 }
                 Text(
-                    "Καλάθι",
+                    tr("Καλάθι"),
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
                     fontSize = 17.sp,

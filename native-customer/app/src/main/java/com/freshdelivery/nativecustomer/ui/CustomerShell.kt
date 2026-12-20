@@ -4,6 +4,8 @@
 )
 package com.freshdelivery.nativecustomer.ui
 
+import com.freshdelivery.nativecustomer.i18n.tr
+import com.freshdelivery.nativecustomer.i18n.trf
 import com.freshdelivery.nativecustomer.ui.theme.FreshWarnBg
 import com.freshdelivery.nativecustomer.ui.theme.FreshCream
 import com.freshdelivery.nativecustomer.ui.theme.FreshTealSoft
@@ -215,12 +217,12 @@ private fun userFacingMessage(raw: String): String {
         "row level security" in lower ||
         "rls" in lower ||
         raw.startsWith("http")
-    if (looksLikeRequest) return "Προσωρινό πρόβλημα σύνδεσης. Δοκίμασε ξανά."
+    if (looksLikeRequest) return tr("Προσωρινό πρόβλημα σύνδεσης. Δοκίμασε ξανά.")
     if ("refreshorders" in lower || "fetchorders" in lower || "orders" in lower && "fail" in lower) {
-        return "Δεν ήταν δυνατή η ανανέωση παραγγελιών. Δοκίμασε ξανά."
+        return tr("Δεν ήταν δυνατή η ανανέωση παραγγελιών. Δοκίμασε ξανά.")
     }
     if ("fetchstores" in lower || "refreshstores" in lower) {
-        return "Δεν ήταν δυνατή η φόρτωση καταστημάτων. Δοκίμασε ξανά."
+        return tr("Δεν ήταν δυνατή η φόρτωση καταστημάτων. Δοκίμασε ξανά.")
     }
     // Drop empty / noise
     val trimmed = raw.trim()
@@ -344,7 +346,7 @@ fun CustomerShell(
             (exitCtx as? android.app.Activity)?.finish()
         } else {
             lastBackPress = now
-            android.widget.Toast.makeText(exitCtx, "Πάτα ξανά για έξοδο", android.widget.Toast.LENGTH_SHORT).show()
+            android.widget.Toast.makeText(exitCtx, tr("Πάτα ξανά για έξοδο"), android.widget.Toast.LENGTH_SHORT).show()
         }
     }
     if (addressOpen) {
@@ -435,10 +437,10 @@ fun CustomerShell(
     }
 
     val tabs = listOf(
-        Triple(CustomerTab.Home, "Αρχική", Icons.Outlined.Home),
-        Triple(CustomerTab.Browse, "Αναζήτηση", Icons.Outlined.Search),
-        Triple(CustomerTab.Orders, "Παραγγελίες", Icons.Outlined.Receipt),
-        Triple(CustomerTab.Profile, "Λογαριασμός", Icons.Outlined.AccountCircle),
+        Triple(CustomerTab.Home, tr("Αρχική"), Icons.Outlined.Home),
+        Triple(CustomerTab.Browse, tr("Αναζήτηση"), Icons.Outlined.Search),
+        Triple(CustomerTab.Orders, tr("Παραγγελίες"), Icons.Outlined.Receipt),
+        Triple(CustomerTab.Profile, tr("Λογαριασμός"), Icons.Outlined.AccountCircle),
     )
 
     Scaffold(
@@ -749,7 +751,7 @@ Column(
                                 maxLines = 1,
                             )
                             Text(
-                                "Φρέσκο φαγητό. Γρήγορη παράδοση.",
+                                tr("Φρέσκο φαγητό. Γρήγορη παράδοση."),
                                 color = FreshMuted,
                                 style = MaterialTheme.typography.labelSmall,
                                 maxLines = 1,
@@ -758,7 +760,7 @@ Column(
                     }
                     Box(contentAlignment = Alignment.TopEnd) {
                         IconButton(onClick = onOpenCart) {
-                            Icon(Icons.Outlined.ShoppingBag, contentDescription = "Καλάθι", tint = FreshInk)
+                            Icon(Icons.Outlined.ShoppingBag, contentDescription = tr("Καλάθι"), tint = FreshInk)
                         }
                         if (state.cartCount > 0) {
                             Surface(
@@ -777,11 +779,11 @@ Column(
                         }
                     }
                     IconButton(onClick = { onTab(com.freshdelivery.nativecustomer.data.CustomerTab.Profile) }) {
-                        Icon(Icons.Outlined.AccountCircle, contentDescription = "Λογαριασμός", tint = FreshInk)
+                        Icon(Icons.Outlined.AccountCircle, contentDescription = tr("Λογαριασμός"), tint = FreshInk)
                     }
                     if (state.canManageGames) {
                         IconButton(onClick = onToggleAdmin) {
-                            Icon(Icons.Outlined.Tune, contentDescription = "Διαχείριση παιχνιδιών", tint = FreshMuted)
+                            Icon(Icons.Outlined.Tune, contentDescription = tr("Διαχείριση παιχνιδιών"), tint = FreshMuted)
                         }
                     }
                 }
@@ -793,7 +795,7 @@ Column(
                         .clickable(onClick = onEditAddress),
                 ) {
                     Text(
-                        "Παράδοση σε",
+                        tr("Παράδοση σε"),
                         color = FreshMuted,
                         style = MaterialTheme.typography.labelMedium,
                     )
@@ -818,7 +820,7 @@ Column(
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        "Χρήση τρέχουσας τοποθεσίας",
+                        tr("Χρήση τρέχουσας τοποθεσίας"),
                         color = FreshMuted,
                         style = MaterialTheme.typography.labelSmall,
                     )
@@ -845,7 +847,7 @@ Column(
                                 }
                             }
                         } else null,
-                        placeholder = { Text("Πίτσα, σουβλάκι, καφές…", color = FreshMuted) },
+                        placeholder = { Text(tr("Πίτσα, σουβλάκι, καφές…"), color = FreshMuted) },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(18.dp),
                         colors = OutlinedTextFieldDefaults.colors(
@@ -879,7 +881,7 @@ Row(
             }
                         if (state.searchQuery.isNotBlank()) {
                 Text(
-                    "Αποτελέσματα: ${stores.size} καταστήματα · ${state.dishHits.size} πιάτα για «${state.searchQuery.trim()}»",
+                    trf("Αποτελέσματα: %s καταστήματα · %s πιάτα για «%s»", stores.size, state.dishHits.size, state.searchQuery.trim()),
                     color = FreshMuted,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -903,7 +905,7 @@ Row(
                         .statusBarsPadding(),
                 ) {
                     Text(
-                        "Χωρίς σύνδεση — τα δεδομένα μπορεί να μην είναι ενημερωμένα.",
+                        tr("Χωρίς σύνδεση — τα δεδομένα μπορεί να μην είναι ενημερωμένα."),
                         color = Color(0xFFE65100),
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
@@ -934,13 +936,13 @@ Row(
                 ) {
                     Column(Modifier.padding(14.dp)) {
                         Text(
-                            "Νυχτερινές ώρες",
+                            tr("Νυχτερινές ώρες"),
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.titleSmall,
                         )
                         Text(
-                            "Πολλά καταστήματα είναι κλειστά · ανοιχτά τώρα: $openCount",
+                            trf("Πολλά καταστήματα είναι κλειστά · ανοιχτά τώρα: %s", openCount),
                             color = Color.White.copy(alpha = 0.85f),
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -966,7 +968,7 @@ Row(
             item {
                 Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp)) {
                     Text(
-                        "Πρόσφατα",
+                        tr("Πρόσφατα"),
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
@@ -987,13 +989,13 @@ Row(
                             ) {
                                 Column {
                                     Text(
-                                        store.name ?: "Κατάστημα",
+                                        store.name ?: tr("Κατάστημα"),
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
                                         style = MaterialTheme.typography.bodySmall,
                                     )
                                     Text(
-                                        if (isStoreOpenNow(store)) "Ανοιχτό" else "Κλειστό",
+                                        if (isStoreOpenNow(store)) tr("Ανοιχτό") else tr("Κλειστό"),
                                         color = if (isStoreOpenNow(store)) FreshGreenDark else FreshMuted,
                                         style = MaterialTheme.typography.labelSmall,
                                     )
@@ -1010,7 +1012,7 @@ Row(
             item {
                 Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp)) {
                     Text(
-                        "Αγαπημένα",
+                        tr("Αγαπημένα"),
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
@@ -1031,13 +1033,13 @@ Row(
                             ) {
                                 Column {
                                     Text(
-                                        store.name ?: "Κατάστημα",
+                                        store.name ?: tr("Κατάστημα"),
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
                                         style = MaterialTheme.typography.bodySmall,
                                     )
                                     Text(
-                                        if (isStoreOpenNow(store)) "Ανοιχτό" else "Κλειστό",
+                                        if (isStoreOpenNow(store)) tr("Ανοιχτό") else tr("Κλειστό"),
                                         color = if (isStoreOpenNow(store)) FreshGreenDark else FreshMuted,
                                         style = MaterialTheme.typography.labelSmall,
                                     )
@@ -1051,7 +1053,7 @@ Row(
         if (state.dishHits.isNotEmpty() && state.searchQuery.isNotBlank()) {
             item {
                 Text(
-                    "Πιάτα",
+                    tr("Πιάτα"),
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -1075,7 +1077,7 @@ Row(
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(dish.name, fontWeight = FontWeight.Bold, maxLines = 1)
-                            Text(dish.store_name ?: "Κατάστημα", color = FreshMuted, style = MaterialTheme.typography.bodySmall)
+                            Text(dish.store_name ?: tr("Κατάστημα"), color = FreshMuted, style = MaterialTheme.typography.bodySmall)
                         }
                         Text("€" + "%.2f".format(dish.price), fontWeight = FontWeight.Bold, color = FreshGreenDark)
                     }
@@ -1131,7 +1133,7 @@ Row(
             }
             if (forYou.size >= 2) {
                 item {
-                    DiscoverSectionHeader(title = "Για σένα", action = null, onAction = {})
+                    DiscoverSectionHeader(title = tr("Για σένα"), action = null, onAction = {})
                 }
                 item {
                     Row(
@@ -1155,7 +1157,7 @@ Row(
 
             if (withOffers.size >= 2) {
                 item {
-                    DiscoverSectionHeader(title = "Προσφορές τώρα", action = "Όλες ›") {
+                    DiscoverSectionHeader(title = tr("Προσφορές τώρα"), action = tr("Όλες ›")) {
                         applyFilter(HomeFilter.Deals); onSearch("")
                     }
                 }
@@ -1185,7 +1187,7 @@ Row(
                 .take(4)
             if (recentOrders.isNotEmpty()) {
                 item {
-                    DiscoverSectionHeader(title = "Παράγγειλε ξανά", action = "Ιστορικό ›") {
+                    DiscoverSectionHeader(title = tr("Παράγγειλε ξανά"), action = tr("Ιστορικό ›")) {
                         onTab(com.freshdelivery.nativecustomer.data.CustomerTab.Orders)
                     }
                 }
@@ -1220,7 +1222,7 @@ Row(
                                         Spacer(Modifier.width(8.dp))
                                         Column(Modifier.weight(1f)) {
                                             Text(
-                                                ou.storeName ?: store?.name ?: "Κατάστημα",
+                                                ou.storeName ?: store?.name ?: tr("Κατάστημα"),
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 13.sp,
                                                 maxLines = 1,
@@ -1235,7 +1237,7 @@ Row(
                                     }
                                     Spacer(Modifier.height(8.dp))
                                     Text(
-                                        "Παράγγειλε ξανά",
+                                        tr("Παράγγειλε ξανά"),
                                         color = FreshGreen,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 12.sp,
@@ -1249,7 +1251,7 @@ Row(
 
             if (freeDelivery.isNotEmpty()) {
                 item {
-                    DiscoverSectionHeader(title = "Δωρεάν παράδοση", action = "Δες τα όλα ›") {
+                    DiscoverSectionHeader(title = tr("Δωρεάν παράδοση"), action = tr("Δες τα όλα ›")) {
                         applyFilter(HomeFilter.Deals); onSearch("")
                     }
                 }
@@ -1275,7 +1277,7 @@ Row(
 
             if (nearFirst.size >= 3) {
                 item {
-                    DiscoverSectionHeader(title = "Κοντά σου", action = null, onAction = {})
+                    DiscoverSectionHeader(title = tr("Κοντά σου"), action = null, onAction = {})
                 }
                 item {
                     Row(
@@ -1298,18 +1300,18 @@ Row(
             }
 
             item {
-                DiscoverSectionHeader(title = "Τι θα φας σήμερα;", action = null, onAction = {})
+                DiscoverSectionHeader(title = tr("Τι θα φας σήμερα;"), action = null, onAction = {})
             }
             item {
                 val cuisineHints = listOf(
-                    "Σουβλάκι" to "🥙",
-                    "Πίτσα" to "🍕",
+                    tr("Σουβλάκι") to "🥙",
+                    tr("Πίτσα") to "🍕",
                     "Burger" to "🍔",
-                    "Κρέπα" to "🥞",
-                    "Καφές" to "☕",
-                    "Γλυκό" to "🍰",
-                    "Σαλάτα" to "🥗",
-                    "Ζυμαρικά" to "🍝",
+                    tr("Κρέπα") to "🥞",
+                    tr("Καφές") to "☕",
+                    tr("Γλυκό") to "🍰",
+                    tr("Σαλάτα") to "🥗",
+                    tr("Ζυμαρικά") to "🍝",
                 )
                 Row(
                     Modifier
@@ -1319,10 +1321,10 @@ Row(
                 ) {
                     cuisineHints.forEach { (label, emoji) ->
                         val cuisineKey = when (label) {
-                            "Burger" -> "Μπέργκερ"
-                            "Γλυκό" -> "Γλυκά"
-                            "Σαλάτα" -> "Υγιεινό"
-                            "Ζυμαρικά" -> "Πίτσα"
+                            "Burger" -> tr("Μπέργκερ")
+                            "Γλυκό" -> tr("Γλυκά")
+                            "Σαλάτα" -> tr("Υγιεινό")
+                            "Ζυμαρικά" -> tr("Πίτσα")
                             else -> label
                         }
                         val sel = cuisine == cuisineKey || cuisine == label
@@ -1360,32 +1362,32 @@ Row(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val heading = when (filter) {
-                    HomeFilter.All -> if (browseMode) "Όλα τα καταστήματα" else "Καταστήματα κοντά σου"
-                    HomeFilter.Open -> "Ανοιχτά τώρα"
-                    HomeFilter.Near -> "Κοντά σου"
-                    HomeFilter.Deals -> "Προσφορές & δωρεάν delivery"
-                    HomeFilter.Fav -> "Αγαπημένα"
-                    HomeFilter.Soon -> "Ανοίγουν σύντομα"
-                    HomeFilter.FreeDelivery -> "Δωρεάν παράδοση"
-                    HomeFilter.HighRated -> "Υψηλή βαθμολογία"
+                    HomeFilter.All -> if (browseMode) tr("Όλα τα καταστήματα") else tr("Καταστήματα κοντά σου")
+                    HomeFilter.Open -> tr("Ανοιχτά τώρα")
+                    HomeFilter.Near -> tr("Κοντά σου")
+                    HomeFilter.Deals -> tr("Προσφορές & δωρεάν delivery")
+                    HomeFilter.Fav -> tr("Αγαπημένα")
+                    HomeFilter.Soon -> tr("Ανοίγουν σύντομα")
+                    HomeFilter.FreeDelivery -> tr("Δωρεάν παράδοση")
+                    HomeFilter.HighRated -> tr("Υψηλή βαθμολογία")
                 }
                 Column(Modifier.weight(1f)) {
                     Text(heading, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     if (filter == HomeFilter.Deals) {
                         Text(
-                            "Καταστήματα με badge προσφοράς ή δωρεάν delivery",
+                            tr("Καταστήματα με badge προσφοράς ή δωρεάν delivery"),
                             color = FreshMuted,
                             style = MaterialTheme.typography.bodySmall,
                         )
                     } else if (filter == HomeFilter.Open) {
                         Text(
-                            "Μόνο όσα δέχονται παραγγελία τώρα",
+                            tr("Μόνο όσα δέχονται παραγγελία τώρα"),
                             color = FreshMuted,
                             style = MaterialTheme.typography.bodySmall,
                         )
                     } else if (filter == HomeFilter.Near) {
                         Text(
-                            if (hasLocation) "Ταξινόμηση από την πιο κοντινή" else "Όρισε διεύθυνση για απόσταση",
+                            if (hasLocation) tr("Ταξινόμηση από την πιο κοντινή") else tr("Όρισε διεύθυνση για απόσταση"),
                             color = FreshMuted,
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -1412,13 +1414,13 @@ Row(
                     Text(
                         when {
                             filter == HomeFilter.Near && !hasLocation ->
-                                "Όρισε διεύθυνση για κοντινά καταστήματα"
+                                tr("Όρισε διεύθυνση για κοντινά καταστήματα")
                             filter == HomeFilter.Fav ->
-                                "Δεν έχεις αγαπημένα ακόμα."
+                                tr("Δεν έχεις αγαπημένα ακόμα.")
                             state.searchQuery.isNotBlank() ->
-                                "Κανένα αποτέλεσμα για «${state.searchQuery.trim()}»"
+                                trf("Κανένα αποτέλεσμα για «%s»", state.searchQuery.trim())
                             else ->
-                                "Δεν βρέθηκαν καταστήματα."
+                                tr("Δεν βρέθηκαν καταστήματα.")
                         },
                         color = FreshMuted,
                         style = MaterialTheme.typography.bodyMedium,
@@ -1427,24 +1429,24 @@ Row(
                     if (filter == HomeFilter.Open) {
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "Δες «Όλα» για κλειστά καταστήματα ή δοκίμασε αργότερα.",
+                            tr("Δες «Όλα» για κλειστά καταστήματα ή δοκίμασε αργότερα."),
                             color = FreshMuted,
                             style = MaterialTheme.typography.bodySmall,
                         )
                         Spacer(Modifier.height(12.dp))
                         TextButton(onClick = { applyFilter(HomeFilter.All) }) {
-                            Text("Δες όλα", color = FreshGreen, fontWeight = FontWeight.Bold)
+                            Text(tr("Δες όλα"), color = FreshGreen, fontWeight = FontWeight.Bold)
                         }
                     } else if (state.searchQuery.isNotBlank()) {
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "Δοκίμασε άλλο όνομα καταστήματος ή πιάτου (π.χ. πίτσα, κρέπα).",
+                            tr("Δοκίμασε άλλο όνομα καταστήματος ή πιάτου (π.χ. πίτσα, κρέπα)."),
                             color = FreshMuted,
                             style = MaterialTheme.typography.bodySmall,
                         )
                         Spacer(Modifier.height(12.dp))
                         TextButton(onClick = { onSearch("") }) {
-                            Text("Καθαρισμός αναζήτησης", color = FreshGreen, fontWeight = FontWeight.Bold)
+                            Text(tr("Καθαρισμός αναζήτησης"), color = FreshGreen, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -1466,7 +1468,7 @@ Row(
         ) {
             item {
                 Text(
-                    "Κλειστά τώρα",
+                    tr("Κλειστά τώρα"),
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -1503,16 +1505,16 @@ private data class DemoStoreCardData(
 )
 
 private val demoStoreCards = listOf(
-    DemoStoreCardData("Το Σουβλάκι του Πέτρου", "Σουβλάκι", "🥙", "Κλασικό με πίτα από τον φούρνο", "🔥 Νέο", "25–35'", listOf(Color(0xFFEA580C), Color(0xFFFB7185))),
-    DemoStoreCardData("Pizza Roma", "Πίτσα", "🍕", "Ζυμάρι 48 ωρών στο ξυλόφουρνο", "-20%", "20–30'", listOf(Color(0xFFF97316), Color(0xFFF43F5E))),
-    DemoStoreCardData("Burger Lab", "Burger", "🍔", "Double smash με τυρί τσένταρ", "ΣΧΕΔΟΝ", "25–35'", listOf(Color(0xFFC2410C), Color(0xFFFB923C))),
-    DemoStoreCardData("Η Γλυκιά Κρέπα", "Κρέπα", "🥞", "Γλυκές & αλμυρές κρέπες", "Νέο", "20–30'", listOf(Color(0xFFF59E0B), Color(0xFFF472B6))),
-    DemoStoreCardData("Coffee Corner", "Καφές", "☕", "Φίλτρου, freddo, εσπρέσο", "Δωρεάν delivery", "15–25'", listOf(Color(0xFFB45309), Color(0xFFEA580C))),
-    DemoStoreCardData("Sweet Tooth", "Γλυκό", "🍰", "Χειροποίητα γλυκά της ημέρας", "Λαχταριστό", "20–30'", listOf(Color(0xFFE11D48), Color(0xFFF9A8D4))),
-    DemoStoreCardData("Fresh Bowl", "Σαλάτα", "🥗", "Bowl πλούσιο σε πρωτεΐνη", "Νέο", "15–25'", listOf(Color(0xFF16A34A), Color(0xFF86EFAC))),
-    DemoStoreCardData("Trattoria Mia", "Ζυμαρικά", "🍝", "Φρέσκα ζυμαρικά al dente", "-15%", "25–40'", listOf(Color(0xFFEA580C), Color(0xFFFDE047))),
-    DemoStoreCardData("Sushi Time", "Σούσι", "🍣", "Φρέσκο ψάρι & ειδικά rolls", "Νέο", "30–45'", listOf(Color(0xFF0D9488), Color(0xFF99F6E4))),
-    DemoStoreCardData("Τα Παραδοσιακά", "Παραδοσιακά", "🍲", "Ντόπιες συνταγές στο σπίτι", "Οικογενειακό", "30–45'", listOf(Color(0xFF9A3412), Color(0xFFFFB23D))),
+    DemoStoreCardData(tr("Το Σουβλάκι του Πέτρου"), tr("Σουβλάκι"), "🥙", tr("Κλασικό με πίτα από τον φούρνο"), tr("🔥 Νέο"), "25–35'", listOf(Color(0xFFEA580C), Color(0xFFFB7185))),
+    DemoStoreCardData("Pizza Roma", tr("Πίτσα"), "🍕", tr("Ζυμάρι 48 ωρών στο ξυλόφουρνο"), "-20%", "20–30'", listOf(Color(0xFFF97316), Color(0xFFF43F5E))),
+    DemoStoreCardData("Burger Lab", "Burger", "🍔", tr("Double smash με τυρί τσένταρ"), tr("ΣΧΕΔΟΝ"), "25–35'", listOf(Color(0xFFC2410C), Color(0xFFFB923C))),
+    DemoStoreCardData(tr("Η Γλυκιά Κρέπα"), tr("Κρέπα"), "🥞", tr("Γλυκές & αλμυρές κρέπες"), tr("Νέο"), "20–30'", listOf(Color(0xFFF59E0B), Color(0xFFF472B6))),
+    DemoStoreCardData("Coffee Corner", tr("Καφές"), "☕", tr("Φίλτρου, freddo, εσπρέσο"), tr("Δωρεάν delivery"), "15–25'", listOf(Color(0xFFB45309), Color(0xFFEA580C))),
+    DemoStoreCardData("Sweet Tooth", tr("Γλυκό"), "🍰", tr("Χειροποίητα γλυκά της ημέρας"), tr("Λαχταριστό"), "20–30'", listOf(Color(0xFFE11D48), Color(0xFFF9A8D4))),
+    DemoStoreCardData("Fresh Bowl", tr("Σαλάτα"), "🥗", tr("Bowl πλούσιο σε πρωτεΐνη"), tr("Νέο"), "15–25'", listOf(Color(0xFF16A34A), Color(0xFF86EFAC))),
+    DemoStoreCardData("Trattoria Mia", tr("Ζυμαρικά"), "🍝", tr("Φρέσκα ζυμαρικά al dente"), "-15%", "25–40'", listOf(Color(0xFFEA580C), Color(0xFFFDE047))),
+    DemoStoreCardData("Sushi Time", tr("Σούσι"), "🍣", tr("Φρέσκο ψάρι & ειδικά rolls"), tr("Νέο"), "30–45'", listOf(Color(0xFF0D9488), Color(0xFF99F6E4))),
+    DemoStoreCardData(tr("Τα Παραδοσιακά"), tr("Παραδοσιακά"), "🍲", tr("Ντόπιες συνταγές στο σπίτι"), tr("Οικογενειακό"), "30–45'", listOf(Color(0xFF9A3412), Color(0xFFFFB23D))),
 )
 
 @Composable
@@ -1707,9 +1709,9 @@ private fun FreshStoreCard(
                         when {
                             !active || !openNow -> nextOpenHint(store)?.let { hint ->
                                 if (hint.startsWith("Ανοίγει") || hint.startsWith("Κλειστό")) hint
-                                else "Κλειστό · Ανοίγει $hint"
-                            } ?: "Κλειστό"
-                            else -> "Ανοιχτό"
+                                else trf("Κλειστό · Ανοίγει %s", hint)
+                            } ?: tr("Κλειστό")
+                            else -> tr("Ανοιχτό")
                         },
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
@@ -1801,7 +1803,7 @@ private fun FreshStoreCard(
         }
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             Text(
-                store.name ?: "Κατάστημα",
+                store.name ?: tr("Κατάστημα"),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -1843,8 +1845,8 @@ private fun FreshStoreCard(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         val deliveryChip = when {
-                            freeDelivery -> "Δωρεάν"
-                            !isPlatformFulfilment(store) -> "Παράδοση μαγαζιού"
+                            freeDelivery -> tr("Δωρεάν")
+                            !isPlatformFulfilment(store) -> tr("Παράδοση μαγαζιού")
                             else -> if (feeLabel.startsWith("€")) feeLabel else "Fresh2GO"
                         }
                         Text(
@@ -1871,7 +1873,7 @@ private fun FreshStoreCard(
                 if (minOrd > 0) {
                     Surface(color = FreshChip, shape = RoundedCornerShape(8.dp)) {
                         Text(
-                            "Ελάχ. €%.0f".format(minOrd),
+                            tr("Ελάχ. €%.0f").format(minOrd),
                             color = FreshInk,
                             fontWeight = FontWeight.SemiBold,
                             style = MaterialTheme.typography.labelSmall,
@@ -1969,7 +1971,7 @@ private fun StoreMiniCard(
                         .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
                         .padding(horizontal = 8.dp, vertical = 3.dp),
                 ) {
-                    Text("Κλειστό", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text(tr("Κλειστό"), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
             }
             store.image_url?.takeIf { it.isNotBlank() }?.let { logo ->
@@ -1990,7 +1992,7 @@ private fun StoreMiniCard(
         }
         Column(Modifier.padding(horizontal = 9.dp, vertical = 8.dp)) {
             Text(
-                store.name ?: "Κατάστημα",
+                store.name ?: tr("Κατάστημα"),
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.sp,
                 maxLines = 1,
@@ -2000,7 +2002,7 @@ private fun StoreMiniCard(
             Text(
                 storeDeliveryEstimate(store, deliveryLat, deliveryLng) +
                     " · " +
-                    if (free) "Δωρεάν παράδοση" else storeDeliveryFeeLabel(store),
+                    if (free) tr("Δωρεάν παράδοση") else storeDeliveryFeeLabel(store),
                 color = if (free) FreshGreenDark else FreshMuted,
                 fontSize = 11.sp,
                 fontWeight = if (free) FontWeight.Bold else FontWeight.Normal,
@@ -2064,17 +2066,17 @@ private fun MenuScreen(
         val rest = state.menu.filter { !isOfferItem(it) }
         val groups = mutableListOf<Pair<String, List<MenuItemRow>>>()
         if (offerItems.isNotEmpty()) {
-            groups += "Προσφορές" to offerItems
+            groups += tr("Προσφορές") to offerItems
         }
         // Δημοφιλή — first 6 non-offer items as a quick-pick rail
         val popular = rest
             .sortedBy { categoryOrder[it.category?.trim()?.lowercase().orEmpty()] ?: Int.MAX_VALUE }
             .take(6)
         if (popular.size >= 3) {
-            groups += "Δημοφιλή" to popular
+            groups += tr("Δημοφιλή") to popular
         }
         rest
-            .groupBy { it.category?.trim()?.takeIf { c -> c.isNotEmpty() } ?: "Μενού" }
+            .groupBy { it.category?.trim()?.takeIf { c -> c.isNotEmpty() } ?: tr("Μενού") }
             .toList()
             .sortedBy { (cat, _) ->
                 val rank = categoryOrder[cat.trim().lowercase()]
@@ -2112,7 +2114,7 @@ private fun MenuScreen(
                     Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = FreshInk)
                 }
                 Text(
-                    store?.name ?: "Μενού",
+                    store?.name ?: tr("Μενού"),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -2175,7 +2177,7 @@ private fun MenuScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        "Το κατάστημα είναι κλειστό τώρα — μπορείς να δεις το μενού, αλλά η παραγγελία μπλοκάρεται μέχρι να ανοίξει.",
+                        tr("Το κατάστημα είναι κλειστό τώρα — μπορείς να δεις το μενού, αλλά η παραγγελία μπλοκάρεται μέχρι να ανοίξει."),
                         color = Color(0xFFE65100),
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
@@ -2246,7 +2248,7 @@ private fun MenuScreen(
                                     shape = RoundedCornerShape(10.dp),
                                 ) {
                                     Text(
-                                        "Ελάχ. παραγγελία €%.0f".format(minO),
+                                        tr("Ελάχ. παραγγελία €%.0f").format(minO),
                                         color = Color.White,
                                         fontWeight = FontWeight.Bold,
                                         style = MaterialTheme.typography.labelMedium,
@@ -2273,7 +2275,7 @@ private fun MenuScreen(
                                 shape = RoundedCornerShape(10.dp),
                             ) {
                                 Text(
-                                    "${state.menu.size} προϊόντα",
+                                    trf("%s προϊόντα", state.menu.size),
                                     color = Color.White,
                                     fontWeight = FontWeight.Bold,
                                     style = MaterialTheme.typography.labelMedium,
@@ -2293,7 +2295,7 @@ private fun MenuScreen(
                 ) {
                     Icon(Icons.Outlined.RestaurantMenu, contentDescription = null, tint = FreshGreen, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Μενού", style = MaterialTheme.typography.titleLarge)
+                    Text(tr("Μενού"), style = MaterialTheme.typography.titleLarge)
                         TextButton(onClick = onToggleFavorite) {
                         Icon(
                             if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
@@ -2303,7 +2305,7 @@ private fun MenuScreen(
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
-                            if (isFavorite) "Αγαπημένο" else "Αγαπημένα",
+                            if (isFavorite) tr("Αγαπημένο") else tr("Αγαπημένα"),
                             color = if (isFavorite) FreshRose else FreshMuted,
                         )
                     }
@@ -2393,7 +2395,7 @@ private fun PaymentMethodsScreen(
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = FreshInk)
             }
-            Text("Τρόποι πληρωμής", style = MaterialTheme.typography.titleLarge)
+            Text(tr("Τρόποι πληρωμής"), style = MaterialTheme.typography.titleLarge)
         }
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (!state.error.isNullOrBlank()) {
@@ -2403,17 +2405,17 @@ private fun PaymentMethodsScreen(
                 Text(state.info!!, color = FreshGreenDark, fontWeight = FontWeight.Medium)
             }
             Text(
-                "Μετρητά στο checkout. Εδώ αποθηκεύεις κάρτα για πιο γρήγορη πληρωμή.",
+                tr("Μετρητά στο checkout. Εδώ αποθηκεύεις κάρτα για πιο γρήγορη πληρωμή."),
                 color = FreshMuted,
                 style = MaterialTheme.typography.bodySmall,
             )
             Text(
-                "Αποθηκευμένες κάρτες",
+                tr("Αποθηκευμένες κάρτες"),
                 fontWeight = FontWeight.Bold,
                 style = MaterialTheme.typography.titleMedium,
             )
             if (state.savedCards.isEmpty()) {
-                Text("Δεν έχεις αποθηκευμένη κάρτα ακόμα.", color = FreshMuted)
+                Text(tr("Δεν έχεις αποθηκευμένη κάρτα ακόμα."), color = FreshMuted)
             } else {
                 state.savedCards.forEach { card ->
                     Surface(
@@ -2443,11 +2445,11 @@ private fun PaymentMethodsScreen(
                 } else {
                     Icon(Icons.Outlined.CreditCard, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Προσθήκη κάρτας", fontWeight = FontWeight.Bold)
+                    Text(tr("Προσθήκη κάρτας"), fontWeight = FontWeight.Bold)
                 }
             }
             Text(
-                "Η κάρτα αποθηκεύεται με ασφάλεια στη Stripe και χρησιμοποιείται στην επόμενη πληρωμή.",
+                tr("Η κάρτα αποθηκεύεται με ασφάλεια στη Stripe και χρησιμοποιείται στην επόμενη πληρωμή."),
                 color = FreshMuted,
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -2504,9 +2506,9 @@ private fun CartCheckoutScreen(
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = FreshInk)
             }
             Column(Modifier.weight(1f)) {
-                Text("Καλάθι", style = MaterialTheme.typography.titleLarge)
+                Text(tr("Καλάθι"), style = MaterialTheme.typography.titleLarge)
                 Text(
-                    "${state.cartCount} προϊόντα",
+                    trf("%s προϊόντα", state.cartCount),
                     color = FreshMuted,
                     style = MaterialTheme.typography.labelSmall,
                 )
@@ -2554,14 +2556,14 @@ private fun CartCheckoutScreen(
                         }
                         Spacer(Modifier.height(16.dp))
                         Text(
-                            "Το καλάθι είναι άδειο",
+                            tr("Το καλάθι είναι άδειο"),
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.titleLarge,
                             color = FreshInk,
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "Πρόσθεσε πιάτα από ένα κατάστημα για να συνεχίσεις.",
+                            tr("Πρόσθεσε πιάτα από ένα κατάστημα για να συνεχίσεις."),
                             color = FreshMuted,
                             style = MaterialTheme.typography.bodyMedium,
                             textAlign = TextAlign.Center,
@@ -2573,15 +2575,15 @@ private fun CartCheckoutScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = FreshGreen, contentColor = Color.White),
                             shape = RoundedCornerShape(16.dp),
                         ) {
-                            Text("Δες καταστήματα", fontWeight = FontWeight.Bold)
+                            Text(tr("Δες καταστήματα"), fontWeight = FontWeight.Bold)
                         }
                     }
                 }
             } else {
             item {
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Τα αντικείμενά σου", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                    TextButton(onClick = onClearCart) { Text("Άδειασμα", color = FreshMuted) }
+                    Text(tr("Τα αντικείμενά σου"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    TextButton(onClick = onClearCart) { Text(tr("Άδειασμα"), color = FreshMuted) }
                 }
             }
             items(state.cart, key = { it.menuItemId }) { line ->
@@ -2609,7 +2611,7 @@ private fun CartCheckoutScreen(
                         OutlinedTextField(
                             value = line.note,
                             onValueChange = { onSetCartLineNote(line.menuItemId, it) },
-                            placeholder = { Text("Σημείωση (π.χ. χωρίς κρεμμύδι)", style = MaterialTheme.typography.labelSmall) },
+                            placeholder = { Text(tr("Σημείωση (π.χ. χωρίς κρεμμύδι)"), style = MaterialTheme.typography.labelSmall) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                             textStyle = MaterialTheme.typography.labelSmall,
@@ -2662,7 +2664,7 @@ private fun CartCheckoutScreen(
                             modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
                         ) {
                             Text(
-                                "Όρισε διεύθυνση και σημείο στον χάρτη για ολοκλήρωση παραγγελίας.",
+                                tr("Όρισε διεύθυνση και σημείο στον χάρτη για ολοκλήρωση παραγγελίας."),
                                 color = Color(0xFFE65100),
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.SemiBold,
@@ -2678,11 +2680,11 @@ private fun CartCheckoutScreen(
                             modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
                         ) {
                             Column(Modifier.padding(12.dp)) {
-                                Text("Καλάθι · $csn", fontWeight = FontWeight.Bold)
+                                Text(trf("Καλάθι · %s", csn), fontWeight = FontWeight.Bold)
                                 if (cs != null) {
                                     Text(
                                         storeFulfilmentLabel(cs) +
-                                            ((cs.min_order_amount ?: 0.0).takeIf { it > 0 }?.let { " · Ελάχ. €" + "%.0f".format(it) } ?: ""),
+                                            ((cs.min_order_amount ?: 0.0).takeIf { it > 0 }?.let { tr(" · Ελάχ. €") + "%.0f".format(it) } ?: ""),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = FreshMuted,
                                     )
@@ -2690,7 +2692,7 @@ private fun CartCheckoutScreen(
                             }
                         }
                     }
-                    Text("Διεύθυνση παράδοσης", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    Text(tr("Διεύθυνση παράδοσης"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = address,
@@ -2700,7 +2702,7 @@ private fun CartCheckoutScreen(
                         },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        label = { Text("Οδός, αριθμός, πόλη") },
+                        label = { Text(tr("Οδός, αριθμός, πόλη")) },
                         leadingIcon = { Icon(Icons.Outlined.LocationOn, contentDescription = null, tint = FreshMuted) },
                         shape = RoundedCornerShape(16.dp),
                         colors = fieldColors,
@@ -2716,7 +2718,7 @@ private fun CartCheckoutScreen(
                         ) {
                             Icon(Icons.Outlined.MyLocation, contentDescription = null)
                             Spacer(Modifier.width(6.dp))
-                            Text("Η τοποθεσία μου")
+                            Text(tr("Η τοποθεσία μου"))
                         }
                         OutlinedButton(
                             onClick = { onGeocode(address) },
@@ -2724,7 +2726,7 @@ private fun CartCheckoutScreen(
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(16.dp),
                         ) {
-                            Text("Εύρεση")
+                            Text(tr("Εύρεση"))
                         }
                     }
                     if (state.locating) {
@@ -2738,16 +2740,16 @@ private fun CartCheckoutScreen(
                     Spacer(Modifier.height(6.dp))
                     Text(
                         if (pinned) {
-                            "Σημείο: %.5f, %.5f".format(state.deliveryLat, state.deliveryLng)
+                            tr("Σημείο: %.5f, %.5f").format(state.deliveryLat, state.deliveryLng)
                         } else {
-                            "Χωρίς σημείο στον χάρτη — πάτα τοποθεσία ή εύρεση."
+                            tr("Χωρίς σημείο στον χάρτη — πάτα τοποθεσία ή εύρεση.")
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (pinned) FreshGreen else MaterialTheme.colorScheme.error,
                     )
                     if (state.addressSuggestions.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
-                        Text("Προτάσεις", fontWeight = FontWeight.SemiBold)
+                        Text(tr("Προτάσεις"), fontWeight = FontWeight.SemiBold)
                         state.addressSuggestions.forEach { s ->
                             Surface(
                                 onClick = { onPickSuggestion(s) },
@@ -2765,7 +2767,7 @@ private fun CartCheckoutScreen(
             }
             
             item {
-                Text("Κωδικός κουπονιού", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                Text(tr("Κωδικός κουπονιού"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(8.dp))
                 val pointsCode = state.loyalty?.coupon_code
                 if (pointsCode != null && state.promoCodeApplied == null) {
@@ -2779,8 +2781,8 @@ private fun CartCheckoutScreen(
                             Text("🎁", fontSize = 20.sp)
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
-                                Text("Έχεις κουπόνι πόντων −€%.0f".format(state.loyalty?.coupon_euro ?: 3.0), fontWeight = FontWeight.Bold, color = FreshInk)
-                                Text("Για παραγγελία από €%.0f · πάτα για χρήση".format(state.loyalty?.coupon_min_order ?: 10.0), color = FreshMuted, style = MaterialTheme.typography.bodySmall)
+                                Text(tr("Έχεις κουπόνι πόντων −€%.0f").format(state.loyalty?.coupon_euro ?: 3.0), fontWeight = FontWeight.Bold, color = FreshInk)
+                                Text(tr("Για παραγγελία από €%.0f · πάτα για χρήση").format(state.loyalty?.coupon_min_order ?: 10.0), color = FreshMuted, style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
@@ -2797,8 +2799,8 @@ private fun CartCheckoutScreen(
                             Text("🤝", fontSize = 20.sp)
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
-                                Text("Κωδικός φίλου −€%.0f".format(state.invite?.reward_euro ?: 3.0), fontWeight = FontWeight.Bold, color = FreshInk)
-                                Text("Για παραγγελία από €%.0f · πάτα για χρήση".format(state.invite?.min_order ?: 10.0), color = FreshMuted, style = MaterialTheme.typography.bodySmall)
+                                Text(tr("Κωδικός φίλου −€%.0f").format(state.invite?.reward_euro ?: 3.0), fontWeight = FontWeight.Bold, color = FreshInk)
+                                Text(tr("Για παραγγελία από €%.0f · πάτα για χρήση").format(state.invite?.min_order ?: 10.0), color = FreshMuted, style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
@@ -2809,7 +2811,7 @@ private fun CartCheckoutScreen(
                         onValueChange = onPromoCodeInput,
                         modifier = Modifier.weight(1f),
                         singleLine = true,
-                        placeholder = { Text("π.χ. WELCOME") },
+                        placeholder = { Text(tr("π.χ. WELCOME")) },
                         shape = RoundedCornerShape(14.dp),
                     )
                     Spacer(Modifier.width(8.dp))
@@ -2823,7 +2825,7 @@ private fun CartCheckoutScreen(
                 }
                 if (state.promoCodeApplied != null) {
                     TextButton(onClick = onClearPromoCode) {
-                        Text("Αφαίρεση ${state.promoCodeApplied}", color = FreshMuted, style = MaterialTheme.typography.bodySmall)
+                        Text(trf("Αφαίρεση %s", state.promoCodeApplied), color = FreshMuted, style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 state.promoCodeMessage?.let {
@@ -2845,14 +2847,14 @@ item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Outlined.Notifications, contentDescription = null, tint = FreshViolet, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text(if (ownDelivery) "Σημειώσεις για το κατάστημα" else "Σημειώσεις για τον οδηγό", fontWeight = FontWeight.SemiBold)
+                        Text(if (ownDelivery) tr("Σημειώσεις για το κατάστημα") else tr("Σημειώσεις για τον οδηγό"), fontWeight = FontWeight.SemiBold)
                     }
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = state.doorbell,
                         onValueChange = onSetDoorbell,
-                        label = { Text("Κουδούνι") },
-                        placeholder = { Text("Όνομα στο κουδούνι") },
+                        label = { Text(tr("Κουδούνι")) },
+                        placeholder = { Text(tr("Όνομα στο κουδούνι")) },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp),
                         colors = fieldColors,
@@ -2861,14 +2863,14 @@ item {
                     OutlinedTextField(
                         value = state.notes,
                         onValueChange = onSetNotes,
-                        placeholder = { Text("π.χ. 2ος όροφος, αριστερά") },
+                        placeholder = { Text(tr("π.χ. 2ος όροφος, αριστερά")) },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp),
                         colors = fieldColors,
                     )
                     Spacer(Modifier.height(10.dp))
                     if (state.paymentMethod != "card") {
-                        Text("Φιλοδώρημα μόνο με κάρτα.", color = FreshMuted, style = MaterialTheme.typography.bodySmall)
+                        Text(tr("Φιλοδώρημα μόνο με κάρτα."), color = FreshMuted, style = MaterialTheme.typography.bodySmall)
                     } else {
                     OutlinedTextField(
                         value = tipText,
@@ -2876,7 +2878,7 @@ item {
                             tipText = it
                             onSetTip(it.toDoubleOrNull() ?: 0.0)
                         },
-                        label = { Text("Φιλοδώρημα (€)") },
+                        label = { Text(tr("Φιλοδώρημα (€)")) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp),
@@ -2910,7 +2912,7 @@ item {
             item {
                 Column(Modifier.fillMaxWidth()) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("1 · Στοιχεία", "2 · Πληρωμή", "3 · Επιβεβαίωση").forEachIndexed { i, label ->
+                        listOf(tr("1 · Στοιχεία"), tr("2 · Πληρωμή"), tr("3 · Επιβεβαίωση")).forEachIndexed { i, label ->
                             val active = when {
                                 state.paymentMethod == "card" && i >= 1 -> true
                                 else -> i <= 1
@@ -2930,7 +2932,7 @@ item {
                         }
                     }
                     Spacer(Modifier.height(10.dp))
-                    Text("Πληρωμή", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    Text(tr("Πληρωμή"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(8.dp))
                     val amt = "€" + "%.2f".format(state.grandTotal).replace('.', ',')
                     // Both methods visible at once — one tap to choose (was hidden behind a sheet,
@@ -2939,16 +2941,16 @@ item {
                         PaymentChoice(
                             selected = state.paymentMethod == "card",
                             icon = Icons.Outlined.CreditCard,
-                            title = if (state.appConfig.googlePay) "Κάρτα / Google Pay" else "Κάρτα",
-                            subtitle = "Πληρωμή τώρα · $amt",
+                            title = if (state.appConfig.googlePay) tr("Κάρτα / Google Pay") else tr("Κάρτα"),
+                            subtitle = trf("Πληρωμή τώρα · %s", amt),
                             modifier = Modifier.weight(1f),
                             onClick = { onSetPayment("card") },
                         )
                         PaymentChoice(
                             selected = state.paymentMethod != "card",
                             icon = Icons.Outlined.Wallet,
-                            title = "Μετρητά",
-                            subtitle = "Στον διανομέα",
+                            title = tr("Μετρητά"),
+                            subtitle = tr("Στον διανομέα"),
                             modifier = Modifier.weight(1f),
                             onClick = {
                                 onSetPayment("cash")
@@ -2965,13 +2967,13 @@ item {
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(Modifier.padding(12.dp)) {
-                                Text("Αποθήκευση κάρτας", fontWeight = FontWeight.SemiBold, color = FreshInk)
+                                Text(tr("Αποθήκευση κάρτας"), fontWeight = FontWeight.SemiBold, color = FreshInk)
                                 Spacer(Modifier.height(4.dp))
                                 Text(
                                     if (state.appConfig.googlePay)
-                                        "Πληρώνεις με κάρτα Visa / Mastercard ή Google Pay. Η κάρτα αποθηκεύεται με ασφάλεια (Stripe) για την επόμενη φορά."
+                                        tr("Πληρώνεις με κάρτα Visa / Mastercard ή Google Pay. Η κάρτα αποθηκεύεται με ασφάλεια (Stripe) για την επόμενη φορά.")
                                     else
-                                        "Πληρώνεις με κάρτα Visa / Mastercard. Η κάρτα αποθηκεύεται με ασφάλεια (Stripe) για την επόμενη φορά.",
+                                        tr("Πληρώνεις με κάρτα Visa / Mastercard. Η κάρτα αποθηκεύεται με ασφάλεια (Stripe) για την επόμενη φορά."),
                                     color = FreshMuted,
                                     style = MaterialTheme.typography.bodySmall,
                                 )
@@ -2987,7 +2989,7 @@ item {
                                         )
                                     }
                                     Text(
-                                        "Η προεπιλεγμένη κάρτα θα χρησιμοποιηθεί αυτόματα. Πάτα Πλήρωσε για να ολοκληρώσεις.",
+                                        tr("Η προεπιλεγμένη κάρτα θα χρησιμοποιηθεί αυτόματα. Πάτα Πλήρωσε για να ολοκληρώσεις."),
                                         color = FreshMuted,
                                         style = MaterialTheme.typography.labelSmall,
                                         modifier = Modifier.padding(top = 4.dp),
@@ -3005,14 +3007,14 @@ item {
                         .padding(vertical = 6.dp),
                 ) {
                     Text(
-                        "Ανάλυση χρέωσης",
+                        tr("Ανάλυση χρέωσης"),
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.titleSmall,
                         modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
                     )
-                    SummaryLine("Υποσύνολο προϊόντων", state.cartSubtotal)
+                    SummaryLine(tr("Υποσύνολο προϊόντων"), state.cartSubtotal)
                     val feeNote = if (state.feePerKm > 0 && state.deliveryLat != null) {
-                        "βάση €" + "%.2f".format(state.feeBase) + " + €" + "%.2f".format(state.feePerKm) + "/km"
+                        tr("βάση €") + "%.2f".format(state.feeBase) + " + €" + "%.2f".format(state.feePerKm) + "/km"
                     } else null
                     SummaryLine(
                         "Παράδοση" + (if (feeNote != null) " ($feeNote)" else ""),
@@ -3025,7 +3027,7 @@ item {
                             Modifier.fillMaxWidth().padding(vertical = 3.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Text("Τρόπος παράδοσης", color = FreshMuted)
+                            Text(tr("Τρόπος παράδοσης"), color = FreshMuted)
                             Text(
                                 storeFulfilmentLabel(cartStore),
                                 fontWeight = FontWeight.SemiBold,
@@ -3038,11 +3040,11 @@ item {
                         Modifier.fillMaxWidth().padding(vertical = 3.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("Εκτ. παράδοση", color = FreshMuted)
+                        Text(tr("Εκτ. παράδοση"), color = FreshMuted)
                         Text(eta, fontWeight = FontWeight.SemiBold, color = FreshGreenDark)
                     }
                 }
-                SummaryLine("Φιλοδώρημα", state.tipAmount)
+                SummaryLine(tr("Φιλοδώρημα"), state.tipAmount)
                     state.appliedDeal?.let { deal ->
                         Row(
                             Modifier
@@ -3051,7 +3053,7 @@ item {
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(
-                                "Καλή τύχη · ${deal.label}",
+                                trf("Καλή τύχη · %s", deal.label),
                                 color = FreshGreenDark,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
@@ -3072,7 +3074,7 @@ item {
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("Σύνολο", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+                        Text(tr("Σύνολο"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
                         Text(
                             "€" + "%.2f".format(state.grandTotal),
                             fontWeight = FontWeight.Bold,
@@ -3093,7 +3095,7 @@ item {
                         ) {
                             Column(Modifier.padding(14.dp)) {
                                 Text(
-                                    "Ελάχιστη παραγγελία €%.2f — ακόμα €%.2f".format(cartMin, cartMin - state.cartSubtotal),
+                                    tr("Ελάχιστη παραγγελία €%.2f — ακόμα €%.2f").format(cartMin, cartMin - state.cartSubtotal),
                                     color = FreshGreenDark,
                                     fontWeight = FontWeight.SemiBold,
                                     style = MaterialTheme.typography.bodyMedium,
@@ -3139,12 +3141,12 @@ item {
                 storeOpen
             val amtLabel = "€" + "%.2f".format(state.grandTotal)
             val placeLabel = when {
-                state.cart.isEmpty() -> "Το καλάθι είναι άδειο"
-                state.isOffline -> "Χωρίς σύνδεση — δοκίμασε ξανά"
-                !pickupMode && address.isBlank() -> "Πρόσθεσε διεύθυνση παράδοσης"
-                !pinned -> "Επίλεξε σημείο στον χάρτη / εύρεση"
-                !minOk -> "Ακόμα €" + "%.2f".format(cartMinSticky - state.cartSubtotal) + " για ελάχιστη"
-                !storeOpen -> "Το κατάστημα είναι κλειστό"
+                state.cart.isEmpty() -> tr("Το καλάθι είναι άδειο")
+                state.isOffline -> tr("Χωρίς σύνδεση — δοκίμασε ξανά")
+                !pickupMode && address.isBlank() -> tr("Πρόσθεσε διεύθυνση παράδοσης")
+                !pinned -> tr("Επίλεξε σημείο στον χάρτη / εύρεση")
+                !minOk -> tr("Ακόμα €") + "%.2f".format(cartMinSticky - state.cartSubtotal) + tr(" για ελάχιστη")
+                !storeOpen -> tr("Το κατάστημα είναι κλειστό")
                 else -> if (state.paymentMethod == "card") "Πλήρωσε $amtLabel" else "Παράγγειλε $amtLabel"
             }
             Column(
@@ -3178,7 +3180,7 @@ item {
                         CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp))
                     } else {
                         Text(
-                            if (canPlace) placeLabel else "Συμπλήρωσε τα στοιχεία πάνω",
+                            if (canPlace) placeLabel else tr("Συμπλήρωσε τα στοιχεία πάνω"),
                             fontWeight = FontWeight.Bold,
                             color = if (!canPlace) FreshMuted else Color.White,
                         )
@@ -3232,7 +3234,7 @@ private fun AddressPickerScreen(
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = FreshInk)
             }
             Text(
-                "Διεύθυνση παράδοσης",
+                tr("Διεύθυνση παράδοσης"),
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.weight(1f),
             )
@@ -3244,7 +3246,7 @@ private fun AddressPickerScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
             if (state.savedAddresses.isNotEmpty()) {
-                Text("Γρήγορη επιλογή", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                Text(tr("Γρήγορη επιλογή"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(8.dp))
                 state.savedAddresses.forEach { sa ->
                     Surface(
@@ -3257,14 +3259,14 @@ private fun AddressPickerScreen(
                             Icon(Icons.Outlined.LocationOn, contentDescription = null, tint = FreshGreen, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
-                                Text((sa.label ?: "Σπίτι").ifBlank { "Σπίτι" }, fontWeight = FontWeight.Bold)
+                                Text((sa.label ?: tr("Σπίτι")).ifBlank { tr("Σπίτι") }, fontWeight = FontWeight.Bold)
                                 Text(sa.address, color = FreshMuted, style = MaterialTheme.typography.bodySmall, maxLines = 2)
                             }
                         }
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                Text("Ή νέα διεύθυνση", color = FreshMuted, style = MaterialTheme.typography.bodySmall)
+                Text(tr("Ή νέα διεύθυνση"), color = FreshMuted, style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(8.dp))
             }
             OutlinedTextField(
@@ -3275,14 +3277,14 @@ private fun AddressPickerScreen(
                 },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                label = { Text("Οδός, αριθμός (Ιωάννινα)") },
+                label = { Text(tr("Οδός, αριθμός (Ιωάννινα)")) },
                 leadingIcon = { Icon(Icons.Outlined.LocationOn, contentDescription = null, tint = FreshMuted) },
                 shape = RoundedCornerShape(16.dp),
                 colors = fieldColors,
             )
             if (state.addressSuggestions.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
-                Text("Προτάσεις", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                Text(tr("Προτάσεις"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
                 state.addressSuggestions.forEach { s ->
                     Surface(
                         onClick = {
@@ -3308,7 +3310,7 @@ private fun AddressPickerScreen(
             }
             if (state.savedAddresses.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
-                Text("Αποθηκευμένες διευθύνσεις", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                Text(tr("Αποθηκευμένες διευθύνσεις"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
                 state.savedAddresses.forEach { sa ->
                     Surface(
                         onClick = {
@@ -3334,7 +3336,7 @@ private fun AddressPickerScreen(
                             Spacer(Modifier.width(8.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    (sa.label ?: "Σπίτι").ifBlank { "Σπίτι" },
+                                    (sa.label ?: tr("Σπίτι")).ifBlank { tr("Σπίτι") },
                                     fontWeight = FontWeight.SemiBold,
                                     style = MaterialTheme.typography.bodySmall,
                                 )
@@ -3354,7 +3356,7 @@ private fun AddressPickerScreen(
                                 )
                             }
                             IconButton(onClick = { onDeleteSaved(sa.id) }) {
-                                Icon(Icons.Outlined.Delete, contentDescription = "Διαγραφή", tint = FreshRose)
+                                Icon(Icons.Outlined.Delete, contentDescription = tr("Διαγραφή"), tint = FreshRose)
                             }
                         }
                     }
@@ -3371,7 +3373,7 @@ private fun AddressPickerScreen(
                 ) {
                     Icon(Icons.Outlined.MyLocation, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
-                    Text("Η τοποθεσία μου")
+                    Text(tr("Η τοποθεσία μου"))
                 }
                 OutlinedButton(
                     onClick = { onGeocode(address) },
@@ -3379,7 +3381,7 @@ private fun AddressPickerScreen(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(16.dp),
                 ) {
-                    Text("Εύρεση")
+                    Text(tr("Εύρεση"))
                 }
             }
             if (state.locating) {
@@ -3393,18 +3395,18 @@ private fun AddressPickerScreen(
             Spacer(Modifier.height(6.dp))
             Text(
                 if (pinned) {
-                    "Σημείο: %.5f, %.5f".format(state.deliveryLat, state.deliveryLng)
+                    tr("Σημείο: %.5f, %.5f").format(state.deliveryLat, state.deliveryLng)
                 } else {
-                    "Χωρίς σημείο στον χάρτη — πάτα τοποθεσία ή εύρεση."
+                    tr("Χωρίς σημείο στον χάρτη — πάτα τοποθεσία ή εύρεση.")
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = if (pinned) FreshGreen else MaterialTheme.colorScheme.error,
             )
             Spacer(Modifier.height(16.dp))
-            Text("Ετικέτα αποθήκευσης", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+            Text(tr("Ετικέτα αποθήκευσης"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("Σπίτι", "Δουλειά", "Άλλο").forEach { lbl ->
+                listOf(tr("Σπίτι"), tr("Δουλειά"), tr("Άλλο")).forEach { lbl ->
                     FilterChip(
                         selected = state.saveLabel == lbl,
                         onClick = { onSetSaveLabel(lbl) },
@@ -3425,7 +3427,7 @@ private fun AddressPickerScreen(
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(16.dp),
                     ) {
-                        Text("Καθαρισμός")
+                        Text(tr("Καθαρισμός"))
                     }
                 }
                 Button(
@@ -3445,7 +3447,7 @@ private fun AddressPickerScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = FreshGreen),
                     shape = RoundedCornerShape(16.dp),
                 ) {
-                    Text("Αποθήκευση")
+                    Text(tr("Αποθήκευση"))
                 }
             }
             Spacer(Modifier.height(32.dp))
@@ -3468,7 +3470,7 @@ private fun isStoreNew(store: StoreRow, days: Int = 30): Boolean {
 /** Rating score, or «Νέο» only while the store is under 30 days old. Null = hide pill. */
 private fun storeRatingOrNewLabel(avg: Double, count: Int, store: StoreRow): String? {
     if (count > 0) return "%.1f".format(avg)
-    return if (isStoreNew(store)) "Νέο" else null
+    return if (isStoreNew(store)) tr("Νέο") else null
 }
 
 // SummaryLine/status helpers → OrderStatusUi.kt
@@ -3482,20 +3484,20 @@ private data class BrowseCategory(
 )
 
 private val BROWSE_CATEGORIES = listOf(
-    BrowseCategory("pizza", "Πίτσα", "🍕", listOf("πίτσα", "πιτσα", "pizza", "pan")),
-    BrowseCategory("souvlaki", "Σουβλάκι", "🥙", listOf("σουβλ", "souvl", "γύρο", "gyro", "kebab")),
+    BrowseCategory("pizza", tr("Πίτσα"), "🍕", listOf("πίτσα", "πιτσα", "pizza", "pan")),
+    BrowseCategory("souvlaki", tr("Σουβλάκι"), "🥙", listOf("σουβλ", "souvl", "γύρο", "gyro", "kebab")),
     BrowseCategory("burger", "Burger", "🍔", listOf("burger", "μπέργκερ", "μπεργκερ", "hamburger")),
-    BrowseCategory("crepe", "Κρέπες", "🥞", listOf("κρέπ", "κρεπ", "crepe", "crêpe")),
-    BrowseCategory("coffee", "Καφές", "☕", listOf("καφέ", "καφε", "coffee", "espresso", "freddo")),
-    BrowseCategory("sweet", "Γλυκά", "🍰", listOf("γλυκ", "sweet", "dessert", "παγωτ", "cake")),
-    BrowseCategory("healthy", "Υγιεινά", "🥗", listOf("υγιειν", "salad", "σαλάτ", "healthy", "bowl")),
-    BrowseCategory("asian", "Ασιατικό", "🍜", listOf("ασιατ", "sushi", "σουσι", "noodles", "wok", "asian")),
-    BrowseCategory("italian", "Ιταλικό", "🍝", listOf("ιταλικ", "pasta", "pasta", "italian", "risotto")),
-    BrowseCategory("chicken", "Κοτόπουλο", "🍗", listOf("κοτόπ", "κοτοπ", "chicken", "σχάρας")),
+    BrowseCategory("crepe", tr("Κρέπες"), "🥞", listOf("κρέπ", "κρεπ", "crepe", "crêpe")),
+    BrowseCategory("coffee", tr("Καφές"), "☕", listOf("καφέ", "καφε", "coffee", "espresso", "freddo")),
+    BrowseCategory("sweet", tr("Γλυκά"), "🍰", listOf("γλυκ", "sweet", "dessert", "παγωτ", "cake")),
+    BrowseCategory("healthy", tr("Υγιεινά"), "🥗", listOf("υγιειν", "salad", "σαλάτ", "healthy", "bowl")),
+    BrowseCategory("asian", tr("Ασιατικό"), "🍜", listOf("ασιατ", "sushi", "σουσι", "noodles", "wok", "asian")),
+    BrowseCategory("italian", tr("Ιταλικό"), "🍝", listOf("ιταλικ", "pasta", "pasta", "italian", "risotto")),
+    BrowseCategory("chicken", tr("Κοτόπουλο"), "🍗", listOf("κοτόπ", "κοτοπ", "chicken", "σχάρας")),
 )
 
 private val POPULAR_SEARCH_TERMS = listOf(
-    "Πίτσα", "Μαργαρίτα", "Σουβλάκι", "Burger", "Κρέπα", "Nutella", "Καφές", "Γλυκά", "Σαλάτα", "Μακαρόνια", "Αναψυκτικό",
+    tr("Πίτσα"), tr("Μαργαρίτα"), tr("Σουβλάκι"), "Burger", tr("Κρέπα"), "Nutella", tr("Καφές"), tr("Γλυκά"), tr("Σαλάτα"), tr("Μακαρόνια"), tr("Αναψυκτικό"),
 )
 
 /** Lowercase without Greek accents, so "κρέπα" matches "Κρεπα". */
@@ -3663,23 +3665,23 @@ private fun BrowseTab(
                             .background(FreshSurface)
                             .shadow(3.dp, RoundedCornerShape(14.dp)),
                     ) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Αρχική", tint = FreshInk)
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = tr("Αρχική"), tint = FreshInk)
                     }
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            "Αναζήτηση",
+                            tr("Αναζήτηση"),
                             style = MaterialTheme.typography.headlineMedium,
                         )
                         Text(
-                            "Καταστήματα & προϊόντα",
+                            tr("Καταστήματα & προϊόντα"),
                             style = MaterialTheme.typography.labelMedium,
                             color = FreshMuted,
                         )
                     }
                     if (state.cartCount > 0) {
                         IconButton(onClick = onOpenCart) {
-                            Icon(Icons.Outlined.ShoppingBag, contentDescription = "Καλάθι", tint = FreshInk)
+                            Icon(Icons.Outlined.ShoppingBag, contentDescription = tr("Καλάθι"), tint = FreshInk)
                         }
                     }
                 }
@@ -3698,7 +3700,7 @@ private fun BrowseTab(
                             onSearch(it)
                         },
                         singleLine = true,
-                        placeholder = { Text("Κατάστημα, πίτσα, σουβλάκι…", color = FreshMuted) },
+                        placeholder = { Text(tr("Κατάστημα, πίτσα, σουβλάκι…"), color = FreshMuted) },
                         leadingIcon = {
                             Icon(Icons.Outlined.Search, contentDescription = null, tint = FreshMuted)
                         },
@@ -3739,7 +3741,7 @@ private fun BrowseTab(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            "Πρόσφατες",
+                            tr("Πρόσφατες"),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                         )
@@ -3747,7 +3749,7 @@ private fun BrowseTab(
                             recent = emptyList()
                             prefs.edit().remove("recent_searches").apply()
                         }) {
-                            Text("Καθαρισμός", color = FreshMuted, style = MaterialTheme.typography.labelMedium)
+                            Text(tr("Καθαρισμός"), color = FreshMuted, style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
@@ -3774,7 +3776,7 @@ private fun BrowseTab(
             }
             if (livePopular.isNotEmpty()) item {
                 Text(
-                    "Δημοφιλή",
+                    tr("Δημοφιλή"),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(start = 16.dp).padding(top = 14.dp, end = 16.dp).padding(top = 14.dp, bottom = 8.dp),
@@ -3802,7 +3804,7 @@ private fun BrowseTab(
             }
             if (liveCategories.isNotEmpty()) item {
                 Text(
-                    "Κατηγορίες",
+                    tr("Κατηγορίες"),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(start = 16.dp).padding(top = 18.dp, end = 16.dp).padding(top = 18.dp, bottom = 10.dp),
@@ -3848,7 +3850,7 @@ private fun BrowseTab(
             if (allStores.isNotEmpty()) {
                 item {
                     Text(
-                        "Όλα τα καταστήματα",
+                        tr("Όλα τα καταστήματα"),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 4.dp),
@@ -3877,7 +3879,7 @@ private fun BrowseTab(
                     Text(
                         when {
                             selectedCategory != null -> "${selectedCategory.emoji} ${selectedCategory.label}"
-                            else -> "Αποτελέσματα"
+                            else -> tr("Αποτελέσματα")
                         },
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
@@ -3901,13 +3903,13 @@ private fun BrowseTab(
                         Icon(Icons.Outlined.SearchOff, contentDescription = null, tint = FreshMuted, modifier = Modifier.size(40.dp))
                         Spacer(Modifier.height(10.dp))
 Text(
-                            if (query.isNotBlank()) "Κανένα αποτέλεσμα για «$query»" else "Δεν βρέθηκαν καταστήματα.",
+                            if (query.isNotBlank()) trf("Κανένα αποτέλεσμα για «%s»", query) else tr("Δεν βρέθηκαν καταστήματα."),
                             color = FreshMuted,
                             fontWeight = FontWeight.SemiBold,
                         )
                         if (query.isNotBlank()) {
                             Text(
-                                "Δοκίμασε κατάστημα ή πιάτο — π.χ. πίτσα, κρέπα.",
+                                tr("Δοκίμασε κατάστημα ή πιάτο — π.χ. πίτσα, κρέπα."),
                                 color = FreshMuted,
                                 style = MaterialTheme.typography.bodySmall,
                             )
@@ -3917,7 +3919,7 @@ Text(
             } else {
                 if (results.isNotEmpty()) item {
                     Text(
-                        "Καταστήματα",
+                        tr("Καταστήματα"),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 2.dp),
@@ -3940,7 +3942,7 @@ Text(
                 if (dishResults.isNotEmpty()) {
                     item {
                         Text(
-                            "Πιάτα",
+                            tr("Πιάτα"),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
@@ -4011,10 +4013,10 @@ private fun OrdersTab(
                             .background(FreshSurface)
                             .shadow(3.dp, RoundedCornerShape(14.dp)),
                     ) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Αρχική", tint = FreshInk)
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = tr("Αρχική"), tint = FreshInk)
                     }
                     Spacer(Modifier.width(8.dp))
-                    Text("Παραγγελίες", style = MaterialTheme.typography.headlineMedium)
+                    Text(tr("Παραγγελίες"), style = MaterialTheme.typography.headlineMedium)
                 }
                 IconButton(
                     onClick = onRefresh,
@@ -4024,7 +4026,7 @@ private fun OrdersTab(
                         .background(FreshSurface)
                         .shadow(3.dp, RoundedCornerShape(14.dp)),
                 ) {
-                    Icon(Icons.Outlined.Receipt, contentDescription = "Ανανέωση", tint = FreshGreen)
+                    Icon(Icons.Outlined.Receipt, contentDescription = tr("Ανανέωση"), tint = FreshGreen)
                 }
             }
         }
@@ -4047,14 +4049,14 @@ private fun OrdersTab(
                     }
                     Spacer(Modifier.height(16.dp))
                     Text(
-                        "Καμία παραγγελία ακόμα",
+                        tr("Καμία παραγγελία ακόμα"),
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.titleMedium,
                         color = FreshInk,
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Διάλεξε κατάστημα από την Αρχική. Τα δημοφιλή καταστήματα είναι στην πρώτη οθόνη.",
+                        tr("Διάλεξε κατάστημα από την Αρχική. Τα δημοφιλή καταστήματα είναι στην πρώτη οθόνη."),
                         color = FreshMuted,
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(horizontal = 8.dp),
@@ -4066,7 +4068,7 @@ private fun OrdersTab(
                         shape = RoundedCornerShape(16.dp),
                     ) {
                         Text(
-                            "Δες καταστήματα",
+                            tr("Δες καταστήματα"),
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp),
@@ -4104,12 +4106,12 @@ private fun OrdersTab(
                         Spacer(Modifier.width(10.dp))
                         Column {
                             Text(
-                                item.storeName ?: "Κατάστημα",
+                                item.storeName ?: tr("Κατάστημα"),
                                 fontWeight = FontWeight.Bold,
                             )
                             Text(
                                 buildString {
-                                    if (item.itemCount > 0) append("${item.itemCount} είδη")
+                                    if (item.itemCount > 0) append(trf("%s είδη", item.itemCount))
                                     item.order.delivery_address?.let {
                                         if (isNotEmpty()) append(" · ")
                                         append(it)
@@ -4137,21 +4139,21 @@ private fun OrdersTab(
                     Spacer(Modifier.height(10.dp))
                     HorizontalDivider(color = FreshChip)
                     Spacer(Modifier.height(8.dp))
-                    Text("Λεπτομέρειες", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                    Text(tr("Λεπτομέρειες"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
                     Spacer(Modifier.height(4.dp))
                     Text("Status: ${item.order.status}", style = MaterialTheme.typography.bodySmall, color = FreshMuted)
                     item.order.delivery_address?.takeIf { it.isNotBlank() }?.let {
-                        Text("Διεύθυνση: $it", style = MaterialTheme.typography.bodySmall, color = FreshMuted)
+                        Text(trf("Διεύθυνση: %s", it), style = MaterialTheme.typography.bodySmall, color = FreshMuted)
                     }
                     Text(
-                        "Σύνολο €" + "%.2f".format(item.order.total_amount ?: 0.0),
+                        tr("Σύνολο €") + "%.2f".format(item.order.total_amount ?: 0.0),
                         fontWeight = FontWeight.Bold,
                         color = FreshGreenDark,
                     )
                     Spacer(Modifier.height(8.dp))
                     Surface(onClick = { onTrack(item) }, color = FreshGreen, shape = RoundedCornerShape(12.dp)) {
                         Text(
-                            "Παρακολούθηση",
+                            tr("Παρακολούθηση"),
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -4160,7 +4162,7 @@ private fun OrdersTab(
                 }
                     if (item.order.status == "delivered" && item.order.id !in state.reviewedOrderIds) {
                         Spacer(Modifier.height(8.dp))
-                        Text("Βαθμολόγησε την παραγγελία", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                        Text(tr("Βαθμολόγησε την παραγγελία"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
                         Spacer(Modifier.height(4.dp))
                         ReviewStarsRow(
                             onSubmit = { rating, comment ->
@@ -4176,7 +4178,7 @@ private fun OrdersTab(
                             onClick = { onReorderOrder(item.order.id, item.order.store_id) },
                             shape = RoundedCornerShape(14.dp),
                         ) {
-                            Text("Ξαναπαράγγειλε", fontWeight = FontWeight.Bold, color = FreshGreenDark)
+                            Text(tr("Ξαναπαράγγειλε"), fontWeight = FontWeight.Bold, color = FreshGreenDark)
                         }
                     }
                 }
@@ -4199,7 +4201,7 @@ private fun OrdersTab(
                     ) {
                         Icon(Icons.Outlined.Map, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Παρακολούθηση", fontWeight = FontWeight.Bold)
+                        Text(tr("Παρακολούθηση"), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -4223,10 +4225,10 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
         ?: state.stores.firstOrNull { it.id == order?.order?.store_id }?.longitude
     val markers = buildList {
         if (storePinLat != null && storePinLng != null) {
-            add(MapMarker(storePinLat, storePinLng, order?.storeName ?: "Κατάστημα", "#F97316"))
+            add(MapMarker(storePinLat, storePinLng, order?.storeName ?: tr("Κατάστημα"), "#F97316"))
         }
         if (deliveryPinLat != null && deliveryPinLng != null) {
-            add(MapMarker(deliveryPinLat, deliveryPinLng, "Εσύ", "#10B981"))
+            add(MapMarker(deliveryPinLat, deliveryPinLng, tr("Εσύ"), "#10B981"))
         }
     }
     val centerLat = deliveryPinLat ?: storePinLat ?: markers.firstOrNull()?.lat ?: 39.6650
@@ -4237,9 +4239,9 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Παρακολούθηση", fontWeight = FontWeight.Bold)
+            Text(tr("Παρακολούθηση"), fontWeight = FontWeight.Bold)
             TextButton(onClick = onRefresh) {
-                Text("Ανανέωση", color = FreshGreen, fontWeight = FontWeight.Bold)
+                Text(tr("Ανανέωση"), color = FreshGreen, fontWeight = FontWeight.Bold)
             }
         }
         val needsPayEarly = order != null &&
@@ -4259,9 +4261,9 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Text("Αναμονή πληρωμής", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = FreshInk)
+                    Text(tr("Αναμονή πληρωμής"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = FreshInk)
                     Spacer(Modifier.height(8.dp))
-                    Text("Η παραγγελία δεν στάλθηκε στο κατάστημα ακόμα.\nΟλοκλήρωσε την πληρωμή για να συνεχίσεις.", color = FreshMuted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    Text(tr("Η παραγγελία δεν στάλθηκε στο κατάστημα ακόμα.\nΟλοκλήρωσε την πληρωμή για να συνεχίσεις."), color = FreshMuted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
             } else {
                 MapboxView(
@@ -4285,10 +4287,10 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
                     Modifier.fillMaxWidth().padding(vertical = 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text("Δεν παρακολουθείς παραγγελία", fontWeight = FontWeight.Bold, color = FreshInk)
+                    Text(tr("Δεν παρακολουθείς παραγγελία"), fontWeight = FontWeight.Bold, color = FreshInk)
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "Άνοιξε τις παραγγελίες σου ή γύρνα στην αρχική για να παραγγείλεις.",
+                        tr("Άνοιξε τις παραγγελίες σου ή γύρνα στην αρχική για να παραγγείλεις."),
                         color = FreshMuted,
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -4299,7 +4301,7 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("Οι παραγγελίες μου", fontWeight = FontWeight.Bold)
+                        Text(tr("Οι παραγγελίες μου"), fontWeight = FontWeight.Bold)
                     }
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(
@@ -4307,7 +4309,7 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("Αρχική", fontWeight = FontWeight.SemiBold, color = FreshInk)
+                        Text(tr("Αρχική"), fontWeight = FontWeight.SemiBold, color = FreshInk)
                     }
                 }
             } else {
@@ -4330,7 +4332,7 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
                         isPickup && order.order.status in listOf("picked_up", "on_the_way", "in_transit", "arrived") -> "Έτοιμη για παραλαβή!" to "Σε περιμένει στο κατάστημα"
                         isPickup && order.order.status == "delivered" -> "Παραλήφθηκε" to "Καλή όρεξη!"
                         sched != null && order.order.status in listOf("placed", "accepted", "confirmed") ->
-                            base.first to (if (isPickup) "Προγραμματισμένη παραλαβή για τις $sched" else "Προγραμματισμένη για τις $sched")
+                            base.first to (if (isPickup) trf("Προγραμματισμένη παραλαβή για τις %s", sched) else trf("Προγραμματισμένη για τις %s", sched))
                         else -> base
                     }
                 }
@@ -4338,7 +4340,7 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
                 Row(verticalAlignment = Alignment.Top) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            order.storeName?.trim() ?: "Παραγγελία",
+                            order.storeName?.trim() ?: tr("Παραγγελία"),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = FreshInk,
@@ -4373,7 +4375,7 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
                                 shape = RoundedCornerShape(999.dp),
                             ) {
                                 Text(
-                                    "Παράγγειλε ξανά",
+                                    tr("Παράγγειλε ξανά"),
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.SemiBold,
@@ -4412,21 +4414,21 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
                             ) {
                                 Text(
                                     if (order.order.status in listOf("ready", "picked_up", "on_the_way", "in_transit", "arrived"))
-                                        "Παράδοση"
+                                        tr("Παράδοση")
                                     else
-                                        "Ετοιμασία",
+                                        tr("Ετοιμασία"),
                                     color = FreshMuted,
                                     style = MaterialTheme.typography.labelSmall,
                                 )
                                 Text(
-                                    "~$etaMin΄",
+                                    trf("~%s΄", etaMin),
                                     color = FreshGreen,
                                     fontWeight = FontWeight.Bold,
                                     style = MaterialTheme.typography.titleMedium,
                                 )
                                 if (prepLabel != null && order.order.status in listOf("accepted", "confirmed", "preparing")) {
                                     Text(
-                                        "από $prepLabel΄",
+                                        trf("από %s΄", prepLabel),
                                         color = FreshMuted,
                                         style = MaterialTheme.typography.labelSmall,
                                     )
@@ -4455,30 +4457,30 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
                                 val prep = storePrepMinutes(order.order)
                                 when {
                                     order.order.status == "pending" && order.order.payment_method == "card" ->
-                                        "Ολοκλήρωσε την πληρωμή με κάρτα για να σταλεί στο κατάστημα."
+                                        tr("Ολοκλήρωσε την πληρωμή με κάρτα για να σταλεί στο κατάστημα.")
                                     order.order.status == "pending" ->
-                                        "Η παραγγελία στάλθηκε. Περιμένουμε αποδοχή από το κατάστημα."
+                                        tr("Η παραγγελία στάλθηκε. Περιμένουμε αποδοχή από το κατάστημα.")
                                     order.order.status == "delivered" ->
-                                        "Καλή όρεξη!"
+                                        tr("Καλή όρεξη!")
                                     order.order.status in listOf("accepted", "confirmed", "preparing") ->
                                         if (prep != null)
                                             run {
                                                 val ready = java.time.LocalTime.now().plusMinutes(prep.toLong())
-                                                "Έτοιμο περίπου στις %02d:%02d · παράδοση από το κατάστημα.".format(ready.hour, ready.minute)
+                                                tr("Έτοιμο περίπου στις %02d:%02d · παράδοση από το κατάστημα.").format(ready.hour, ready.minute)
                                             }
                                         else
-                                            "Το κατάστημα ετοιμάζει την παραγγελία. Η παράδοση γίνεται από το κατάστημα."
+                                            tr("Το κατάστημα ετοιμάζει την παραγγελία. Η παράδοση γίνεται από το κατάστημα.")
                                     order.order.status in listOf("ready", "picked_up", "on_the_way", "in_transit", "arrived") -> {
                                         val store = state.stores.firstOrNull { it.id == order.order.store_id }
                                         if (store != null && !isPlatformFulfilment(store))
-                                            "Το κατάστημα παραδίδει με τον δικό του διανομέα — δεν περιμένεις οδηγό συστήματος."
+                                            tr("Το κατάστημα παραδίδει με τον δικό του διανομέα — δεν περιμένεις οδηγό συστήματος.")
                                         else if (order.order.status == "ready")
-                                            "Έτοιμη — αναζητούμε οδηγό Fresh2GO."
+                                            tr("Έτοιμη — αναζητούμε οδηγό Fresh2GO.")
                                         else
-                                            "Ο οδηγός Fresh2GO είναι καθ' οδόν."
+                                            tr("Ο οδηγός Fresh2GO είναι καθ' οδόν.")
                                     }
                                     else ->
-                                        "Το κατάστημα διαχειρίζεται την ετοιμασία και την παράδοση."
+                                        tr("Το κατάστημα διαχειρίζεται την ετοιμασία και την παράδοση.")
                                 }
                             },
                             color = FreshInk,
@@ -4499,7 +4501,7 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
                 TextButton(onClick = { onHelp(order.order.id) }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Outlined.Headset, contentDescription = null, tint = FreshMuted, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Βοήθεια με αυτή την παραγγελία", color = FreshMuted, fontWeight = FontWeight.SemiBold)
+                    Text(tr("Βοήθεια με αυτή την παραγγελία"), color = FreshMuted, fontWeight = FontWeight.SemiBold)
                 }
                 // Unpaid card order: card retry, switch to cash, or cancel. The sheet is opened
                 // once by placeOrder(); it is NOT auto-reopened here (that caused a duplicate
@@ -4515,9 +4517,9 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(Modifier.padding(14.dp)) {
-                            Text("Η παραγγελία δεν στάλθηκε ακόμα", fontWeight = FontWeight.Bold, color = FreshInk)
+                            Text(tr("Η παραγγελία δεν στάλθηκε ακόμα"), fontWeight = FontWeight.Bold, color = FreshInk)
                             Text(
-                                "Ολοκλήρωσε την πληρωμή ή πλήρωσε με μετρητά στον διανομέα.",
+                                tr("Ολοκλήρωσε την πληρωμή ή πλήρωσε με μετρητά στον διανομέα."),
                                 color = FreshMuted,
                                 style = MaterialTheme.typography.bodySmall,
                             )
@@ -4586,7 +4588,7 @@ private fun UnpaidOrderActions(
         ) {
             Icon(Icons.Outlined.CreditCard, contentDescription = null)
             Spacer(Modifier.width(8.dp))
-            Text("Πλήρωσε με κάρτα", fontWeight = FontWeight.Bold)
+            Text(tr("Πλήρωσε με κάρτα"), fontWeight = FontWeight.Bold)
         }
         OutlinedButton(
             onClick = onPayCash,
@@ -4596,26 +4598,26 @@ private fun UnpaidOrderActions(
         ) {
             Icon(Icons.Outlined.Wallet, contentDescription = null, tint = FreshInk)
             Spacer(Modifier.width(8.dp))
-            Text("Πληρωμή με μετρητά στον διανομέα", fontWeight = FontWeight.Bold, color = FreshInk)
+            Text(tr("Πληρωμή με μετρητά στον διανομέα"), fontWeight = FontWeight.Bold, color = FreshInk)
         }
         TextButton(
             onClick = { confirmCancel = true },
             enabled = !busy,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("Ακύρωση παραγγελίας", color = FreshMuted)
+            Text(tr("Ακύρωση παραγγελίας"), color = FreshMuted)
         }
     }
     if (confirmCancel) {
         AlertDialog(
             onDismissRequest = { confirmCancel = false },
-            title = { Text("Ακύρωση παραγγελίας;") },
-            text = { Text("Η παραγγελία δεν έχει πληρωθεί, οπότε δεν θα γίνει καμία χρέωση.") },
+            title = { Text(tr("Ακύρωση παραγγελίας;")) },
+            text = { Text(tr("Η παραγγελία δεν έχει πληρωθεί, οπότε δεν θα γίνει καμία χρέωση.")) },
             confirmButton = {
-                TextButton(onClick = { confirmCancel = false; onCancel() }) { Text("Ακύρωση παραγγελίας") }
+                TextButton(onClick = { confirmCancel = false; onCancel() }) { Text(tr("Ακύρωση παραγγελίας")) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmCancel = false }) { Text("Πίσω") }
+                TextButton(onClick = { confirmCancel = false }) { Text(tr("Πίσω")) }
             },
         )
     }
@@ -4623,11 +4625,11 @@ private fun UnpaidOrderActions(
 
 // Five short steps so every label fits on a phone (accepted + preparing are one step).
 private val TRACK_STEPS = listOf(
-    "placed" to "Στάλθηκε",
-    "preparing" to "Ετοιμασία",
-    "ready" to "Έτοιμη",
-    "picked_up" to "Έρχεται",
-    "delivered" to "Παραδόθηκε",
+    "placed" to tr("Στάλθηκε"),
+    "preparing" to tr("Ετοιμασία"),
+    "ready" to tr("Έτοιμη"),
+    "picked_up" to tr("Έρχεται"),
+    "delivered" to tr("Παραδόθηκε"),
 )
 
 @Composable
@@ -4708,7 +4710,7 @@ private fun cancelReason(notes: String?): String {
         n.contains("Αυτόματη ακύρωση") -> "Το κατάστημα δεν απάντησε εγκαίρως, οπότε την ακυρώσαμε για να μην περιμένεις."
         n.contains("support", ignoreCase = true) || n.contains("υποστήριξ", ignoreCase = true) -> "Ακυρώθηκε από την υποστήριξη Fresh2GO."
         n.contains("customer", ignoreCase = true) || n.contains("πελάτ", ignoreCase = true) -> "Την ακύρωσες εσύ."
-        else -> "Η παραγγελία δεν θα ετοιμαστεί."
+        else -> tr("Η παραγγελία δεν θα ετοιμαστεί.")
     }
 }
 
@@ -4719,9 +4721,9 @@ private fun cancelMoneyLine(o: com.freshdelivery.nativecustomer.data.OrderRow): 
     val refunded = o.refunded_amount ?: 0.0
     val charged = refunded > 0 || ps in setOf("paid", "succeeded", "complete", "completed", "refunded")
     return when {
-        !charged -> "Η κάρτα σου δεν χρεώθηκε." to false
-        refunded > 0 -> "Επιστρέψαμε €%.2f στην κάρτα σου. Εμφανίζεται στον λογαριασμό σου σε 5–10 εργάσιμες.".format(refunded) to true
-        else -> "Η επιστροφή στην κάρτα σου έχει ξεκινήσει. Εμφανίζεται σε 5–10 εργάσιμες." to true
+        !charged -> tr("Η κάρτα σου δεν χρεώθηκε.") to false
+        refunded > 0 -> tr("Επιστρέψαμε €%.2f στην κάρτα σου. Εμφανίζεται στον λογαριασμό σου σε 5–10 εργάσιμες.").format(refunded) to true
+        else -> tr("Η επιστροφή στην κάρτα σου έχει ξεκινήσει. Εμφανίζεται σε 5–10 εργάσιμες.") to true
     }
 }
 
@@ -4739,7 +4741,7 @@ private fun CancelledHero(o: com.freshdelivery.nativecustomer.data.OrderRow) {
             Text("✕", color = FreshRose, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(10.dp))
-        Text("Η παραγγελία ακυρώθηκε", fontWeight = FontWeight.ExtraBold, color = FreshInk, style = MaterialTheme.typography.titleLarge)
+        Text(tr("Η παραγγελία ακυρώθηκε"), fontWeight = FontWeight.ExtraBold, color = FreshInk, style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(4.dp))
         Text(
             cancelReason(o.notes),
@@ -4780,11 +4782,11 @@ private fun CancelledDetails(
         shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth().height(52.dp),
     ) {
-        Text("Παράγγειλε ξανά", fontWeight = FontWeight.Bold)
+        Text(tr("Παράγγειλε ξανά"), fontWeight = FontWeight.Bold)
     }
     Spacer(Modifier.height(4.dp))
     TextButton(onClick = onGoOrders, modifier = Modifier.fillMaxWidth()) {
-        Text("Οι παραγγελίες μου", color = FreshMuted, fontWeight = FontWeight.SemiBold)
+        Text(tr("Οι παραγγελίες μου"), color = FreshMuted, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -4823,7 +4825,7 @@ private fun OrderSummaryCard(
                 items.forEach { it ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
                         Text("${it.quantity.coerceAtLeast(1)}×", color = FreshMuted, modifier = Modifier.width(30.dp))
-                        Text(it.name ?: "Προϊόν", color = FreshInk, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        Text(it.name ?: tr("Προϊόν"), color = FreshInk, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                         val line = it.price ?: ((it.unit_price ?: 0.0) * it.quantity.coerceAtLeast(1))
                         Text("€%.2f".format(line), color = FreshInk, style = MaterialTheme.typography.bodyMedium)
                     }
@@ -4833,12 +4835,12 @@ private fun OrderSummaryCard(
                     Box(Modifier.fillMaxWidth().height(1.dp).background(FreshChip))
                     Spacer(Modifier.height(8.dp))
                 }
-                SummaryLine("Προϊόντα", food)
-                SummaryLine("Παράδοση", fee, freeWhenZero = true)
-                if (tip > 0) SummaryLine("Φιλοδώρημα", tip)
+                SummaryLine(tr("Προϊόντα"), food)
+                SummaryLine(tr("Παράδοση"), fee, freeWhenZero = true)
+                if (tip > 0) SummaryLine(tr("Φιλοδώρημα"), tip)
                 Spacer(Modifier.height(4.dp))
                 Row(Modifier.fillMaxWidth()) {
-                    Text("Σύνολο", fontWeight = FontWeight.Bold, color = FreshInk, modifier = Modifier.weight(1f))
+                    Text(tr("Σύνολο"), fontWeight = FontWeight.Bold, color = FreshInk, modifier = Modifier.weight(1f))
                     Text("€%.2f".format(total), fontWeight = FontWeight.Bold, color = FreshInk)
                 }
                 Text(
@@ -4856,7 +4858,7 @@ private fun SummaryLine(label: String, amount: Double, freeWhenZero: Boolean = f
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
         Text(label, color = FreshMuted, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
         Text(
-            if (freeWhenZero && amount <= 0.0) "Δωρεάν" else "€%.2f".format(amount),
+            if (freeWhenZero && amount <= 0.0) tr("Δωρεάν") else "€%.2f".format(amount),
             color = if (freeWhenZero && amount <= 0.0) FreshGreenDark else FreshInk,
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -4872,27 +4874,27 @@ private fun trackHeadline(
 ): Pair<String, String> = when (status) {
     "pending" -> {
         if (!paid && paymentMethod?.lowercase() == "card")
-            "Ολοκλήρωσε την πληρωμή" to "Με κάρτα — μόλις πληρωθεί, η παραγγελία πάει στο κατάστημα"
+            tr("Ολοκλήρωσε την πληρωμή") to tr("Με κάρτα — μόλις πληρωθεί, η παραγγελία πάει στο κατάστημα")
         else
-            "Σε επεξεργασία" to "Επιβεβαιώνουμε την παραγγελία"
+            tr("Σε επεξεργασία") to tr("Επιβεβαιώνουμε την παραγγελία")
     }
-    "placed" -> "Στάλθηκε στο κατάστημα" to (if (paid) "Πληρωμή OK · περιμένουμε αποδοχή" else "Περιμένουμε επιβεβαίωση από το κατάστημα")
-    "accepted", "confirmed" -> "Το κατάστημα αποδέχτηκε" to "Ετοιμάζουν την παραγγελία σου"
-    "preparing" -> "Ετοιμάζεται" to "Το κατάστημα μαγειρεύει / ετοιμάζει"
+    "placed" -> tr("Στάλθηκε στο κατάστημα") to (if (paid) tr("Πληρωμή OK · περιμένουμε αποδοχή") else tr("Περιμένουμε επιβεβαίωση από το κατάστημα"))
+    "accepted", "confirmed" -> tr("Το κατάστημα αποδέχτηκε") to tr("Ετοιμάζουν την παραγγελία σου")
+    "preparing" -> tr("Ετοιμάζεται") to tr("Το κατάστημα μαγειρεύει / ετοιμάζει")
     "ready" -> {
         if (platformDelivery)
-            "Έτοιμη από το κατάστημα" to (if (hasDriverLoc) "Ο οδηγός Fresh2GO πλησιάζει" else "Αναζητούμε οδηγό Fresh2GO")
+            tr("Έτοιμη από το κατάστημα") to (if (hasDriverLoc) tr("Ο οδηγός Fresh2GO πλησιάζει") else tr("Αναζητούμε οδηγό Fresh2GO"))
         else
-            "Έτοιμη" to "Το κατάστημα θα την παραδώσει · δεν περιμένεις οδηγό πλατφόρμας"
+            tr("Έτοιμη") to tr("Το κατάστημα θα την παραδώσει · δεν περιμένεις οδηγό πλατφόρμας")
     }
     "picked_up", "on_the_way", "in_transit", "arrived" -> {
         if (platformDelivery)
-            "Καθ' οδόν" to (if (hasDriverLoc) "Ο οδηγός είναι στο δρόμο" else "Παράδοση Fresh2GO")
+            tr("Καθ' οδόν") to (if (hasDriverLoc) tr("Ο οδηγός είναι στο δρόμο") else tr("Παράδοση Fresh2GO"))
         else
-            "Καθ' οδόν από το κατάστημα" to "Παράδοση από το κατάστημα — ολοκληρώνεται χωρίς οδηγό συστήματος"
+            tr("Καθ' οδόν από το κατάστημα") to tr("Παράδοση από το κατάστημα — ολοκληρώνεται χωρίς οδηγό συστήματος")
     }
-    "delivered" -> "Παραδόθηκε" to "Καλή όρεξη!"
-    "cancelled" -> "Ακυρώθηκε" to "Η παραγγελία ακυρώθηκε"
+    "delivered" -> tr("Παραδόθηκε") to tr("Καλή όρεξη!")
+    "cancelled" -> tr("Ακυρώθηκε") to tr("Η παραγγελία ακυρώθηκε")
     else -> statusLabel(status) to ""
 }
 
@@ -4961,14 +4963,14 @@ private fun ProfileTab(
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Οριστική διαγραφή λογαριασμού;") },
-            text = { Text("Διαγράφονται μόνιμα ο λογαριασμός και τα προσωπικά σου στοιχεία. Οι παλιές παραγγελίες κρατούνται ανώνυμα για λογιστικούς λόγους. Αυτό δεν αναιρείται.") },
+            title = { Text(tr("Οριστική διαγραφή λογαριασμού;")) },
+            text = { Text(tr("Διαγράφονται μόνιμα ο λογαριασμός και τα προσωπικά σου στοιχεία. Οι παλιές παραγγελίες κρατούνται ανώνυμα για λογιστικούς λόγους. Αυτό δεν αναιρείται.")) },
             confirmButton = {
                 TextButton(onClick = { confirmDelete = false; onDeleteAccount() }) {
-                    Text("Διαγραφή", color = FreshRose, fontWeight = FontWeight.Bold)
+                    Text(tr("Διαγραφή"), color = FreshRose, fontWeight = FontWeight.Bold)
                 }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Άκυρο") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Άκυρο")) } },
         )
     }
     var fullName by remember(state.profile?.full_name) {
@@ -4984,7 +4986,7 @@ private fun ProfileTab(
         focusedContainerColor = FreshSurface,
         unfocusedContainerColor = FreshSurface,
     )
-    val displayName = fullName.trim().ifBlank { state.userEmail?.substringBefore("@") ?: "Φίλε του Fresh2GO" }
+    val displayName = fullName.trim().ifBlank { state.userEmail?.substringBefore("@") ?: tr("Φίλε του Fresh2GO") }
     val initials = displayName.split(Regex("\\s+")).filter { it.isNotBlank() }.take(2)
         .joinToString("") { it.first().uppercase() }.ifBlank { "F" }
     val phoneOk = (state.profile?.phone?.filter { it.isDigit() }?.length ?: 0) >= 10
@@ -5011,10 +5013,10 @@ private fun ProfileTab(
                     .background(FreshSurface)
                     .shadow(3.dp, RoundedCornerShape(14.dp)),
             ) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Αρχική", tint = FreshInk)
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = tr("Αρχική"), tint = FreshInk)
             }
             Spacer(Modifier.width(10.dp))
-            Text("Λογαριασμός", style = MaterialTheme.typography.headlineMedium)
+            Text(tr("Λογαριασμός"), style = MaterialTheme.typography.headlineMedium)
         }
 
         // Who you are
@@ -5040,14 +5042,14 @@ private fun ProfileTab(
                     if (phoneOk) Text(state.profile?.phone.orEmpty(), color = FreshMuted, style = MaterialTheme.typography.bodySmall)
                 }
                 TextButton(onClick = { editing = !editing }) {
-                    Text(if (editing) "Κλείσιμο" else "Επεξεργασία", color = FreshGreen, fontWeight = FontWeight.Bold)
+                    Text(if (editing) tr("Κλείσιμο") else tr("Επεξεργασία"), color = FreshGreen, fontWeight = FontWeight.Bold)
                 }
             }
             if (!phoneOk && !editing) {
                 Spacer(Modifier.height(8.dp))
                 Surface(onClick = { editing = true }, color = FreshTealSoft, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        "Πρόσθεσε το κινητό σου, για να σε βρίσκει το κατάστημα στην παράδοση →",
+                        tr("Πρόσθεσε το κινητό σου, για να σε βρίσκει το κατάστημα στην παράδοση →"),
                         modifier = Modifier.padding(10.dp),
                         color = FreshInk,
                         style = MaterialTheme.typography.bodySmall,
@@ -5060,7 +5062,7 @@ private fun ProfileTab(
                 OutlinedTextField(
                     value = fullName,
                     onValueChange = { fullName = it },
-                    label = { Text("Ονοματεπώνυμο") },
+                    label = { Text(tr("Ονοματεπώνυμο")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
@@ -5070,12 +5072,12 @@ private fun ProfileTab(
                 OutlinedTextField(
                     value = phone,
                     onValueChange = { phone = it },
-                    label = { Text("Κινητό τηλέφωνο") },
+                    label = { Text(tr("Κινητό τηλέφωνο")) },
                     placeholder = { Text("69xxxxxxxx") },
                     singleLine = true,
                     isError = phone.isNotBlank() && phone.filter { it.isDigit() }.length < 10,
                     supportingText = if (phone.isNotBlank() && phone.filter { it.isDigit() }.length < 10) {
-                        { Text("Γράψε όλο το κινητό (10 ψηφία)") }
+                        { Text(tr("Γράψε όλο το κινητό (10 ψηφία)")) }
                     } else null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     modifier = Modifier.fillMaxWidth(),
@@ -5092,7 +5094,7 @@ private fun ProfileTab(
                     colors = ButtonDefaults.buttonColors(containerColor = FreshGreen),
                 ) {
                     if (state.savingProfile) CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp))
-                    else Text("Αποθήκευση", fontWeight = FontWeight.Bold)
+                    else Text(tr("Αποθήκευση"), fontWeight = FontWeight.Bold)
                 }
             }
             Spacer(Modifier.height(14.dp))
@@ -5100,8 +5102,8 @@ private fun ProfileTab(
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth()) {
                 ProfileStat("$delivered", if (delivered == 1) "παραγγελία" else "παραγγελίες", Modifier.weight(1f))
-                ProfileStat("${state.loyalty?.points ?: 0}", "πόντοι", Modifier.weight(1f))
-                ProfileStat("${state.favoriteStoreIds.size}", "αγαπημένα", Modifier.weight(1f))
+                ProfileStat("${state.loyalty?.points ?: 0}", tr("πόντοι"), Modifier.weight(1f))
+                ProfileStat("${state.favoriteStoreIds.size}", tr("αγαπημένα"), Modifier.weight(1f))
             }
         }
 
@@ -5117,21 +5119,21 @@ private fun ProfileTab(
         }
 
         Spacer(Modifier.height(18.dp))
-        ProfileSectionTitle("Βοήθεια")
+        ProfileSectionTitle(tr("Βοήθεια"))
         ProfileGroup {
-            ProfileRow(Icons.Outlined.Headset, "Βοήθεια με παραγγελία", "Γράψε μας — σου απαντάμε εδώ, με ειδοποίηση", onOpenSupport)
+            ProfileRow(Icons.Outlined.Headset, tr("Βοήθεια με παραγγελία"), tr("Γράψε μας — σου απαντάμε εδώ, με ειδοποίηση"), onOpenSupport)
             HorizontalDivider(color = FreshDivider, modifier = Modifier.padding(start = 68.dp))
-            ProfileRow(Icons.Outlined.RateReview, "Πες μας τη γνώμη σου", "Ιδέες, προβλήματα, μαγαζιά που θες να δεις", onOpenFeedback)
+            ProfileRow(Icons.Outlined.RateReview, tr("Πες μας τη γνώμη σου"), tr("Ιδέες, προβλήματα, μαγαζιά που θες να δεις"), onOpenFeedback)
         }
 
         Spacer(Modifier.height(18.dp))
-        ProfileSectionTitle("Ο λογαριασμός μου")
+        ProfileSectionTitle(tr("Ο λογαριασμός μου"))
         ProfileGroup {
-            ProfileRow(Icons.Outlined.Receipt, "Οι παραγγελίες μου", "Ιστορικό και παρακολούθηση", onGoOrders)
+            ProfileRow(Icons.Outlined.Receipt, tr("Οι παραγγελίες μου"), tr("Ιστορικό και παρακολούθηση"), onGoOrders)
             HorizontalDivider(color = FreshDivider, modifier = Modifier.padding(start = 68.dp))
-            ProfileRow(Icons.Outlined.CreditCard, "Τρόποι πληρωμής", "Αποθηκευμένες κάρτες", onOpenPayments)
+            ProfileRow(Icons.Outlined.CreditCard, tr("Τρόποι πληρωμής"), tr("Αποθηκευμένες κάρτες"), onOpenPayments)
             HorizontalDivider(color = FreshDivider, modifier = Modifier.padding(start = 68.dp))
-            ProfileRow(Icons.Outlined.Description, "Όροι & απόρρητο", "Όροι χρήσης, απόρρητο, επιστροφές") {
+            ProfileRow(Icons.Outlined.Description, tr("Όροι & απόρρητο"), tr("Όροι χρήσης, απόρρητο, επιστροφές")) {
                 runCatching {
                     ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://fresh2go.gr/legal/terms")))
                 }
@@ -5148,11 +5150,11 @@ private fun ProfileTab(
         ) {
             Icon(Icons.Outlined.Logout, contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Αποσύνδεση", fontWeight = FontWeight.Bold)
+            Text(tr("Αποσύνδεση"), fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(6.dp))
         TextButton(onClick = { confirmDelete = true }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
-            Text("Διαγραφή λογαριασμού", color = FreshMuted)
+            Text(tr("Διαγραφή λογαριασμού"), color = FreshMuted)
         }
         Spacer(Modifier.height(8.dp))
         Text(
@@ -5242,7 +5244,7 @@ private fun PointsCard(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Πόντοι Fresh2GO", color = Color(0xFFF0C9A5), style = MaterialTheme.typography.labelMedium)
+                Text(tr("Πόντοι Fresh2GO"), color = Color(0xFFF0C9A5), style = MaterialTheme.typography.labelMedium)
                 Text(
                     "1 πόντος για κάθε €1 · $need πόντοι = €%.0f".format(euro),
                     color = Color.White,
@@ -5270,9 +5272,9 @@ private fun PointsCard(
                     }
                     Text(
                         listOfNotNull(
-                            "Για παραγγελία από €%.0f".format(loyalty.coupon_min_order ?: loyalty.redeem_min_order),
-                            exp?.let { "λήγει $it" },
-                            "δεν συνδυάζεται με άλλες προσφορές",
+                            tr("Για παραγγελία από €%.0f").format(loyalty.coupon_min_order ?: loyalty.redeem_min_order),
+                            exp?.let { trf("λήγει %s", it) },
+                            tr("δεν συνδυάζεται με άλλες προσφορές"),
                         ).joinToString(" · "),
                         color = Color(0xFFF0C9A5),
                         style = MaterialTheme.typography.labelSmall,
@@ -5283,13 +5285,13 @@ private fun PointsCard(
                             onClick = { onUse(coupon) },
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF7B955), contentColor = Color(0xFF3B1A0B)),
                             shape = RoundedCornerShape(12.dp),
-                        ) { Text("Χρήση στο καλάθι", fontWeight = FontWeight.Bold) }
+                        ) { Text(tr("Χρήση στο καλάθι"), fontWeight = FontWeight.Bold) }
                         TextButton(onClick = {
                             runCatching {
                                 val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
                                 cm.setPrimaryClip(android.content.ClipData.newPlainText("Fresh2GO", coupon))
                             }
-                        }) { Text("Αντιγραφή", color = Color.White) }
+                        }) { Text(tr("Αντιγραφή"), color = Color.White) }
                     }
                 }
             }
@@ -5336,10 +5338,10 @@ private fun StreakLoyaltyCard(state: CustomerUiState) {
     val progress = if (next > 0) (streak.toFloat() / next.toFloat()).coerceIn(0f, 1f) else 1f
     val daysToBonus = (next - streak).coerceAtLeast(0)
     val tierLabel = when (loyalty.tier) {
-        "platinum" -> "Πλατινένιο"
-        "gold" -> "Χρυσό"
-        "silver" -> "Ασημένιο"
-        else -> "Χάλκινο"
+        "platinum" -> tr("Πλατινένιο")
+        "gold" -> tr("Χρυσό")
+        "silver" -> tr("Ασημένιο")
+        else -> tr("Χάλκινο")
     }
     val tierEmoji = when (loyalty.tier) {
         "platinum" -> "💎"
@@ -5375,7 +5377,7 @@ private fun StreakLoyaltyCard(state: CustomerUiState) {
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(
-                        "Παράγγειλε κάθε μέρα, κέρδισε μπόνους",
+                        tr("Παράγγειλε κάθε μέρα, κέρδισε μπόνους"),
                         color = Color(0xFFF0C9A5),
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -5395,7 +5397,7 @@ private fun StreakLoyaltyCard(state: CustomerUiState) {
             )
             Spacer(Modifier.width(8.dp))
             Text(
-                "μέρες συνεχόμενης\nπαραγγελίας",
+                tr("μέρες συνεχόμενης\nπαραγγελίας"),
                 color = Color.White,
                 fontWeight = FontWeight.Bold,
                 style = MaterialTheme.typography.bodySmall,
@@ -5429,7 +5431,7 @@ private fun StreakLoyaltyCard(state: CustomerUiState) {
             }
             Spacer(Modifier.weight(1f))
             Text(
-                "${loyalty.points} πόντοι",
+                trf("%s πόντοι", loyalty.points),
                 color = Color.White,
                 fontWeight = FontWeight.ExtraBold,
                 style = MaterialTheme.typography.titleMedium,
@@ -5446,7 +5448,7 @@ private fun StreakLoyaltyCard(state: CustomerUiState) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    "Επόμενο ορόσημο: $nextLabel (+$nextBonus)",
+                    trf("Επόμενο ορόσημο: %s (+%s)", nextLabel, nextBonus),
                     color = Color(0xFFF0C9A5),
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold,
@@ -5471,9 +5473,9 @@ private fun StreakLoyaltyCard(state: CustomerUiState) {
             Spacer(Modifier.height(6.dp))
             Text(
                 if (daysToBonus > 0)
-                    "$daysToBonus μέρες ακόμα για μπόνους $nextBonus πόντων!"
+                    trf("%s μέρες ακόμα για μπόνους %s πόντων!", daysToBonus, nextBonus)
                 else
-                    "🎉 Μόλις έφτασες το ορόσημο $nextLabel!",
+                    trf("🎉 Μόλις έφτασες το ορόσημο %s!", nextLabel),
                 color = Color(0xFFF0C9A5),
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -5483,7 +5485,7 @@ private fun StreakLoyaltyCard(state: CustomerUiState) {
         HorizontalDivider(color = Color(0xFF7C2D12))
         Spacer(Modifier.height(8.dp))
         Text(
-            "Ρεκόρ: $bestStreak μέρες · Χάσε μία μέρα και η σειρά μηδενίζεται.",
+            trf("Ρεκόρ: %s μέρες · Χάσε μία μέρα και η σειρά μηδενίζεται.", bestStreak),
             color = Color(0xFFD9B493),
             style = MaterialTheme.typography.bodySmall,
         )
@@ -5550,7 +5552,7 @@ private fun ModifierPickerDialog(
                 if (isOffer) {
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Διάλεξε πίτσα για κάθε θέση ($filledRequired/${requiredGroups.size}). Κάνε scroll για τις επόμενες.",
+                        trf("Διάλεξε πίτσα για κάθε θέση (%s/%s). Κάνε scroll για τις επόμενες.", filledRequired, requiredGroups.size),
                         style = MaterialTheme.typography.bodySmall,
                         color = FreshMuted,
                     )
@@ -5619,15 +5621,15 @@ private fun ModifierPickerDialog(
             ) {
                 Text(
                     when {
-                        needsIngredient -> "Διάλεξε τουλάχιστον 1 υλικό"
-                        missing -> "Συμπλήρωσε τις υποχρεωτικές επιλογές"
-                        else -> "Προσθήκη"
+                        needsIngredient -> tr("Διάλεξε τουλάχιστον 1 υλικό")
+                        missing -> tr("Συμπλήρωσε τις υποχρεωτικές επιλογές")
+                        else -> tr("Προσθήκη")
                     },
                 )
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Άκυρο") }
+            TextButton(onClick = onDismiss) { Text(tr("Άκυρο")) }
         },
     )
 }
@@ -5637,7 +5639,7 @@ private fun ReviewStarsRow(onSubmit: (Int, String) -> Unit) {
     var rating by remember { mutableIntStateOf(0) }
     var comment by remember { mutableStateOf("") }
     Column(Modifier.fillMaxWidth()) {
-        Text("Βαθμολόγησε", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
+        Text(tr("Βαθμολόγησε"), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             (1..5).forEach { star ->
                 Icon(
@@ -5654,7 +5656,7 @@ private fun ReviewStarsRow(onSubmit: (Int, String) -> Unit) {
             OutlinedTextField(
                 value = comment,
                 onValueChange = { if (it.length <= 200) comment = it },
-                placeholder = { Text("Σχόλιο (προαιρετικό)") },
+                placeholder = { Text(tr("Σχόλιο (προαιρετικό)")) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
             )
@@ -5663,7 +5665,7 @@ private fun ReviewStarsRow(onSubmit: (Int, String) -> Unit) {
                 colors = ButtonDefaults.buttonColors(containerColor = FreshGreen),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Υποβολή") }
+            ) { Text(tr("Υποβολή")) }
         }
     }
 }
@@ -5710,7 +5712,7 @@ internal fun StoreInfoSheet(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (section != "menu") {
                         IconButton(onClick = { section = "menu" }) {
-                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Πίσω")
+                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = tr("Πίσω"))
                         }
                     }
                     Text(
@@ -5719,29 +5721,29 @@ internal fun StoreInfoSheet(
                         style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.weight(1f),
                     )
-                    IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, contentDescription = "Κλείσιμο") }
+                    IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, contentDescription = tr("Κλείσιμο")) }
                 }
                 if (section == "menu") {
-                    StoreMoreRow(Icons.Outlined.Star, "Αξιολογήσεις", if (count > 0) "%.1f · %d".format(avg, count) else "Δεν υπάρχουν ακόμα") { section = "reviews" }
-                    StoreMoreRow(Icons.Outlined.Storefront, "Πληροφορίες καταστήματος", store.address ?: "Διεύθυνση, ωράριο, ελάχιστη") { section = "info" }
-                    StoreMoreRow(Icons.Outlined.LocationOn, "Κοινοποίηση καταστήματος", "Στείλε το κατάστημα") {
+                    StoreMoreRow(Icons.Outlined.Star, tr("Αξιολογήσεις"), if (count > 0) "%.1f · %d".format(avg, count) else tr("Δεν υπάρχουν ακόμα")) { section = "reviews" }
+                    StoreMoreRow(Icons.Outlined.Storefront, tr("Πληροφορίες καταστήματος"), store.address ?: tr("Διεύθυνση, ωράριο, ελάχιστη")) { section = "info" }
+                    StoreMoreRow(Icons.Outlined.LocationOn, tr("Κοινοποίηση καταστήματος"), tr("Στείλε το κατάστημα")) {
                         val share = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                             type = "text/plain"
                             putExtra(android.content.Intent.EXTRA_TEXT, "${store.name ?: "Κατάστημα"} · Fresh2GO\n${store.address ?: ""}")
                         }
-                        context.startActivity(android.content.Intent.createChooser(share, "Κοινοποίηση"))
+                        context.startActivity(android.content.Intent.createChooser(share, tr("Κοινοποίηση")))
                     }
                 } else if (section == "reviews") {
-                    Text(if (count > 0) "%.1f / 5 από %d αξιολογήσεις".format(avg, count) else "Δεν υπάρχουν αξιολογήσεις ακόμα", fontWeight = FontWeight.SemiBold)
+                    Text(if (count > 0) tr("%.1f / 5 από %d αξιολογήσεις").format(avg, count) else tr("Δεν υπάρχουν αξιολογήσεις ακόμα"), fontWeight = FontWeight.SemiBold)
                 } else {
-                    InfoLine("Διεύθυνση", store.address ?: "—")
-                    InfoLine("Ελάχιστη παραγγελία", "€%.0f".format(min))
+                    InfoLine(tr("Διεύθυνση"), store.address ?: "—")
+                    InfoLine(tr("Ελάχιστη παραγγελία"), "€%.0f".format(min))
                     InfoLine("Παράδοση", if (store.covers_delivery_fee == true) "Δωρεάν παράδοση" else storeFulfilmentLabel(store))
-                    InfoLine("Κατάσταση", if (isStoreOpenNow(store)) "Ανοιχτό" else (nextOpenHint(store)?.let { "Κλειστό · $it" } ?: "Κλειστό"))
+                    InfoLine(tr("Κατάσταση"), if (isStoreOpenNow(store)) tr("Ανοιχτό") else (nextOpenHint(store)?.let { trf("Κλειστό · %s", it) } ?: tr("Κλειστό")))
                     Spacer(Modifier.height(12.dp))
-                    Text("Ωράριο", fontWeight = FontWeight.Bold)
+                    Text(tr("Ωράριο"), fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(6.dp))
-                    if (hours.isEmpty()) Text("Δεν έχει οριστεί ωράριο", color = FreshMuted)
+                    if (hours.isEmpty()) Text(tr("Δεν έχει οριστεί ωράριο"), color = FreshMuted)
                     else hours.forEach { (day, value) ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(day)
@@ -5782,19 +5784,19 @@ private fun InfoLine(label: String, value: String) {
 private fun storeHoursLines(raw: kotlinx.serialization.json.JsonElement?): List<Pair<String, String>> {
     val obj = raw?.let { runCatching { it.jsonObject }.getOrNull() } ?: return emptyList()
     val days = listOf(
-        "mon" to "Δευτέρα",
-        "tue" to "Τρίτη",
-        "wed" to "Τετάρτη",
-        "thu" to "Πέμπτη",
-        "fri" to "Παρασκευή",
-        "sat" to "Σάββατο",
-        "sun" to "Κυριακή",
+        "mon" to tr("Δευτέρα"),
+        "tue" to tr("Τρίτη"),
+        "wed" to tr("Τετάρτη"),
+        "thu" to tr("Πέμπτη"),
+        "fri" to tr("Παρασκευή"),
+        "sat" to tr("Σάββατο"),
+        "sun" to tr("Κυριακή"),
     )
     return days.mapNotNull { (key, label) ->
         val day = obj[key]?.let { runCatching { it.jsonObject }.getOrNull() } ?: return@mapNotNull null
         val enabled = day["enabled"]?.let { runCatching { it.jsonPrimitive.content }.getOrNull() } != "false"
         val open = day["open"]?.let { runCatching { it.jsonPrimitive.content }.getOrNull() }.orEmpty()
         val close = day["close"]?.let { runCatching { it.jsonPrimitive.content }.getOrNull() }.orEmpty()
-        label to if (!enabled || open.isBlank()) "Κλειστά" else "$open–$close"
+        label to if (!enabled || open.isBlank()) tr("Κλειστά") else "$open–$close"
     }
 }

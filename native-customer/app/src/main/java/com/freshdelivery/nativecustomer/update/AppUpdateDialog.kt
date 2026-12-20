@@ -1,5 +1,7 @@
 package com.freshdelivery.nativecustomer.update
 
+import com.freshdelivery.nativecustomer.i18n.tr
+import com.freshdelivery.nativecustomer.i18n.trf
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -32,17 +34,17 @@ fun AppUpdateDialog(
     val canDismiss = !forced && (state is UpdateUiState.Available || state is UpdateUiState.Failed)
     AlertDialog(
         onDismissRequest = { if (canDismiss) onDismiss() },
-        title = { Text(if (forced) "Απαιτείται ενημέρωση" else "Διαθέσιμη νέα έκδοση") },
+        title = { Text(if (forced) tr("Απαιτείται ενημέρωση") else tr("Διαθέσιμη νέα έκδοση")) },
         text = {
             Column {
                 when (state) {
                     is UpdateUiState.Available ->
                         Text(if (state.info.forced)
-                            "Η έκδοσή σου είναι πολύ παλιά. Ενημέρωσε την εφαρμογή για να συνεχίσεις."
+                            tr("Η έκδοσή σου είναι πολύ παλιά. Ενημέρωσε την εφαρμογή για να συνεχίσεις.")
                         else
-                            "Η έκδοση ${state.info.version} είναι έτοιμη για λήψη.")
+                            trf("Η έκδοση %s είναι έτοιμη για λήψη.", state.info.version))
                     is UpdateUiState.Downloading -> {
-                        Text("Λήψη νέας έκδοσης…")
+                        Text(tr("Λήψη νέας έκδοσης…"))
                         Spacer(modifier = Modifier.height(12.dp))
                         val progress = state.progress
                         if (progress != null) {
@@ -51,19 +53,19 @@ fun AppUpdateDialog(
                             LinearProgressIndicator()
                         }
                     }
-                    is UpdateUiState.Failed -> Text("Αποτυχία: ${state.message}")
-                    else -> Text("Άνοιγμα εγκατάστασης…")
+                    is UpdateUiState.Failed -> Text(trf("Αποτυχία: %s", state.message))
+                    else -> Text(tr("Άνοιγμα εγκατάστασης…"))
                 }
             }
         },
         confirmButton = {
             if (state is UpdateUiState.Available || state is UpdateUiState.Failed) {
-                if (playStoreOnly) { TextButton(onClick = onOpenPlayStore) { Text("Ενημέρωση στο Play Store") } } else { TextButton(onClick = onDownload) { Text("Λήψη & εγκατάσταση") } }
+                if (playStoreOnly) { TextButton(onClick = onOpenPlayStore) { Text(tr("Ενημέρωση στο Play Store")) } } else { TextButton(onClick = onDownload) { Text(tr("Λήψη & εγκατάσταση")) } }
             }
         },
         dismissButton = {
             if (canDismiss) {
-                TextButton(onClick = onDismiss) { Text("Αργότερα") }
+                TextButton(onClick = onDismiss) { Text(tr("Αργότερα")) }
             }
         },
     )

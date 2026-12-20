@@ -1,5 +1,7 @@
 package com.freshdelivery.nativecustomer.ui
 
+import com.freshdelivery.nativecustomer.i18n.tr
+import com.freshdelivery.nativecustomer.i18n.trf
 import com.freshdelivery.nativecustomer.ui.theme.FreshPlaceholder
 import com.freshdelivery.nativecustomer.ui.theme.FreshSurface
 import androidx.compose.foundation.background
@@ -70,7 +72,7 @@ internal fun FreshMenuRow(item: MenuItemRow, highlightOffer: Boolean = false, hi
                     modifier = Modifier.padding(bottom = 6.dp),
                 ) {
                     Text(
-                        "Προσφορά",
+                        tr("Προσφορά"),
                         color = FreshGreenDark,
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.labelSmall,
@@ -89,7 +91,7 @@ internal fun FreshMenuRow(item: MenuItemRow, highlightOffer: Boolean = false, hi
                 if (!available) {
                     Surface(color = FreshChip, shape = RoundedCornerShape(8.dp)) {
                         Text(
-                            "Μη διαθέσιμο",
+                            tr("Μη διαθέσιμο"),
                             color = FreshMuted,
                             fontWeight = FontWeight.SemiBold,
                             style = MaterialTheme.typography.labelSmall,

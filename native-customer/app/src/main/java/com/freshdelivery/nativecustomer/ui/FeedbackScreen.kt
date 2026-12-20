@@ -1,5 +1,7 @@
 package com.freshdelivery.nativecustomer.ui
 
+import com.freshdelivery.nativecustomer.i18n.tr
+import com.freshdelivery.nativecustomer.i18n.trf
 import com.freshdelivery.nativecustomer.ui.theme.FreshSurface
 import com.freshdelivery.nativecustomer.ui.theme.FreshSand
 import androidx.compose.foundation.background
@@ -56,11 +58,11 @@ import com.freshdelivery.nativecustomer.ui.theme.FreshInk
 import com.freshdelivery.nativecustomer.ui.theme.FreshMuted
 
 private val FEEDBACK_KINDS = listOf(
-    "idea" to "💡 Ιδέα",
-    "problem" to "🐞 Κάτι δεν δουλεύει",
-    "praise" to "❤️ Μου αρέσει",
-    "store" to "🏪 Πρότεινε κατάστημα",
-    "other" to "Άλλο",
+    "idea" to tr("💡 Ιδέα"),
+    "problem" to tr("🐞 Κάτι δεν δουλεύει"),
+    "praise" to tr("❤️ Μου αρέσει"),
+    "store" to tr("🏪 Πρότεινε κατάστημα"),
+    "other" to tr("Άλλο"),
 )
 
 /** "Πες μας τη γνώμη σου": stars + kind + text. Separate from support (no reply expected). */
@@ -85,11 +87,11 @@ fun FeedbackScreen(
     ) {
         Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Πίσω", tint = FreshInk)
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = tr("Πίσω"), tint = FreshInk)
             }
             Column(Modifier.weight(1f)) {
-                Text("Πες μας τη γνώμη σου", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text("Τη διαβάζουμε όλη — μας βοηθά να γίνουμε καλύτεροι", style = MaterialTheme.typography.bodySmall, color = FreshMuted)
+                Text(tr("Πες μας τη γνώμη σου"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(tr("Τη διαβάζουμε όλη — μας βοηθά να γίνουμε καλύτεροι"), style = MaterialTheme.typography.bodySmall, color = FreshMuted)
             }
         }
 
@@ -103,10 +105,10 @@ fun FeedbackScreen(
                     Text("✓", color = FreshGreenDark, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.height(12.dp))
-                Text("Ευχαριστούμε!", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, color = FreshInk)
+                Text(tr("Ευχαριστούμε!"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, color = FreshInk)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Λάβαμε τη γνώμη σου. Αν χρειάζεσαι βοήθεια με κάποια παραγγελία, γράψε μας από τη Βοήθεια.",
+                    tr("Λάβαμε τη γνώμη σου. Αν χρειάζεσαι βοήθεια με κάποια παραγγελία, γράψε μας από τη Βοήθεια."),
                     color = FreshMuted,
                     textAlign = TextAlign.Center,
                 )
@@ -116,14 +118,14 @@ fun FeedbackScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = FreshGreen),
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth().height(52.dp),
-                ) { Text("Τέλος", fontWeight = FontWeight.Bold) }
+                ) { Text(tr("Τέλος"), fontWeight = FontWeight.Bold) }
             }
             return@Column
         }
 
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Spacer(Modifier.height(8.dp))
-            Text("Πώς σου φαίνεται το Fresh2GO;", fontWeight = FontWeight.Bold, color = FreshInk)
+            Text(tr("Πώς σου φαίνεται το Fresh2GO;"), fontWeight = FontWeight.Bold, color = FreshInk)
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 (1..5).forEach { n ->
@@ -138,12 +140,12 @@ fun FeedbackScreen(
             }
             Text(
                 when (rating) {
-                    1 -> "Πολύ κακή εμπειρία"
-                    2 -> "Κακή"
-                    3 -> "Μέτρια"
-                    4 -> "Καλή"
-                    5 -> "Τέλεια!"
-                    else -> "Πάτα ένα αστέρι"
+                    1 -> tr("Πολύ κακή εμπειρία")
+                    2 -> tr("Κακή")
+                    3 -> tr("Μέτρια")
+                    4 -> tr("Καλή")
+                    5 -> tr("Τέλεια!")
+                    else -> tr("Πάτα ένα αστέρι")
                 },
                 color = FreshMuted,
                 style = MaterialTheme.typography.bodySmall,
@@ -152,7 +154,7 @@ fun FeedbackScreen(
             )
 
             Spacer(Modifier.height(18.dp))
-            Text("Τι θέλεις να μας πεις;", fontWeight = FontWeight.Bold, color = FreshInk)
+            Text(tr("Τι θέλεις να μας πεις;"), fontWeight = FontWeight.Bold, color = FreshInk)
             Spacer(Modifier.height(8.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FEEDBACK_KINDS.forEach { (key, label) ->
@@ -180,9 +182,9 @@ fun FeedbackScreen(
                 placeholder = {
                     Text(
                         when (kind) {
-                            "store" -> "Ποιο μαγαζί θα ήθελες να δεις στο Fresh2GO;"
-                            "problem" -> "Τι έγινε και πού; Π.χ. «στο καλάθι δεν αλλάζει η ποσότητα»"
-                            else -> "Γράψε ελεύθερα…"
+                            "store" -> tr("Ποιο μαγαζί θα ήθελες να δεις στο Fresh2GO;")
+                            "problem" -> tr("Τι έγινε και πού; Π.χ. «στο καλάθι δεν αλλάζει η ποσότητα»")
+                            else -> tr("Γράψε ελεύθερα…")
                         },
                     )
                 },
@@ -199,7 +201,7 @@ fun FeedbackScreen(
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                "Για πρόβλημα με παραγγελία που θέλει απάντηση, χρησιμοποίησε τη Βοήθεια — εκεί σου απαντάμε.",
+                tr("Για πρόβλημα με παραγγελία που θέλει απάντηση, χρησιμοποίησε τη Βοήθεια — εκεί σου απαντάμε."),
                 color = FreshMuted,
                 style = MaterialTheme.typography.labelSmall,
             )
@@ -214,10 +216,10 @@ fun FeedbackScreen(
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
             if (state.feedbackSending) CircularProgressIndicator(color = Color.White, modifier = Modifier.size(22.dp))
-            else Text("Αποστολή", fontWeight = FontWeight.Bold)
+            else Text(tr("Αποστολή"), fontWeight = FontWeight.Bold)
         }
         TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
-            Text("Άκυρο", color = FreshMuted)
+            Text(tr("Άκυρο"), color = FreshMuted)
         }
         Spacer(Modifier.width(1.dp))
     }

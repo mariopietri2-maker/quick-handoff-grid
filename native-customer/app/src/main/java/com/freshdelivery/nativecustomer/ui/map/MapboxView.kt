@@ -1,5 +1,7 @@
 package com.freshdelivery.nativecustomer.ui.map
 
+import com.freshdelivery.nativecustomer.i18n.tr
+import com.freshdelivery.nativecustomer.i18n.trf
 import com.freshdelivery.nativecustomer.ui.theme.FreshMist
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -53,7 +55,7 @@ fun MapboxView(
     Box(modifier.background(FreshMist)) {
         SubcomposeAsyncImage(
             model = url,
-            contentDescription = "Χάρτης παραγγελίας",
+            contentDescription = tr("Χάρτης παραγγελίας"),
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop,
             loading = {

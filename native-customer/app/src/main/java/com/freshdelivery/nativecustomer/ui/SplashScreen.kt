@@ -1,5 +1,7 @@
 package com.freshdelivery.nativecustomer.ui
 
+import com.freshdelivery.nativecustomer.i18n.tr
+import com.freshdelivery.nativecustomer.i18n.trf
 import com.freshdelivery.nativecustomer.ui.theme.FreshSurface
 import com.freshdelivery.nativecustomer.ui.theme.FreshInk
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -51,7 +53,7 @@ import kotlin.math.sin
 @Composable
 fun SplashScreen(
     appName: String = "Fresh2GO",
-    tagline: String = "Φρέσκο φαγητό. Γρήγορη παράδοση.",
+    tagline: String = tr("Φρέσκο φαγητό. Γρήγορη παράδοση."),
 ) {
     val infinite = rememberInfiniteTransition(label = "splash")
 

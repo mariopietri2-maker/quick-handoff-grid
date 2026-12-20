@@ -1,5 +1,7 @@
 package com.freshdelivery.nativecustomer.ui
 
+import com.freshdelivery.nativecustomer.i18n.tr
+import com.freshdelivery.nativecustomer.i18n.trf
 import com.freshdelivery.nativecustomer.ui.theme.FreshSurface
 import com.freshdelivery.nativecustomer.ui.theme.FreshChip
 import com.freshdelivery.nativecustomer.BuildConfig
@@ -84,8 +86,8 @@ fun LoginScreen(
     onLogin: (String, String) -> Unit,
     onSignUp: (String, String, String, String) -> Unit = { _, _, _, _ -> },
     onGoogleSignIn: () -> Unit = {},
-    onRequestReset: (String, (String?, String?) -> Unit) -> Unit = { _, cb -> cb(null, "Μη διαθέσιμο") },
-    onConfirmReset: (String, String, String, (String?) -> Unit) -> Unit = { _, _, _, cb -> cb("Μη διαθέσιμο") },
+    onRequestReset: (String, (String?, String?) -> Unit) -> Unit = { _, cb -> cb(null, tr("Μη διαθέσιμο")) },
+    onConfirmReset: (String, String, String, (String?) -> Unit) -> Unit = { _, _, _, cb -> cb(tr("Μη διαθέσιμο")) },
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -120,12 +122,12 @@ fun LoginScreen(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     } else {
-                        Text("Στείλαμε 6ψήφιο κωδικό στο $resetEmail", style = MaterialTheme.typography.bodySmall)
+                        Text(trf("Στείλαμε 6ψήφιο κωδικό στο %s", resetEmail), style = MaterialTheme.typography.bodySmall)
                         Spacer(Modifier.height(8.dp))
                         OutlinedTextField(
                             value = resetOtp,
                             onValueChange = { resetOtp = it.filter { ch -> ch.isDigit() }.take(6) },
-                            label = { Text("Κωδικός") },
+                            label = { Text(tr("Κωδικός")) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.fillMaxWidth(),
@@ -134,7 +136,7 @@ fun LoginScreen(
                         OutlinedTextField(
                             value = resetPass,
                             onValueChange = { resetPass = it },
-                            label = { Text("Νέος κωδικός") },
+                            label = { Text(tr("Νέος κωδικός")) },
                             singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
                             modifier = Modifier.fillMaxWidth(),
@@ -162,7 +164,7 @@ fun LoginScreen(
                             }
                         } else {
                             if (resetOtp.length != 6) { resetMsg = "Βάλε τον 6ψήφιο κωδικό"; return@TextButton }
-                            if (resetPass.length < 6) { resetMsg = "Ο κωδικός χρειάζεται 6+ χαρακτήρες"; return@TextButton }
+                            if (resetPass.length < 6) { resetMsg = tr("Ο κωδικός χρειάζεται 6+ χαρακτήρες"); return@TextButton }
                             resetBusy = true
                             onConfirmReset(resetEmail.trim().lowercase(), resetOtp, resetPass) { err ->
                                 resetBusy = false
@@ -174,7 +176,7 @@ fun LoginScreen(
                 ) { Text(if (resetBusy) "..." else if (forgotStep == 0) "Αποστολή" else "Αλλαγή") }
             },
             dismissButton = {
-                TextButton(onClick = { showForgot = false; forgotStep = 0; resetMsg = null }) { Text("Άκυρο") }
+                TextButton(onClick = { showForgot = false; forgotStep = 0; resetMsg = null }) { Text(tr("Άκυρο")) }
             },
         )
     }
@@ -236,7 +238,7 @@ fun LoginScreen(
             fontWeight = FontWeight.Bold,
         )
         Text(
-            if (signupMode) "Δημιούργησε λογαριασμό Fresh2GO" else "Fresh2GO — Γρήγορη παράδοση",
+            if (signupMode) tr("Δημιούργησε λογαριασμό Fresh2GO") else tr("Fresh2GO — Γρήγορη παράδοση"),
             color = FreshMuted,
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -245,7 +247,7 @@ fun LoginScreen(
             OutlinedTextField(
                 value = fullName,
                 onValueChange = { fullName = it },
-                label = { Text("Ονοματεπώνυμο *") },
+                label = { Text(tr("Ονοματεπώνυμο *")) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
@@ -255,7 +257,7 @@ fun LoginScreen(
             OutlinedTextField(
                 value = phone,
                 onValueChange = { phone = it },
-                label = { Text("Κινητό *") },
+                label = { Text(tr("Κινητό *")) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 modifier = Modifier.fillMaxWidth(),
@@ -278,7 +280,7 @@ fun LoginScreen(
         OutlinedTextField(
             value = password,
             onValueChange = { password = it },
-            label = { Text("Κωδικός") },
+            label = { Text(tr("Κωδικός")) },
             singleLine = true,
             trailingIcon = {
                 IconButton(onClick = { showPassword = !showPassword }) {
@@ -311,13 +313,13 @@ fun LoginScreen(
                 )
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    "Να με θυμάσαι",
+                    tr("Να με θυμάσαι"),
                     color = FreshInk,
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
             TextButton(onClick = { showForgot = true }) {
-                Text("Ξέχασες τον κωδικό;", color = FreshGreenDark, style = MaterialTheme.typography.labelLarge)
+                Text(tr("Ξέχασες τον κωδικό;"), color = FreshGreenDark, style = MaterialTheme.typography.labelLarge)
             }
         }
         if (!error.isNullOrBlank()) {
@@ -341,13 +343,13 @@ fun LoginScreen(
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Checkbox(checked = acceptTerms, onCheckedChange = { acceptTerms = it }, colors = CheckboxDefaults.colors(checkedColor = FreshGreen, checkmarkColor = Color.White))
-                Text(text = "Αποδέχομαι τους ", color = FreshInk, style = MaterialTheme.typography.bodySmall)
-                Text(text = "Όρους Χρήσης", color = FreshGreenDark, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://fresh2go.gr/legal/terms"))) })
+                Text(text = tr("Αποδέχομαι τους "), color = FreshInk, style = MaterialTheme.typography.bodySmall)
+                Text(text = tr("Όρους Χρήσης"), color = FreshGreenDark, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://fresh2go.gr/legal/terms"))) })
             }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Checkbox(checked = acceptPrivacy, onCheckedChange = { acceptPrivacy = it }, colors = CheckboxDefaults.colors(checkedColor = FreshGreen, checkmarkColor = Color.White))
-                Text(text = "Αποδέχομαι την ", color = FreshInk, style = MaterialTheme.typography.bodySmall)
-                Text(text = "Πολιτική Απορρήτου", color = FreshGreenDark, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://fresh2go.gr/legal/privacy"))) })
+                Text(text = tr("Αποδέχομαι την "), color = FreshInk, style = MaterialTheme.typography.bodySmall)
+                Text(text = tr("Πολιτική Απορρήτου"), color = FreshGreenDark, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://fresh2go.gr/legal/privacy"))) })
             }
         }
 
@@ -385,14 +387,14 @@ fun LoginScreen(
         ) {
             if (busy) CircularProgressIndicator(color = Color.White, modifier = Modifier.size(22.dp))
             else Text(
-                if (signupMode) "Δημιουργία λογαριασμού" else "Σύνδεση",
+                if (signupMode) tr("Δημιουργία λογαριασμού") else tr("Σύνδεση"),
                 fontWeight = FontWeight.Bold,
             )
         }
         TextButton(onClick = { onToggleSignup(!signupMode) }) {
             Text(
-                if (signupMode) "Έχεις λογαριασμό; Σύνδεση"
-                else "Νέος χρήστης; Δημιουργία λογαριασμού",
+                if (signupMode) tr("Έχεις λογαριασμό; Σύνδεση")
+                else tr("Νέος χρήστης; Δημιουργία λογαριασμού"),
                 color = FreshGreenDark,
                 fontWeight = FontWeight.SemiBold,
             )
