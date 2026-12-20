@@ -664,11 +664,21 @@ class CustomerRepository(
         val percentOff: Double,
         val freeDelivery: Boolean,
         val label: String,
+        /** Fixed euro discount (e.g. €3 points code). */
+        val fixedOff: Double = 0.0,
+        val minOrder: Double = 0.0,
     )
+
+    /** 100 points → one personal €3 code. Returns the code. */
+    suspend fun redeemPointsCoupon(): String {
+        val resp = client.postgrest.rpc("redeem_points_coupon")
+        val obj = resp.decodeAs<kotlinx.serialization.json.JsonObject>()
+        return obj["code"]?.jsonPrimitive?.contentOrNull ?: error("Δεν δημιουργήθηκε κουπόνι")
+    }
 
     suspend fun lookupPromoCode(code: String): PromoLookup? {
         val rows = client.from("promo_codes")
-            .select(Columns.list("code", "discount_type", "discount_value", "free_delivery", "is_active")) {
+            .select(Columns.list("code", "discount_type", "discount_value", "free_delivery", "is_active", "min_order_amount")) {
                 filter {
                     eq("is_active", true)
                 }
@@ -683,13 +693,17 @@ class CustomerRepository(
             type == "fixed" -> 0.0
             else -> if (!free && value > 0 && value <= 100) value else 0.0
         }
+        val fixed = if (type == "fixed") value else 0.0
         val label = buildString {
             append("Εφαρμόστηκε ")
             append(row.code)
             if (pct > 0) append(" · −${pct.toInt()}%")
+            if (fixed > 0) append(" · −€%.2f".format(fixed))
             if (free) append(" · δωρεάν παράδοση")
+            val min = row.min_order_amount ?: 0.0
+            if (min > 0) append(" · από €%.0f".format(min))
         }
-        return PromoLookup(code = row.code, percentOff = pct, freeDelivery = free, label = label)
+        return PromoLookup(code = row.code, percentOff = pct, freeDelivery = free, label = label, fixedOff = fixed, minOrder = row.min_order_amount ?: 0.0)
     }
 
     /** Best-effort product analytics — never throws to callers. */

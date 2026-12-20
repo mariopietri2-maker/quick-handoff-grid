@@ -276,6 +276,8 @@ class MainActivity : ComponentActivity() {
                             onCloseSupport = vm::closeSupport,
                             onSelectSupportTopic = vm::selectSupportTopic,
                             onSelectSupportOrder = vm::setSupportOrder,
+                            onRedeemPoints = vm::redeemPoints,
+                            onUsePointsCoupon = { vm.usePointsCoupon(it) },
                             onHelpWithOrder = vm::openSupportForOrder,
                             onOpenFeedback = vm::openFeedback,
                             onCloseFeedback = vm::closeFeedback,

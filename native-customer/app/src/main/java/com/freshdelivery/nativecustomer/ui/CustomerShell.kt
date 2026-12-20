@@ -256,6 +256,8 @@ fun CustomerShell(
     onOpenPayments: () -> Unit = {},
     onClosePayments: () -> Unit = {},
     onSelectSupportOrder: (String?) -> Unit = {},
+    onRedeemPoints: () -> Unit = {},
+    onUsePointsCoupon: (String) -> Unit = {},
     onHelpWithOrder: (String) -> Unit = {},
     onOpenFeedback: () -> Unit = {},
     onCloseFeedback: () -> Unit = {},
@@ -580,7 +582,7 @@ fun CustomerShell(
                     onLoadItems = onLoadTrackingItems,
                     onHelp = onHelpWithOrder,
                 )
-                CustomerTab.Profile -> ProfileTab(state, onSaveProfile, onSignOut, onOpenSupport, onOpenPayments = onOpenPayments, onBackToHome = { onTab(CustomerTab.Home) }, onDeleteAccount = onDeleteAccount, onOpenFeedback = onOpenFeedback, onGoOrders = { onTab(CustomerTab.Orders) })
+                CustomerTab.Profile -> ProfileTab(state, onSaveProfile, onSignOut, onOpenSupport, onOpenPayments = onOpenPayments, onBackToHome = { onTab(CustomerTab.Home) }, onDeleteAccount = onDeleteAccount, onOpenFeedback = onOpenFeedback, onGoOrders = { onTab(CustomerTab.Orders) }, onRedeemPoints = onRedeemPoints, onUsePointsCoupon = onUsePointsCoupon)
             }
         }
     }
@@ -2752,6 +2754,24 @@ private fun CartCheckoutScreen(
             item {
                 Text("Κωδικός κουπονιού", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(8.dp))
+                val pointsCode = state.loyalty?.coupon_code
+                if (pointsCode != null && state.promoCodeApplied == null) {
+                    Surface(
+                        onClick = { onPromoCodeInput(pointsCode); onApplyPromoCode() },
+                        color = Color(0xFFFFF3E0),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    ) {
+                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("🎁", fontSize = 20.sp)
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("Έχεις κουπόνι πόντων −€%.0f".format(state.loyalty?.coupon_euro ?: 3.0), fontWeight = FontWeight.Bold, color = FreshInk)
+                                Text("Για παραγγελία από €%.0f · πάτα για χρήση".format(state.loyalty?.coupon_min_order ?: 10.0), color = FreshMuted, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = state.promoCodeInput,
@@ -4890,6 +4910,8 @@ private fun ProfileTab(
     onDeleteAccount: () -> Unit = {},
     onOpenFeedback: () -> Unit = {},
     onGoOrders: () -> Unit = {},
+    onRedeemPoints: () -> Unit = {},
+    onUsePointsCoupon: (String) -> Unit = {},
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
@@ -5041,9 +5063,9 @@ private fun ProfileTab(
             }
         }
 
-        if (state.loyalty != null) {
+        if (state.loyalty != null && state.loyalty!!.enabled) {
             Spacer(Modifier.height(14.dp))
-            PointsCard(state.loyalty!!)
+            PointsCard(state.loyalty!!, redeeming = state.redeemingPoints, onRedeem = onRedeemPoints, onUse = onUsePointsCoupon)
         }
 
         Spacer(Modifier.height(18.dp))
@@ -5149,24 +5171,19 @@ private fun ProfileRow(
     }
 }
 
-/** Points + tier, without the daily-streak pressure. */
+/** Points → €3 codes. 1 point per €1 of food; 100 points = €3. */
 @Composable
-private fun PointsCard(loyalty: com.freshdelivery.nativecustomer.data.LoyaltyStatus) {
-    val (tierLabel, tierEmoji) = when (loyalty.tier) {
-        "platinum" -> "Πλατινένιο" to "💎"
-        "gold" -> "Χρυσό" to "🥇"
-        "silver" -> "Ασημένιο" to "🥈"
-        else -> "Χάλκινο" to "🥉"
-    }
-    // Default tier thresholds (lifetime points): silver 200, gold 500, platinum 1000.
-    val (nextLabel, nextAt) = when (loyalty.tier) {
-        "platinum" -> null to 0L
-        "gold" -> "Πλατινένιο" to 1000L
-        "silver" -> "Χρυσό" to 500L
-        else -> "Ασημένιο" to 200L
-    }
-    val life = loyalty.lifetime_points
-    val progress = if (nextAt > 0) (life.toFloat() / nextAt).coerceIn(0f, 1f) else 1f
+private fun PointsCard(
+    loyalty: com.freshdelivery.nativecustomer.data.LoyaltyStatus,
+    redeeming: Boolean,
+    onRedeem: () -> Unit,
+    onUse: (String) -> Unit,
+) {
+    val need = loyalty.redeem_points.coerceAtLeast(1)
+    val euro = loyalty.redeem_euro
+    val pts = loyalty.points
+    val progress = (pts.toFloat() / need).coerceIn(0f, 1f)
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     Column(
         Modifier
             .fillMaxWidth()
@@ -5176,25 +5193,82 @@ private fun PointsCard(loyalty: com.freshdelivery.nativecustomer.data.LoyaltySta
             .padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(tierEmoji, fontSize = 26.sp)
-            Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text("Πόντοι Fresh2GO", color = Color(0xFFF0C9A5), style = MaterialTheme.typography.labelMedium)
-                Text("Επίπεδο $tierLabel", color = Color.White, fontWeight = FontWeight.Bold)
+                Text(
+                    "1 πόντος για κάθε €1 · $need πόντοι = €%.0f".format(euro),
+                    color = Color.White,
+                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
-            Text("${loyalty.points}", color = Color(0xFFF7B955), fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.headlineSmall)
+            Text("$pts", color = Color(0xFFF7B955), fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.headlineMedium)
         }
-        Spacer(Modifier.height(12.dp))
-        Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.15f))) {
-            Box(Modifier.fillMaxWidth(progress).height(8.dp).clip(RoundedCornerShape(99.dp)).background(Color(0xFFF7B955)))
+
+        val coupon = loyalty.coupon_code
+        if (coupon != null) {
+            Spacer(Modifier.height(12.dp))
+            Surface(color = Color.White.copy(alpha = 0.12f), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(coupon, color = Color.White, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
+                        Text("−€%.0f".format(loyalty.coupon_euro ?: euro), color = Color(0xFFF7B955), fontWeight = FontWeight.ExtraBold)
+                    }
+                    val exp = loyalty.coupon_expires_at?.let { iso ->
+                        runCatching {
+                            val t = java.time.OffsetDateTime.parse(iso)
+                            "%02d/%02d".format(t.dayOfMonth, t.monthValue)
+                        }.getOrNull()
+                    }
+                    Text(
+                        listOfNotNull(
+                            "Για παραγγελία από €%.0f".format(loyalty.coupon_min_order ?: loyalty.redeem_min_order),
+                            exp?.let { "λήγει $it" },
+                            "δεν συνδυάζεται με άλλες προσφορές",
+                        ).joinToString(" · "),
+                        color = Color(0xFFF0C9A5),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { onUse(coupon) },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF7B955), contentColor = Color(0xFF3B1A0B)),
+                            shape = RoundedCornerShape(12.dp),
+                        ) { Text("Χρήση στο καλάθι", fontWeight = FontWeight.Bold) }
+                        TextButton(onClick = {
+                            runCatching {
+                                val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
+                                cm.setPrimaryClip(android.content.ClipData.newPlainText("Fresh2GO", coupon))
+                            }
+                        }) { Text("Αντιγραφή", color = Color.White) }
+                    }
+                }
+            }
+        } else {
+            Spacer(Modifier.height(12.dp))
+            Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.15f))) {
+                Box(Modifier.fillMaxWidth(progress).height(8.dp).clip(RoundedCornerShape(99.dp)).background(Color(0xFFF7B955)))
+            }
+            Spacer(Modifier.height(8.dp))
+            if (pts >= need) {
+                Button(
+                    onClick = onRedeem,
+                    enabled = !redeeming,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF7B955), contentColor = Color(0xFF3B1A0B)),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(if (redeeming) "…" else "Εξαργύρωσε $need πόντους → €%.0f έκπτωση".format(euro), fontWeight = FontWeight.Bold)
+                }
+            } else {
+                Text(
+                    "${need - pts} πόντοι ακόμα για κουπόνι €%.0f".format(euro),
+                    color = Color(0xFFF0C9A5),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
         }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            if (nextLabel != null) "${(nextAt - life).coerceAtLeast(0)} πόντοι ακόμα για $nextLabel · 1 πόντος για κάθε €1"
-            else "Είσαι στο ανώτερο επίπεδο · 1 πόντος για κάθε €1",
-            color = Color(0xFFF0C9A5),
-            style = MaterialTheme.typography.bodySmall,
-        )
     }
 }
 

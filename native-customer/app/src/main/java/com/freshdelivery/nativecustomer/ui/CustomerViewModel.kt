@@ -194,6 +194,9 @@ data class CustomerUiState(
     val promoCodeApplied: String? = null,
     val promoCodeMessage: String? = null,
     val promoPercentOff: Double = 0.0,
+    val promoFixedOff: Double = 0.0,
+    val promoMinOrder: Double = 0.0,
+    val redeemingPoints: Boolean = false,
     val promoFreeDelivery: Boolean = false,
     val adminOpen: Boolean = false,
     // Live support chat (live_chat_messages, customer channel)
@@ -231,6 +234,10 @@ data class CustomerUiState(
             // Prefer explicit coupon; else game prize
             if (promoPercentOff > 0) {
                 return Math.round(cartSubtotal * promoPercentOff / 100.0 * 100.0) / 100.0
+            }
+            if (promoFixedOff > 0) {
+                // Server applies it only from the code's minimum food total.
+                return if (cartSubtotal >= promoMinOrder) minOf(promoFixedOff, cartSubtotal) else 0.0
             }
             val deal = appliedDeal ?: return 0.0
             if (deal.freeDelivery) return 0.0 // handled via effectiveDeliveryFee
@@ -1449,8 +1456,36 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             promoCodeApplied = null,
             promoCodeMessage = null,
             promoPercentOff = 0.0,
+                promoFixedOff = 0.0,
             promoFreeDelivery = false,
         )
+    }
+
+    /** 100 points → personal €3 code, then refresh points. */
+    fun redeemPoints() {
+        if (_state.value.redeemingPoints) return
+        _state.value = _state.value.copy(redeemingPoints = true)
+        viewModelScope.launch {
+            runCatching { repo.redeemPointsCoupon() }
+                .onSuccess { code ->
+                    val loyalty = runCatching { repo.fetchLoyaltyStatus() }.getOrNull()
+                    _state.value = _state.value.copy(
+                        redeemingPoints = false,
+                        loyalty = loyalty ?: _state.value.loyalty,
+                        info = "Το κουπόνι $code είναι έτοιμο — χρησιμοποίησέ το στο καλάθι.",
+                    )
+                }
+                .onFailure { e ->
+                    _state.value = _state.value.copy(redeemingPoints = false, error = e.message ?: "Δεν έγινε η εξαργύρωση")
+                }
+        }
+    }
+
+    /** Put the points code into the cart's coupon field and apply it. */
+    fun usePointsCoupon(code: String) {
+        _state.value = _state.value.copy(promoCodeInput = code)
+        if (_state.value.cart.isNotEmpty()) applyPromoCode()
+        else _state.value = _state.value.copy(info = "Ο κωδικός $code μπήκε στο καλάθι — πάτα OK όταν προσθέσεις προϊόντα.")
     }
 
     fun applyPromoCode() {
@@ -1466,6 +1501,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                         _state.value = _state.value.copy(
                             promoCodeApplied = null,
                             promoPercentOff = 0.0,
+                promoFixedOff = 0.0,
                             promoFreeDelivery = false,
                             promoCodeMessage = "Μη έγκυρος ή ανενεργός κωδικός",
                         )
@@ -1481,6 +1517,8 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                         _state.value = _state.value.copy(
                             promoCodeApplied = promo.code,
                             promoPercentOff = promo.percentOff,
+                            promoFixedOff = promo.fixedOff,
+                            promoMinOrder = promo.minOrder,
                             promoFreeDelivery = promo.freeDelivery,
                             promoCodeMessage = msg,
                             appliedDeal = null,
@@ -1720,6 +1758,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                     promoCodeApplied = null,
                     promoCodeMessage = null,
                     promoPercentOff = 0.0,
+                promoFixedOff = 0.0,
                     promoFreeDelivery = false,
                     tab = CustomerTab.Track,
                     trackingOrder = optimisticTrack,

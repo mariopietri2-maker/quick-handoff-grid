@@ -401,6 +401,15 @@ data class LoyaltyStatus(
     val next_milestone_bonus: Int = 50,
     val next_milestone_label: String = "Ember",
     val is_at_milestone: Boolean = false,
+    val enabled: Boolean = true,
+    val redeem_points: Long = 100,
+    val redeem_euro: Double = 3.0,
+    val redeem_min_order: Double = 10.0,
+    /** Unused €3 points code, if the customer has one. */
+    val coupon_code: String? = null,
+    val coupon_euro: Double? = null,
+    val coupon_min_order: Double? = null,
+    val coupon_expires_at: String? = null,
 ) {
     companion object {
         /** Defensive parse of the RPC's JSONB object (handles missing/malformed fields). */
@@ -421,6 +430,14 @@ data class LoyaltyStatus(
                 next_milestone_bonus = intValue("next_milestone_bonus") ?: 50,
                 next_milestone_label = str("next_milestone_label") ?: "Ember",
                 is_at_milestone = boolValue("is_at_milestone") ?: false,
+                enabled = boolValue("enabled") ?: true,
+                redeem_points = longValue("redeem_points") ?: 100,
+                redeem_euro = str("redeem_euro")?.toDoubleOrNull() ?: 3.0,
+                redeem_min_order = str("redeem_min_order")?.toDoubleOrNull() ?: 10.0,
+                coupon_code = str("coupon_code"),
+                coupon_euro = str("coupon_euro")?.toDoubleOrNull(),
+                coupon_min_order = str("coupon_min_order")?.toDoubleOrNull(),
+                coupon_expires_at = str("coupon_expires_at"),
             )
         }
 
@@ -436,4 +453,5 @@ data class PromoLookupRow(
     val discount_value: Double? = null,
     val free_delivery: Boolean? = false,
     val is_active: Boolean? = true,
+    val min_order_amount: Double? = null,
 )
