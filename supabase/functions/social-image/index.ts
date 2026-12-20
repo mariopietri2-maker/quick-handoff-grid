@@ -67,6 +67,9 @@ type Spec = {
   logo_url?: string;    // store logo
   caption?: string;     // one short line on the photo, e.g. "Μαργαρίτα · €8"
   sub?: string;         // smaller second line, e.g. "Pizza Pan 1+1"
+  promo?: string;       // photo post: orange promo card bottom-left ("\n" = 2nd line)
+  promo_sub?: string;   // small line under the promo title
+  promo_can?: boolean;  // photo post: draw a Fresh2GO drink can bottom-right
 };
 
 const PHOTO_HOSTS = ["imageproxy.wolt.com", "wolt-menu-images-cdn.wolt.com", "ojkesspghyqmjmupybva.supabase.co", "fresh2go.gr"];
@@ -127,6 +130,93 @@ function cover(src: Image, w: number, h: number): Image {
   return img.crop(Math.floor((img.width - w) / 2), Math.floor((img.height - h) / 2), w, h);
 }
 
+// ---- BEGIN PROMO ----
+/** A drink can with the Fresh2GO wordmark, drawn in code (no outside image). */
+async function drawCan(xb: Uint8Array, b: Uint8Array, cw = 280, ch = 470): Promise<Image> {
+  const pad = 40;
+  const out = new Image(cw + pad * 2, ch + pad * 2);
+  // soft shadow (stacked translucent rounded boxes)
+  for (let i = 14; i >= 1; i--) {
+    const g = i * 3;
+    out.composite(box(cw + g * 2, ch + g, 40 + g, rgb(15, 8, 2, 7)), pad - g + 16, pad - Math.round(g / 2) + 22);
+  }
+  const rimT = 40, rimB = 34, bandT = rimT + 118, bandB = rimT + 342;
+  const body = new Image(cw, ch);
+  body.fill((x: number, y: number) => {
+    const t = (x - 1) / (cw - 1);
+    const k = 0.66 + 0.34 * Math.sin(Math.PI * t);
+    const hl = Math.max(0, 1 - Math.abs(t - 0.27) / 0.06) * 0.5;
+    let base: number[];
+    if (y <= rimT || y >= ch - rimB) base = [205, 208, 212];
+    else if (y > bandT && y < bandB) base = [255, 247, 236];
+    else base = [234, 88, 12];
+    const c = base.map((v) => Math.min(255, Math.round(v * k + 255 * hl)));
+    return rgb(c[0], c[1], c[2], 255);
+  });
+  // silhouette: main body + narrower rounded top and bottom
+  const mask = new Image(cw, ch);
+  mask.composite(box(cw, ch - rimT - rimB + 12, 22, C.white), 0, rimT - 6);
+  mask.composite(box(cw - 28, rimT + 12, 14, C.white), 14, 0);
+  mask.composite(box(cw - 36, rimB + 12, 16, C.white), 18, ch - rimB - 12);
+  const can = new Image(cw, ch);
+  can.fill((x: number, y: number) => {
+    const m = mask.getRGBAAt(x, y)[3];
+    if (!m) return 0;
+    const p = body.getRGBAAt(x, y);
+    return rgb(p[0], p[1], p[2], m);
+  });
+  can.composite(box(cw - 8, 3, 0, rgb(140, 140, 146)), 4, rimT);
+  can.composite(box(cw - 8, 3, 0, rgb(140, 140, 146)), 4, ch - rimB);
+  const center = (img: Image, y: number) => can.composite(img, Math.round((cw - img.width) / 2), y);
+  center(await text(xb, 50, "ΔΩΡΟ", C.white), rimT + 52);
+  const f1 = await text(xb, 72, "Fresh", C.ink), f2 = await text(xb, 72, "2GO", C.orange);
+  const gap = 4, top = bandT + Math.round((bandB - bandT - f1.height - f2.height - gap) / 2);
+  center(f1, top);
+  center(f2, top + f1.height + gap);
+  center(await text(b, 28, "330ml", rgb(255, 240, 225)), ch - rimB - 56);
+  // darken edges over the text too
+  const shadeOver = new Image(cw, ch);
+  shadeOver.fill((x: number, y: number) => {
+    if (!mask.getRGBAAt(x, y)[3]) return 0;
+    const t = (x - 1) / (cw - 1);
+    return rgb(0, 0, 0, Math.round(70 * Math.pow(1 - Math.sin(Math.PI * t), 1.5)));
+  });
+  can.composite(shadeOver, 0, 0);
+  out.composite(can, pad, pad);
+  return out;
+}
+
+/** Orange promo card (left) + Fresh2GO can (right), bottom of a photo post.
+ *  spec.promo: card title, "\n" for a second line; spec.promo_sub: small line; spec.promo_can: draw the can. */
+async function drawPromo(img: Image, W: number, H: number, xb: Uint8Array, b: Uint8Array, r: Uint8Array, spec: Spec) {
+  let canW = 0;
+  if (spec.promo_can) {
+    const can = await drawCan(xb, b);
+    canW = can.width - 40;
+    img.composite(can, W - can.width - 10, H - can.height - 24);
+  }
+  if (spec.promo) {
+    const maxW = W - 56 - canW - 30 - 80;
+    const lines = String(spec.promo).split("\n").slice(0, 2);
+    let size = 58, ts: Image[] = [];
+    for (; size >= 34; size -= 2) {
+      ts = [];
+      for (const l of lines) ts.push(await text(xb, size, l, C.white));
+      if (Math.max(...ts.map((t) => t.width)) <= maxW) break;
+    }
+    const sub = spec.promo_sub ? await text(r, 34, spec.promo_sub, rgb(255, 236, 220)) : null;
+    if (sub && sub.width > maxW) sub.resize(maxW, Image.RESIZE_AUTO);
+    const lh = Math.round(size * 1.18);
+    const cw = Math.max(...ts.map((t) => t.width), sub ? sub.width : 0) + 80;
+    const chh = 52 + lh * ts.length + (sub ? 50 : 0);
+    const cy = H - chh - 64;
+    img.composite(box(cw, chh, 40, rgb(234, 88, 12, 245)), 56, cy);
+    ts.forEach((t, i) => img.composite(t, 96, cy + 22 + i * lh));
+    if (sub) img.composite(sub, 98, cy + 30 + lh * ts.length);
+  }
+}
+// ---- END PROMO ----
+
 async function renderPhoto(spec: Spec): Promise<Uint8Array> {
   const { xb, b, r } = await assets();
   const img = new Image(W, H);
@@ -160,6 +250,11 @@ async function renderPhoto(spec: Spec): Promise<Uint8Array> {
 
   if (spec.caption) img.composite(text(xb, spec.caption.length > 22 ? 58 : 70, spec.caption, C.white), 64, H - (spec.sub ? 196 : 150));
   if (spec.sub) img.composite(text(r, 38, spec.sub, rgb(255, 240, 225)), 66, H - 112);
+
+  if (spec.promo || spec.promo_can) {
+    await drawPromo(img, W, H, xb, b, r, spec);
+    return await img.encodeJPEG(90);
+  }
 
   // Small Fresh2GO mark bottom-right.
   const f1 = text(b, 34, "Fresh", hasText ? C.white : C.ink);
