@@ -3259,7 +3259,7 @@ private fun AddressPickerScreen(
                             Icon(Icons.Outlined.LocationOn, contentDescription = null, tint = FreshGreen, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
-                                Text((sa.label ?: tr("Σπίτι")).ifBlank { tr("Σπίτι") }, fontWeight = FontWeight.Bold)
+                                Text(tr((sa.label ?: "Σπίτι").ifBlank { "Σπίτι" }), fontWeight = FontWeight.Bold)
                                 Text(sa.address, color = FreshMuted, style = MaterialTheme.typography.bodySmall, maxLines = 2)
                             }
                         }
@@ -3336,7 +3336,7 @@ private fun AddressPickerScreen(
                             Spacer(Modifier.width(8.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    (sa.label ?: tr("Σπίτι")).ifBlank { tr("Σπίτι") },
+                                    tr((sa.label ?: "Σπίτι").ifBlank { "Σπίτι" }),
                                     fontWeight = FontWeight.SemiBold,
                                     style = MaterialTheme.typography.bodySmall,
                                 )
@@ -3406,11 +3406,12 @@ private fun AddressPickerScreen(
             Text(tr("Ετικέτα αποθήκευσης"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(tr("Σπίτι"), tr("Δουλειά"), tr("Άλλο")).forEach { lbl ->
+                // Saved in Greek (shared with the website); shown in the app's language.
+                listOf("Σπίτι", "Δουλειά", "Άλλο").forEach { lbl ->
                     FilterChip(
                         selected = state.saveLabel == lbl,
                         onClick = { onSetSaveLabel(lbl) },
-                        label = { Text(lbl) },
+                        label = { Text(tr(lbl)) },
                         shape = RoundedCornerShape(16.dp),
                     )
                 }
