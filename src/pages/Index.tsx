@@ -222,16 +222,44 @@ const Index = () => {
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="max-w-6xl mx-auto px-4 sm:px-6 pt-7 pb-10 flex flex-wrap gap-x-5 gap-y-3 items-center text-[15px]" style={{ color: MUTED }}>
-        <span className="font-black" style={{ color: INK }}>Fresh<span style={{ color: ORANGE }}>2GO</span></span>
-        <span>© {new Date().getFullYear()} · Ιωάννινα</span>
-        <div className="flex-1" />
-        <Link to="/legal/terms" className="hover:text-[#C2410C]">Όροι χρήσης</Link>
-        <Link to="/legal/privacy" className="hover:text-[#C2410C]">Απόρρητο</Link>
-        <Link to="/legal/refunds" className="hover:text-[#C2410C]">Επιστροφές</Link>
-        <Link to="/partners" className="hover:text-[#C2410C]">Για καταστήματα</Link>
-        <a href="mailto:support@fresh2go.gr" className="hover:text-[#C2410C]">support@fresh2go.gr</a>
+      {/* ─── FOOTER ─── */}
+      <footer className="border-t border-white/10" style={{ background: '#0B0B0D' }}>
+        <div className="max-w-6xl mx-auto px-4 py-12">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-sm">
+            <div>
+              <h4 className="font-semibold text-white mb-3">Fresh2GO</h4>
+              <ul className="space-y-2 text-white/55">
+                <li><Link to="/presentation" className="hover:text-[#F29912]">Παρουσίαση</Link></li>
+                <li><Link to="/download" className="hover:text-[#F29912]">Κατέβασε την εφαρμογή</Link></li>
+                <li><a href="mailto:support@fresh2go.gr" className="hover:text-[#F29912]">Επικοινωνία</a></li>
+              </ul>
+            </div>
+            <div>
+              <h4 className="font-semibold text-white mb-3">Για συνεργάτες</h4>
+              <ul className="space-y-2 text-white/55">
+                <li><Link to="/auth" className="hover:text-[#F29912]">Είμαι κατάστημα</Link></li>
+                <li><Link to="/auth" className="hover:text-[#F29912]">Είμαι οδηγός</Link></li>
+              </ul>
+            </div>
+            <div>
+              <h4 className="font-semibold text-white mb-3">Νομικά</h4>
+              <ul className="space-y-2 text-white/55">
+                <li><Link to="/legal/terms" className="hover:text-[#F29912]">Όροι Χρήσης</Link></li>
+                <li><Link to="/legal/privacy" className="hover:text-[#F29912]">Απόρρητο</Link></li>
+                <li><Link to="/legal/refunds" className="hover:text-[#F29912]">Επιστροφές</Link></li>
+              </ul>
+            </div>
+            <div>
+              <h4 className="font-semibold text-white mb-3">Εφαρμογή</h4>
+              <div className="flex flex-col gap-2">
+                <a href="https://play.google.com/store" target="_blank" rel="noreferrer" className="inline-flex items-center justify-center rounded-lg bg-white/10 px-3 py-2 text-xs text-white hover:bg-white/20">Google Play</a>
+              </div>
+            </div>
+          </div>
+          <div className="mt-10 pt-6 border-t border-white/10 text-center text-xs text-white/40">
+            © 2026 Fresh2GO. Με ❤️ για την Ελλάδα.
+          </div>
+        </div>
       </footer>
     </div>
   );
