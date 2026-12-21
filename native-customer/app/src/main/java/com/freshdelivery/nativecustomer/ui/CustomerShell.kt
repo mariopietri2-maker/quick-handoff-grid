@@ -5131,61 +5131,92 @@ private fun ProfileTab(
 
         Spacer(Modifier.height(8.dp))
         ProfileSectionTitle(tr("Ανταμοιβές"))
+        val loyalty = state.loyalty?.takeIf { it.enabled }
+        val invite = state.invite?.takeIf { it.enabled }
+        var showPoints by remember { mutableStateOf(false) }
+        var showInvite by remember { mutableStateOf(false) }
         ProfileGroup {
-            if (state.loyalty != null && state.loyalty!!.enabled) {
-                ProfileRow(
-                    Icons.Outlined.Star,
-                    tr("Πόντοι Fresh2GO"),
-                    "${state.loyalty!!.points} πόντοι · ${state.loyalty!!.redeem_points} = €${"%.0f".format(state.loyalty!!.redeem_euro)}",
-                    onClick = { /* points detail handled below if needed */ }
-                )
+            if (loyalty != null) {
+                val sub = when {
+                    loyalty.coupon_code != null -> trf("Έχεις κουπόνι −€%s · πάτα για χρήση", "%.0f".format(loyalty.coupon_euro ?: loyalty.redeem_euro))
+                    loyalty.points >= loyalty.redeem_points -> trf("%s πόντοι · εξαργύρωσε για €%s", loyalty.points, "%.0f".format(loyalty.redeem_euro))
+                    else -> trf("%s πόντοι · %s = €%s", loyalty.points, loyalty.redeem_points, "%.0f".format(loyalty.redeem_euro))
+                }
+                ProfileRow(Icons.Outlined.Star, tr("Πόντοι Fresh2GO"), sub) { showPoints = true }
             }
-            state.invite?.let { inv ->
-                if (inv.enabled) {
-                    if (state.loyalty != null && state.loyalty!!.enabled) {
-                        HorizontalDivider(color = FreshDivider, modifier = Modifier.padding(start = 68.dp))
-                    }
-                    ProfileRow(
-                        Icons.Outlined.LocalOffer,
-                        tr("Κάλεσε φίλους"),
-                        tr("Κωδικός: ${inv.code ?: "—"} · €${"%.0f".format(inv.reward_euro)} έκπτωση"),
-                        onClick = { /* referral detail */ }
+            if (invite != null) {
+                if (loyalty != null) HorizontalDivider(color = FreshDivider, modifier = Modifier.padding(start = 68.dp))
+                val sub = if (invite.unused_code != null)
+                    trf("Έχεις κωδικό φίλου −€%s · πάτα για χρήση", "%.0f".format(invite.reward_euro))
+                else trf("Εσύ και ο φίλος σου παίρνετε €%s", "%.0f".format(invite.reward_euro))
+                ProfileRow(Icons.Outlined.LocalOffer, tr("Κάλεσε φίλους"), sub) { showInvite = true }
+            }
+        }
+
+        // Friend's code: only for new customers who can still use one.
+        if (invite != null && invite.can_apply) {
+            val act = LocalGrowth.current
+            var friend by remember { mutableStateOf("") }
+            Spacer(Modifier.height(10.dp))
+            Surface(color = FreshSurface, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp)) {
+                    Text(tr("Σε κάλεσε φίλος; Βάλε τον κωδικό του"), fontWeight = FontWeight.SemiBold, color = FreshInk)
+                    Text(
+                        trf("Παίρνεις €%s έκπτωση στην πρώτη σου παραγγελία", "%.0f".format(invite.reward_euro)),
+                        color = FreshMuted,
+                        style = MaterialTheme.typography.bodySmall,
                     )
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = friend,
+                            onValueChange = { friend = it.uppercase().filter { ch -> ch.isLetterOrDigit() || ch == '-' }.take(16) },
+                            singleLine = true,
+                            placeholder = { Text(tr("π.χ. F2GAB12CD")) },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Button(
+                            onClick = { act(com.freshdelivery.nativecustomer.data.GrowthAction.ApplyInvite(friend)) },
+                            enabled = !state.applyingInvite && friend.length >= 5,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = FreshGreen),
+                        ) {
+                            if (state.applyingInvite) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                            else Text("OK")
+                        }
+                    }
                 }
             }
         }
 
-        // Always-visible referral code entry (efood-style, simple)
-        state.invite?.let { inv ->
-            if (inv.enabled) {
-                Spacer(Modifier.height(10.dp))
-                Surface(
-                    color = FreshSurface,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(Modifier.padding(14.dp)) {
-                        Text(tr("Σε κάλεσε φίλος; Βάλε τον κωδικό του"), fontWeight = FontWeight.SemiBold, color = FreshInk)
-                        Spacer(Modifier.height(8.dp))
-                        var friend by remember { mutableStateOf("") }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(
-                                value = friend,
-                                onValueChange = { friend = it.uppercase().filter { ch -> ch.isLetterOrDigit() || ch == '-' }.take(16) },
-                                singleLine = true,
-                                placeholder = { Text(tr("π.χ. F2GAB12CD")) },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(12.dp),
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Button(
-                                onClick = { /* apply via existing action */ },
-                                enabled = friend.length >= 5,
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = FreshGreen),
-                            ) { Text("OK") }
-                        }
-                    }
+        if (showPoints && loyalty != null) {
+            ModalBottomSheet(onDismissRequest = { showPoints = false }, containerColor = FreshBg) {
+                Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 28.dp)) {
+                    PointsCard(
+                        loyalty,
+                        redeeming = state.redeemingPoints,
+                        onRedeem = onRedeemPoints,
+                        onUse = { code -> showPoints = false; onUsePointsCoupon(code) },
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        trf("Κερδίζεις 1 πόντο για κάθε €1 που πληρώνεις. %s πόντοι = κωδικός €%s για παραγγελία από €%s.", loyalty.redeem_points, "%.0f".format(loyalty.redeem_euro), "%.0f".format(loyalty.redeem_min_order)),
+                        color = FreshMuted,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        }
+        if (showInvite && invite != null) {
+            ModalBottomSheet(onDismissRequest = { showInvite = false }, containerColor = FreshBg) {
+                Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 28.dp)) {
+                    InviteCard(
+                        invite.copy(can_apply = false),
+                        applying = state.applyingInvite,
+                        onUseCode = { code -> showInvite = false; onUsePointsCoupon(code) },
+                    )
                 }
             }
         }
