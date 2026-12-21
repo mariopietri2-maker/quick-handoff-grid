@@ -237,8 +237,7 @@ const Index = () => {
             <div>
               <h4 className="font-semibold text-white mb-3">Για συνεργάτες</h4>
               <ul className="space-y-2 text-white/55">
-                <li><Link to="/auth" className="hover:text-[#F29912]">Είμαι κατάστημα</Link></li>
-                <li><Link to="/auth" className="hover:text-[#F29912]">Είμαι οδηγός</Link></li>
+                <li><Link to="/partners" className="hover:text-[#F29912]">Είμαι κατάστημα</Link></li>
               </ul>
             </div>
             <div>
