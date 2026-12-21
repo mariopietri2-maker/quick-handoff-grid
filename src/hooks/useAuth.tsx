@@ -50,22 +50,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isM, setIsM] = useState(false);
 
   const fetchProfile = async (userId: string) => {
-    const { data } = await supabase
-      .from('profiles')
-      .select('role, full_name, public_code')
-      .eq('user_id', userId)
-      .maybeSingle();
-    setProfile(data ?? { role: 'customer', full_name: null, public_code: null });
-
-    const { data: roles } = await supabase
-      .from('user_roles')
-      .select('role')
-      .eq('user_id', userId);
+    // Load profile and roles together, then set them in one go: pages that redirect on
+    // "profile loaded" (login) must already know whether the user is an admin.
+    const [{ data }, { data: roles }] = await Promise.all([
+      supabase.from('profiles').select('role, full_name, public_code').eq('user_id', userId).maybeSingle(),
+      supabase.from('user_roles').select('role').eq('user_id', userId),
+    ]);
     const roleList = (roles ?? []).map((r: UserRoleRow) => r.role);
     setIsAdmin(roleList.includes('admin'));
     setIsSupport(roleList.includes('support'));
     setIsStore(roleList.includes('store') || data?.role === 'store');
     setIsM(roleList.includes('m') || data?.role === 'm');
+    setProfile(data ?? { role: 'customer', full_name: null, public_code: null });
   };
 
   const applyShellRole = async (userId: string) => {

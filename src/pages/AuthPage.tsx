@@ -26,6 +26,9 @@ function roleHome(opts: {
   nextPath: string;
   flavor: MobileAppFlavor;
 }): string {
+  // Asked for a staff page (e.g. /auth?next=/admin) and allowed → go there.
+  if (opts.isAdmin && /^\/(admin|support|store)(\/|\?|$)/.test(opts.nextPath)) return opts.nextPath;
+  if (opts.isSupport && /^\/support(\/|\?|$)/.test(opts.nextPath)) return opts.nextPath;
   if (opts.isAdmin && opts.flavor === 'shared') return '/admin';
   if (opts.isSupport && opts.flavor === 'shared') return '/support';
   if (opts.role === 'm') return '/driver';

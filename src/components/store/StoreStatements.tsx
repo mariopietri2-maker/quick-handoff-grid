@@ -23,7 +23,7 @@ type Statement = {
 const eur = (n: unknown) => `€${Number(n ?? 0).toFixed(2)}`;
 const day = (d: string) => new Date(d).toLocaleDateString('el-GR', { day: '2-digit', month: '2-digit' });
 
-/** Weekly settlement statements that go with each Monday payout. */
+/** Settlement statements that go with each payout (every 10 days). */
 export default function StoreStatements({ storeId }: { storeId: string }) {
   const [open, setOpen] = useState<string | null>(null);
   const q = useQuery({
@@ -51,7 +51,7 @@ export default function StoreStatements({ storeId }: { storeId: string }) {
           <div className="min-w-0 flex-1">
             <p className="font-heading font-bold">Εκκαθαρίσεις</p>
             <p className="text-sm text-muted-foreground">
-              Κάθε Δευτέρα, πριν την πληρωμή, εκδίδεται εκκαθάριση της εβδομάδας: πωλήσεις, φιλοδωρήματα και χρεώσεις.
+              Πριν από κάθε πληρωμή (κάθε 10 ημέρες) εκδίδεται εκκαθάριση της περιόδου: πωλήσεις, φιλοδωρήματα και χρεώσεις.
             </p>
           </div>
         </div>
@@ -59,7 +59,7 @@ export default function StoreStatements({ storeId }: { storeId: string }) {
         {q.isLoading && <p className="text-sm text-muted-foreground">Φόρτωση…</p>}
         {!q.isLoading && rows.length === 0 && (
           <p className="text-sm text-muted-foreground rounded-lg border border-dashed border-border px-3 py-4 text-center">
-            Δεν υπάρχουν εκκαθαρίσεις ακόμα. Η πρώτη βγαίνει τη Δευτέρα που θα έχεις πληρωμή.
+            Δεν υπάρχουν εκκαθαρίσεις ακόμα. Η πρώτη βγαίνει με την πρώτη σου πληρωμή.
           </p>
         )}
 

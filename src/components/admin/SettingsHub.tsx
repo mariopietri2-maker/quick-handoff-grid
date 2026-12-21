@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import {
   Search, X, ChevronRight, Activity, Smartphone,
-  Users, ShieldCheck, Headphones, Zap, Palette, Sparkles, Megaphone, MessageSquareText,
+  Users, ShieldCheck, Headphones, Zap, Palette, Megaphone, MessageSquareText,
   SlidersHorizontal, Shield, Stethoscope, Cloud, FileCheck, TriangleAlert, Flag, Gauge,
   Link2, Truck, ReceiptText, Gift, Bot,
 } from 'lucide-react';
@@ -33,11 +33,10 @@ const CATEGORIES: Category[] = [
     id: 'customer', label: 'Εφαρμογή πελάτη', accent: '#d97706', iconBg: 'bg-orange-500/10', iconFg: 'text-orange-600',
     items: [
       { id: 'customer_app_config', label: 'Εφαρμογή πελάτη', desc: 'Προσαρμογή εμφάνισης & περιεχομένου για πελάτες.', icon: Palette, accent: '#d97706' },
-      { id: 'app_health', label: 'Υγεία apps', desc: 'Customer native, Driver native, Store — έκδοση, push, ζωντανή κίνηση.', icon: Smartphone, accent: '#ea580c' },
+      { id: 'app_health', label: 'Υγεία apps', desc: 'Εφαρμογή πελάτη & καταστήματος — έκδοση, ειδοποιήσεις, κίνηση.', icon: Smartphone, accent: '#ea580c' },
       { id: 'client_events', label: 'Client events', desc: 'place_order και άλλα native events.', icon: Activity, accent: '#f97316' },
       { id: 'ops_assistant', label: 'Ops Assistant', desc: 'Καθημερινά promos, marketing rotation και έλεγχος υγείας πλατφόρμας.', icon: Bot, accent: '#ea580c' },
-      { id: 'ai_hero_cards', label: 'Κάρτες AI & κίνηση', desc: 'Δυναμικές κάρτες & κινήσεις στην αρχική οθόνη.', icon: Sparkles, accent: '#d97706' },
-      { id: 'announcements', label: 'Ανακοινώσεις', desc: 'Στιγμιαίες ανακοινώσεις σε όλα τα κανάλια.', icon: Megaphone, accent: '#d97706' },
+      { id: 'announcements', label: 'Ανακοινώσεις', desc: 'Μηνύματα μέσα στην εφαρμογή (όχι ειδοποιήσεις στο κινητό).', icon: Megaphone, accent: '#d97706' },
       { id: 'canned_replies', label: 'Έτοιμες απαντήσεις', desc: 'Πρότυπα απαντήσεων για ταχύτερο support.', icon: MessageSquareText, accent: '#d97706' },
     ],
   },
@@ -59,10 +58,9 @@ const CATEGORIES: Category[] = [
       { id: 'aade_compliance', label: 'ΑΑΔΕ / myDATA', desc: 'Φορολογική συμμόρφωση & αναφορές.', icon: FileCheck, accent: '#7c3aed' },
       { id: 'epsilon_invoicing', label: 'Epsilon Τιμολόγηση', desc: 'Έκδοση παραστατικών μέσω Epsilon Digital + myDATA.', icon: ReceiptText, accent: '#7c3aed' },
       { id: 'system_health', label: 'Κατάσταση συστήματος', desc: 'Υγεία υπηρεσιών & εξαρτήσεων.', icon: Activity, accent: '#7c3aed' },
-      { id: 'loyalty', label: 'Πόντοι / Loyalty', desc: 'Κέρδος, εξαργύρωση, επίπεδα, streaks.', icon: Gift, accent: '#ea580c' },
+      { id: 'loyalty', label: 'Πόντοι / Loyalty', desc: '1 πόντος ανά €1 · 100 πόντοι = κωδικός €3.', icon: Gift, accent: '#ea580c' },
       { id: 'platform_cost', label: 'Κόστος πλατφόρμας', desc: 'Έξοδα υποδομής & υπηρεσιών.', icon: Gauge, accent: '#7c3aed' },
       { id: 'audit', label: 'Αρχείο ενεργειών', desc: 'Καταγραφή ενεργειών διαχειριστών.', icon: FileCheck, accent: '#7c3aed' },
-      { id: 'system_reset', label: 'Επαναφορά συστήματος', desc: 'Πλήρης επαναφορά δεδομένων συστήματος.', icon: TriangleAlert, accent: '#dc2626', danger: true },
     ],
   },
 ];
@@ -155,6 +153,24 @@ export default function AdminSettingsHub({ onNavigate }: { onNavigate: (id: stri
           </section>
         );
       })}
+
+      {!query && (
+        <details className="rounded-xl border border-red-500/30 bg-red-500/[0.03] p-3">
+          <summary className="cursor-pointer select-none text-[12px] font-bold uppercase tracking-[0.08em] text-red-600">
+            Επικίνδυνες ενέργειες
+          </summary>
+          <p className="mt-2 text-[11.5px] text-muted-foreground">
+            Διαγράφει δεδομένα της ζωντανής πλατφόρμας. Ζητάει να γράψεις RESET για επιβεβαίωση.
+          </p>
+          <button
+            type="button"
+            onClick={() => onNavigate('system_reset')}
+            className="mt-2 inline-flex items-center gap-2 rounded-lg border border-red-500/40 px-3 py-1.5 text-[12px] font-semibold text-red-600 hover:bg-red-500/10"
+          >
+            <TriangleAlert className="h-3.5 w-3.5" /> Επαναφορά συστήματος
+          </button>
+        </details>
+      )}
 
       {(
         (() => { // empty-state when nothing matches
