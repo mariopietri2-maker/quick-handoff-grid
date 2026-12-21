@@ -5261,7 +5261,7 @@ private fun PointsCard(
             .fillMaxWidth()
             .shadow(4.dp, RoundedCornerShape(22.dp))
             .clip(RoundedCornerShape(22.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF3B1A0B), Color(0xFF7C2D12))))
+            .background(Brush.linearGradient(listOf(Color(0xFFEA580C), Color(0xFFF97316))))
             .padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
