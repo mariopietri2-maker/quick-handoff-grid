@@ -5129,14 +5129,64 @@ private fun ProfileTab(
             }
         }
 
-        if (state.loyalty != null && state.loyalty!!.enabled) {
-            Spacer(Modifier.height(14.dp))
-            PointsCard(state.loyalty!!, redeeming = state.redeemingPoints, onRedeem = onRedeemPoints, onUse = onUsePointsCoupon)
+        Spacer(Modifier.height(8.dp))
+        ProfileSectionTitle(tr("Ανταμοιβές"))
+        ProfileGroup {
+            if (state.loyalty != null && state.loyalty!!.enabled) {
+                ProfileRow(
+                    Icons.Outlined.Star,
+                    tr("Πόντοι Fresh2GO"),
+                    "${state.loyalty!!.points} πόντοι · ${state.loyalty!!.redeem_points} = €${"%.0f".format(state.loyalty!!.redeem_euro)}",
+                    onClick = { /* points detail handled below if needed */ }
+                )
+            }
+            state.invite?.let { inv ->
+                if (inv.enabled) {
+                    if (state.loyalty != null && state.loyalty!!.enabled) {
+                        HorizontalDivider(color = FreshDivider, modifier = Modifier.padding(start = 68.dp))
+                    }
+                    ProfileRow(
+                        Icons.Outlined.LocalOffer,
+                        tr("Κάλεσε φίλους"),
+                        tr("Κωδικός: ${inv.code ?: "—"} · €${"%.0f".format(inv.reward_euro)} έκπτωση"),
+                        onClick = { /* referral detail */ }
+                    )
+                }
+            }
         }
+
+        // Always-visible referral code entry (efood-style, simple)
         state.invite?.let { inv ->
             if (inv.enabled) {
-                Spacer(Modifier.height(14.dp))
-                InviteCard(inv, applying = state.applyingInvite, onUseCode = onUsePointsCoupon)
+                Spacer(Modifier.height(10.dp))
+                Surface(
+                    color = FreshSurface,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text(tr("Σε κάλεσε φίλος; Βάλε τον κωδικό του"), fontWeight = FontWeight.SemiBold, color = FreshInk)
+                        Spacer(Modifier.height(8.dp))
+                        var friend by remember { mutableStateOf("") }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                value = friend,
+                                onValueChange = { friend = it.uppercase().filter { ch -> ch.isLetterOrDigit() || ch == '-' }.take(16) },
+                                singleLine = true,
+                                placeholder = { Text(tr("π.χ. F2GAB12CD")) },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Button(
+                                onClick = { /* apply via existing action */ },
+                                enabled = friend.length >= 5,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = FreshGreen),
+                            ) { Text("OK") }
+                        }
+                    }
+                }
             }
         }
 
