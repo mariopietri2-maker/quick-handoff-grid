@@ -18,12 +18,14 @@ const STATUS_LABEL: Record<string, string> = {
   below_minimum: 'Κάτω από το ελάχιστο',
   onboarding_incomplete: 'Δεν έχει συνδέσει τράπεζα',
   waiting_for_stripe_funds: 'Αναμονή χρημάτων στη Stripe',
-  already_paid_this_week: 'Πληρώθηκε ήδη αυτή την εβδομάδα',
+  already_paid_this_week: 'Πληρώθηκε ήδη',
+  already_paid_today: 'Πληρώθηκε ήδη σήμερα',
+  not_due: 'Δεν έχουν περάσει ακόμα οι ημέρες',
   account_error: 'Σφάλμα λογαριασμού Stripe',
   held_no_statement: 'Σε αναμονή — δεν εκδόθηκε παραστατικό Epsilon',
 };
 
-/** Automatic weekly store payouts (Stripe Connect): on/off, minimum, status, history, run now. */
+/** Automatic store payouts every N days (Stripe Connect): on/off, interval, minimum, status, history, run now. */
 export default function AdminStorePayouts() {
   const qc = useQueryClient();
   const [running, setRunning] = useState<null | 'dry' | 'real'>(null);
@@ -34,10 +36,10 @@ export default function AdminStorePayouts() {
     queryFn: async () => {
       const { data } = await (supabase as any)
         .from('platform_settings')
-        .select('store_auto_payouts_enabled, store_payout_min, store_payout_statement_required')
+        .select('store_auto_payouts_enabled, store_payout_min, store_payout_statement_required, store_payout_interval_days')
         .eq('id', 1)
         .maybeSingle();
-      return data as { store_auto_payouts_enabled: boolean; store_payout_min: number; store_payout_statement_required: boolean } | null;
+      return data as { store_auto_payouts_enabled: boolean; store_payout_min: number; store_payout_statement_required: boolean; store_payout_interval_days: number } | null;
     },
   });
 
@@ -81,7 +83,7 @@ export default function AdminStorePayouts() {
     },
   });
 
-  const save = async (patch: Partial<{ store_auto_payouts_enabled: boolean; store_payout_min: number; store_payout_statement_required: boolean }>) => {
+  const save = async (patch: Partial<{ store_auto_payouts_enabled: boolean; store_payout_min: number; store_payout_statement_required: boolean; store_payout_interval_days: number }>) => {
     const { error } = await (supabase as any).from('platform_settings').update(patch).eq('id', 1);
     if (error) toast.error(error.message);
     else void qc.invalidateQueries({ queryKey: ['payout-settings'] });
@@ -90,7 +92,7 @@ export default function AdminStorePayouts() {
   const run = async (dry: boolean) => {
     setRunning(dry ? 'dry' : 'real');
     try {
-      const { data, error } = await supabase.functions.invoke('store-payouts', { body: { dry_run: dry } });
+      const { data, error } = await supabase.functions.invoke('store-payouts', { body: { dry_run: dry, force: true } });
       if (error) throw error;
       setLastRun((data?.results ?? []) as RunResult[]);
       void qc.invalidateQueries({ queryKey: ['payout-statements'] });
@@ -115,7 +117,9 @@ export default function AdminStorePayouts() {
           <div>
             <p className="font-heading font-bold">Αυτόματες πληρωμές καταστημάτων (Stripe)</p>
             <p className="text-sm text-muted-foreground">
-              Κάθε Δευτέρα 11:13 μεταφέρεται το υπόλοιπο κάθε καταστήματος στον λογαριασμό του.
+              Κάθε {settings.data?.store_payout_interval_days ?? 10} ημέρες μεταφέρεται αυτόματα το υπόλοιπο κάθε
+              καταστήματος στον τραπεζικό του λογαριασμό (ελέγχεται κάθε πρωί στις 11:13). Το κατάστημα συνδέει
+              μόνο του την τράπεζά του από την εφαρμογή καταστήματος → Ρυθμίσεις.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -128,7 +132,7 @@ export default function AdminStorePayouts() {
           <div className="min-w-0">
             <p className="font-heading font-semibold text-sm">Παραστατικό Epsilon πριν την πληρωμή</p>
             <p className="text-xs text-muted-foreground">
-              Πριν σταλούν χρήματα, εκδίδεται μέσω Epsilon Digital η εκκαθάριση της εβδομάδας (πωλήσεις, φιλοδωρήματα,
+              Πριν σταλούν χρήματα, εκδίδεται μέσω Epsilon Digital η εκκαθάριση της περιόδου (πωλήσεις, φιλοδωρήματα,
               χρεώσεις). Αν δεν εκδοθεί, η πληρωμή του καταστήματος μένει σε αναμονή και έρχεται ειδοποίηση.
             </p>
           </div>
@@ -139,6 +143,21 @@ export default function AdminStorePayouts() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm text-muted-foreground">Πληρωμή κάθε</span>
+          <Input
+            type="number"
+            min={1}
+            max={60}
+            step={1}
+            className="h-8 w-20"
+            defaultValue={settings.data?.store_payout_interval_days ?? 10}
+            key={`days-${settings.data?.store_payout_interval_days ?? 10}`}
+            onBlur={(e) => {
+              const v = Math.min(60, Math.max(1, Math.round(Number(e.target.value) || 10)));
+              if (v !== Number(settings.data?.store_payout_interval_days)) void save({ store_payout_interval_days: v });
+            }}
+          />
+          <span className="text-sm text-muted-foreground mr-3">ημέρες</span>
           <span className="text-sm text-muted-foreground">Ελάχιστο ποσό πληρωμής €</span>
           <Input
             type="number"

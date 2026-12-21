@@ -1,7 +1,8 @@
 /**
- * Weekly automatic store payouts: each connected store's wallet balance is sent
- * to its Stripe account with a Transfer. Runs from cron (CRON_SECRET / service
- * key) or when an admin presses "Run now".
+ * Automatic store payouts: runs every day from cron; a connected store is paid its
+ * wallet balance (Stripe Transfer) once `store_payout_interval_days` (default 10)
+ * have passed since its last payout. An admin can also press "Run now"
+ * (body.force = true pays every store that is owed money, ignoring the interval).
  *
  * Safety: the wallet is debited first (begin_store_payout), the transfer uses the
  * payout id as idempotency key, and any Stripe refusal puts the money back
@@ -40,13 +41,15 @@ Deno.serve(async (req) => {
 
   const { data: settings } = await admin
     .from("platform_settings")
-    .select("store_auto_payouts_enabled, store_payout_min, store_payout_statement_required")
+    .select("store_auto_payouts_enabled, store_payout_min, store_payout_statement_required, store_payout_interval_days")
     .eq("id", 1)
     .maybeSingle();
   if (!isManual && !settings?.store_auto_payouts_enabled) {
     return json({ ok: true, skipped: "auto payouts are switched off in admin" });
   }
   const minPayout = Number(settings?.store_payout_min ?? 10);
+  const intervalDays = Math.max(1, Number(settings?.store_payout_interval_days ?? 10));
+  const force = isManual && Boolean(body.force);
   // Epsilon payout statement must be issued before any money moves (admin switch).
   const statementRequired = settings?.store_payout_statement_required !== false;
   const epsilon = statementRequired ? await loadEpsilonCfg(admin) : null;
@@ -63,7 +66,8 @@ Deno.serve(async (req) => {
     .filter((b) => b.currency === "eur")
     .reduce((s, b) => s + b.amount, 0);
 
-  const period = isoWeekKey(new Date());
+  // One payout (and one statement) per store per day; the interval decides which day.
+  const period = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Athens" });
   const results: Record<string, unknown>[] = [];
 
   for (const s of stores ?? []) {
@@ -83,6 +87,25 @@ Deno.serve(async (req) => {
     if (!ready) {
       results.push({ store: s.name, status: "onboarding_incomplete" });
       continue;
+    }
+
+    // Every N days: skip stores paid recently.
+    if (!force) {
+      const { data: lastPayout } = await admin
+        .from("store_payouts")
+        .select("created_at")
+        .eq("store_id", s.id)
+        .neq("status", "failed")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (lastPayout?.created_at) {
+        const days = (Date.now() - new Date(lastPayout.created_at).getTime()) / 86400000;
+        if (days < intervalDays - 0.5) {
+          results.push({ store: s.name, status: "not_due", next_in_days: Math.ceil(intervalDays - days) });
+          continue;
+        }
+      }
     }
 
     const { data: wallet } = await admin.from("store_wallets").select("available_balance").eq("store_id", s.id).maybeSingle();
@@ -116,7 +139,7 @@ Deno.serve(async (req) => {
     const { data: begun, error: beginErr } = await admin.rpc("begin_store_payout", { p_store_id: s.id, p_period: period });
     const row = Array.isArray(begun) ? begun[0] : begun;
     if (beginErr || !row?.payout_id) {
-      results.push({ store: s.name, status: beginErr ? "error" : "already_paid_this_week", error: beginErr?.message });
+      results.push({ store: s.name, status: beginErr ? "error" : "already_paid_today", error: beginErr?.message });
       continue;
     }
     const cents = Math.round(Number(row.amount) * 100);
@@ -150,7 +173,7 @@ Deno.serve(async (req) => {
       severity: "error",
       title: "Fresh2GO: αποτυχία πληρωμής καταστήματος",
       body: failed.map((f) => `${f.store}: ${f.error ?? f.status}`).join("\n"),
-      dedupe_key: `store_payout_failed:${period}`,
+      dedupe_key: `store_payout_failed:${isoWeekKey(new Date())}`,
     }).catch(() => {});
   }
 
@@ -160,9 +183,9 @@ Deno.serve(async (req) => {
 type StoreInfo = { id: string; name: string | null; legal_name?: string | null; afm?: string | null; doy?: string | null; address?: string | null };
 
 /**
- * Builds this week's payout statement (all wallet movements since the last issued
+ * Builds this payout's statement (all wallet movements since the last issued
  * statement) and issues it through Epsilon. Reuses an already-issued statement for
- * the same week if the amount still matches. Dry runs build it but do not issue.
+ * the same day if the amount still matches. Dry runs build it but do not issue.
  */
 async function ensureStatement(
   // deno-lint-ignore no-explicit-any
@@ -181,7 +204,7 @@ async function ensureStatement(
     .maybeSingle();
   if (existing?.status === "issued") {
     if (Math.abs(Number(existing.amount) - amount) < 0.005) return { ok: true, id: existing.id };
-    return { ok: false, error: `statement already issued this week for €${Number(existing.amount).toFixed(2)}, balance is now €${amount.toFixed(2)}` };
+    return { ok: false, error: `statement already issued today for €${Number(existing.amount).toFixed(2)}, balance is now €${amount.toFixed(2)}` };
   }
   if (!epsilonReady(cfg)) {
     return { ok: false, error: "Epsilon is not switched on (admin → Epsilon Τιμολόγηση)" };

@@ -1,4 +1,6 @@
 import { Suspense, useEffect, useState } from 'react';
+import { formatOrderNumber } from '@/lib/order-number';
+import AdminFinanceOverview from '@/components/admin/AdminFinanceOverview';
 import { paidTotal } from '@/lib/money';
 import { useAuth } from '@/hooks/useAuth';
 import { useAdminData } from '@/hooks/useAdminData';
@@ -516,7 +518,7 @@ export default function AdminApp() {
       case 'orders':
         return <OrdersKanban />;
       case 'orders_table':
-        return <OrdersSection orders={orders.data} profiles={profiles.data} drivers={allDrivers} statusColors={statusColors} statusLabels={statusLabelsEl} onUpdateStatus={handleUpdateOrderStatus} onAssignDriver={handleAssignDriver} onRefund={handleRefundOrder} onForceStatus={handleForceOrderStatus} />;
+        return <OrdersSection orders={orders.data} profiles={profiles.data} stores={allStores} drivers={allDrivers} statusColors={statusColors} statusLabels={statusLabelsEl} onUpdateStatus={handleUpdateOrderStatus} onAssignDriver={handleAssignDriver} onRefund={handleRefundOrder} onForceStatus={handleForceOrderStatus} />;
       case 'stores':
         return <StoresSection stores={filteredStores} allStores={allStores} storeWallets={storeWallets.data ?? []} filter={storeFilter} setFilter={setStoreFilter} onToggle={handleToggleStoreActive} onDelete={handleDeleteStore} onSetStatus={handleSetStoreStatus} onSetBusy={handleSetStoreBusy} />;
       case 'store_registry':
@@ -545,6 +547,8 @@ export default function AdminApp() {
       case 'financials':
         // Legacy id — merged into Money Bags
         return <LedgerPanel />;
+      case 'finance_overview':
+        return <AdminFinanceOverview onNavigate={setActiveSection} />;
       case 'store_payables':
         return <StorePayablesPanel />;
       case 'driver_payables':
@@ -770,14 +774,15 @@ export default function AdminApp() {
             const yesterdays = (orders.data ?? []).filter((o: any) => {
               const d = new Date(o.created_at); return d >= yesterday && d < today;
             });
-            const revenueToday = todays.reduce((s: number, o: any) => s + Number(o.total_amount || 0), 0);
-            const revenueYesterday = yesterdays.reduce((s: number, o: any) => s + Number(o.total_amount || 0), 0);
+            // Cancelled orders are not sales.
+            const revenueToday = todays.filter((o: any) => o.status !== 'cancelled').reduce((s: number, o: any) => s + Number(o.total_amount || 0), 0);
+            const revenueYesterday = yesterdays.filter((o: any) => o.status !== 'cancelled').reduce((s: number, o: any) => s + Number(o.total_amount || 0), 0);
             const adminToday = todays.reduce((s: number, o: any) => s + Number(o.platform_profit || 0), 0);
-            const locMap = new Map((driverLocations.data ?? []).map((l: any) => [l.driver_id, l.updated_at]));
-            const activeDrivers = (driverStates.data ?? []).filter((d: any) => {
-              if (d.on_break) return false;
-              return isDriverPresenceOnline(locMap.get(d.driver_id)) && !!d.shift_started_at;
-            }).length;
+            const openStores = (stores.data ?? []).filter((st: any) =>
+              st.is_active !== false &&
+              ['open', 'force_open'].includes(String(st.status_override ?? '')) &&
+              (!st.auto_close_at || new Date(st.auto_close_at).getTime() > Date.now()),
+            ).length;
             const live = todays.filter((o: any) => !['delivered', 'cancelled'].includes(o.status)).length;
             const orderDelta = todays.length > 0 && yesterdays.length > 0 ? ((todays.length - yesterdays.length) / yesterdays.length) * 100 : null;
             const revDelta = revenueToday > 0 && revenueYesterday > 0 ? ((revenueToday - revenueYesterday) / revenueYesterday) * 100 : null;
@@ -787,8 +792,8 @@ export default function AdminApp() {
 <KpiTile icon={Activity} label="Live παραγγελίες" value={String(live)} accent="primary" pulse={live > 0} />
                     <KpiTile icon={ShoppingBag} label="Σήμερα" value={String(todays.length)} accent="info" delta={orderDelta} />
                     <KpiTile icon={TrendingUp} label="Τζίρος σήμερα" value={`€${revenueToday.toFixed(0)}`} accent="foreground" delta={revDelta} />
-                    <KpiTile icon={Wallet} label="Admin κερδίζει" value={`€${adminToday.toFixed(2)}`} accent="success" />
-                    <KpiTile icon={Bike} label="Ενεργοί οδηγοί" value={String(activeDrivers)} accent="warning" pulse={activeDrivers > 0} />
+                    <KpiTile icon={Wallet} label="Προμήθεια σήμερα" value={`€${adminToday.toFixed(2)}`} accent="success" />
+                    <KpiTile icon={Store} label="Ανοιχτά καταστήματα" value={String(openStores)} accent="warning" pulse={openStores > 0} />
                 </div>
               </div>
             );
@@ -925,23 +930,36 @@ function SectionHeader({ title, sub, count, children }: { title: string; sub?: s
   );
 }
 
-function OrdersSection({ orders, profiles, drivers, statusColors, statusLabels, onUpdateStatus, onAssignDriver, onRefund, onForceStatus }: any) {
+function OrdersSection({ orders, profiles, stores, statusColors, statusLabels, onUpdateStatus, onRefund, onForceStatus }: any) {
   const byUser = Object.fromEntries((profiles ?? []).map((p: any) => [p.user_id, p]));
+  const storeName = Object.fromEntries((stores ?? []).map((st: any) => [st.id, String(st.name ?? '').trim()]));
+  const isFinished = (o: any) => o.status === 'delivered' || o.status === 'cancelled';
+  const payLabel = (o: any) => {
+    if (o.payment_method === 'cash') return '';
+    if (Number(o.refunded_amount ?? 0) > 0) return `επιστράφηκαν €${Number(o.refunded_amount).toFixed(2)}`;
+    if (o.payment_status === 'paid') return o.status === 'cancelled' ? 'πληρώθηκε · ακυρώθηκε' : 'πληρώθηκε';
+    if (o.status === 'cancelled') return 'δεν χρεώθηκε';
+    return 'εκκρεμεί';
+  };
+  const confirmForce = (id: string, to: string) => {
+    const msg = to === 'delivered' ? 'Να σημειωθεί ως παραδομένη; Θα πιστωθεί το κατάστημα.' : 'Να ακυρωθεί η παραγγελία;';
+    if (window.confirm(msg)) onForceStatus(id, to);
+  };
   const [q, setQ] = useState('');
   const filtered = (orders ?? []).filter((order: any) => {
     const term = q.trim().toLowerCase();
     if (!term) return true;
     const profile = byUser[order.customer_id];
-    const blob = [order.id, order.customer_phone, profile?.full_name, profile?.email, profile?.phone].join(' ').toLowerCase();
+    const blob = [order.id, formatOrderNumber(order), order.customer_phone, profile?.full_name, profile?.email, profile?.phone, storeName[order.store_id]].join(' ').toLowerCase();
     return blob.includes(term);
   });
   return (
     <div className="space-y-3">
-      <SectionHeader title="Παραγγελίες" count={filtered.length} sub="ζωντανή ροή & ανάθεση" />
+      <SectionHeader title="Παραγγελίες" count={filtered.length} sub="όλες οι παραγγελίες" />
       <input
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        placeholder="Αναζήτηση ονόματος, τηλεφώνου ή ID"
+        placeholder="Αναζήτηση: όνομα, τηλέφωνο, αριθμός, κατάστημα"
         className="w-full max-w-md rounded-lg border px-3 py-2 text-sm"
       />
       <div className="admin-card overflow-hidden">
@@ -949,49 +967,44 @@ function OrdersSection({ orders, profiles, drivers, statusColors, statusLabels, 
           <table className="admin-table">
             <thead>
               <tr>
-                <th>ID</th><th>Πελάτης</th><th>Πληρωμή</th><th>Κατάσταση</th><th>Οδηγός</th>
+                <th>Αρ.</th><th>Πελάτης</th><th>Κατάστημα</th><th>Πληρωμή</th><th>Κατάσταση</th>
                 <th className="text-right">Σύνολο</th><th>Ημερομηνία</th><th>Ενέργειες</th>
               </tr>
             </thead>
             <tbody>
               {filtered.map((order: any) => (
                 <tr key={order.id}>
-                  <td className="font-mono text-[11.5px] text-muted-foreground">#{order.id.slice(0, 8)}</td>
+                  <td className="font-mono text-[11.5px] text-muted-foreground" title={order.id}>{formatOrderNumber(order)}</td>
                   <td className="text-[12px]">
                     <div className="font-medium">{byUser[order.customer_id]?.full_name || 'Άγνωστος'}</div>
                     <div className="text-[10.5px] text-muted-foreground">{byUser[order.customer_id]?.email || order.customer_phone || ''}</div>
                   </td>
                   <td className="text-[11px]">
                     <div>{order.payment_method === 'card' ? 'Κάρτα' : order.payment_method === 'cash' ? 'Μετρητά' : order.payment_method || '—'}</div>
-                    <div className="text-[10px] text-muted-foreground">{order.payment_status || (order.status === 'pending' && order.payment_method === 'card' ? 'εκκρεμεί' : '')}</div>
+                    <div className="text-[10px] text-muted-foreground">{payLabel(order)}</div>
                   </td>
                   <td>
                     <span className={`admin-pill ${statusColors[order.status] ?? ''}`}>
                       {statusLabels[order.status] ?? order.status}
                     </span>
                   </td>
-                  <td>
-                    <Select value={order.driver_id || 'unassigned'} onValueChange={val => onAssignDriver(order.id, val)}>
-                      <SelectTrigger className="w-36 h-7 text-[11.5px]"><SelectValue placeholder="Χωρίς οδηγό" /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="unassigned" disabled>Χωρίς οδηγό</SelectItem>
-                        <SelectItem value="unassign">✕ Αφαίρεση</SelectItem>
-                        {drivers.map((d: any) => <SelectItem key={d.user_id} value={d.user_id}>{d.full_name || d.user_id.slice(0, 8)}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                  </td>
-                  <td className="font-semibold tabular-nums text-right">€{Number(order.total_amount).toFixed(2)}</td>
+                  <td className="font-semibold tabular-nums text-right">€{paidTotal(order).toFixed(2)}</td>
                   <td className="text-[11.5px] text-muted-foreground tabular-nums">{format(new Date(order.created_at), 'dd MMM, HH:mm')}</td>
                   <td>
                     <div className="flex items-center gap-1">
-                      <Select value={order.status} onValueChange={val => onUpdateStatus(order.id, val)}>
-                        <SelectTrigger className="w-32 h-7 text-[11.5px]"><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          {['pending','placed','accepted','preparing','ready','picked_up','delivered','cancelled'].map(s => (
-                            <SelectItem key={s} value={s}>{statusLabels[s] ?? s}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      {/* Finished orders are locked: changing them would break payments and store balances. */}
+                      {isFinished(order) ? (
+                        <span className="text-[11px] text-muted-foreground w-32">Ολοκληρώθηκε</span>
+                      ) : (
+                        <Select value={order.status} onValueChange={val => onUpdateStatus(order.id, val)}>
+                          <SelectTrigger className="w-32 h-7 text-[11.5px]"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            {['placed','accepted','preparing','ready','picked_up'].map(s => (
+                              <SelectItem key={s} value={s}>{statusLabels[s] ?? s}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button size="sm" variant="ghost" className="h-7 w-7 p-0"><MoreVertical className="h-3.5 w-3.5" /></Button>
@@ -1000,15 +1013,14 @@ function OrdersSection({ orders, profiles, drivers, statusColors, statusLabels, 
                           <DropdownMenuItem onClick={() => onRefund(order.id, Math.max(0, paidTotal(order) - Number(order.refunded_amount ?? 0)))}>
                             <RotateCcw className="h-3.5 w-3.5 mr-2" /> Επιστροφή χρημάτων
                           </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => onForceStatus(order.id, 'delivered')}>
-                            <Activity className="h-3.5 w-3.5 mr-2" /> Force → Delivered
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => onForceStatus(order.id, 'cancelled')} className="text-destructive focus:text-destructive">
-                            <Ban className="h-3.5 w-3.5 mr-2" /> Force → Cancelled
-                          </DropdownMenuItem>
-                          {order.status === 'cancelled' && (
-                            <DropdownMenuItem onClick={() => onForceStatus(order.id, 'placed')}>
-                              <RotateCcw className="h-3.5 w-3.5 mr-2" /> Επαναφορά σε placed
+                          {!isFinished(order) && (
+                            <DropdownMenuItem onClick={() => confirmForce(order.id, 'delivered')}>
+                              <Activity className="h-3.5 w-3.5 mr-2" /> Σήμανση ως παραδομένη
+                            </DropdownMenuItem>
+                          )}
+                          {!isFinished(order) && (
+                            <DropdownMenuItem onClick={() => confirmForce(order.id, 'cancelled')} className="text-destructive focus:text-destructive">
+                              <Ban className="h-3.5 w-3.5 mr-2" /> Ακύρωση παραγγελίας
                             </DropdownMenuItem>
                           )}
                         </DropdownMenuContent>
@@ -1037,7 +1049,11 @@ function OrdersSection({ orders, profiles, drivers, statusColors, statusLabels, 
   );
 }
 
-function StoresSection({ stores, allStores, storeWallets, filter, setFilter, onToggle, onDelete }: any) {
+function StoresSection({ stores, allStores, storeWallets, filter, setFilter, onToggle, onDelete, onSetStatus }: any) {
+  const openNow = (st: any) =>
+    ['open', 'force_open'].includes(String(st.status_override ?? '')) &&
+    (!st.auto_close_at || new Date(st.auto_close_at).getTime() > Date.now());
+  const hhmm = (t: string) => new Date(t).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit' });
   const walletMap = new Map((storeWallets ?? []).map((w: any) => [w.store_id, w]));
   const totalLifetime = (storeWallets ?? []).reduce((s: number, w: any) => s + Number(w.lifetime_earnings ?? 0), 0);
   const totalAvailable = (storeWallets ?? []).reduce((s: number, w: any) => s + Number(w.available_balance ?? 0), 0);
@@ -1070,7 +1086,7 @@ function StoresSection({ stores, allStores, storeWallets, filter, setFilter, onT
       <div className="admin-card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="admin-table">
-            <thead><tr><th>Όνομα</th><th>Διεύθυνση</th><th className="text-right">Έσοδα</th><th className="text-right">Διαθέσιμα</th><th className="w-20">Ενεργό</th><th>Κατάσταση</th><th>Δημιουργία</th><th className="w-16"></th></tr></thead>
+            <thead><tr><th>Όνομα</th><th>Διεύθυνση</th><th className="text-right">Έσοδα</th><th className="text-right">Διαθέσιμα</th><th className="w-20">Στην πλατφόρμα</th><th>Τώρα</th><th>Δημιουργία</th><th className="w-16"></th></tr></thead>
             <tbody>
               {stores.map((store: any) => {
                 const w: any = walletMap.get(store.id);
@@ -1084,9 +1100,29 @@ function StoresSection({ stores, allStores, storeWallets, filter, setFilter, onT
                     <td className={`text-right tabular-nums ${available < 0 ? 'text-red-600 dark:text-red-400' : ''}`}>{fmt(available)}</td>
                     <td><Switch checked={!!store.is_active} onCheckedChange={() => onToggle(store.id, store.is_active)} /></td>
                     <td>
-                      <span className={`admin-pill ${store.busy_mode ? 'bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/30' : 'bg-muted text-muted-foreground border-border'}`}>
-                        {store.busy_mode ? 'Πολυάσχολο' : 'Κανονικό'}
-                      </span>
+                      {store.is_active === false ? (
+                        <span className="text-[11px] text-muted-foreground">Κρυφό</span>
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <span className={`admin-pill ${openNow(store) ? 'bg-emerald-500/10 text-emerald-700 border-emerald-500/30' : 'bg-muted text-muted-foreground border-border'}`}>
+                            {openNow(store) ? (store.auto_close_at ? `Ανοιχτό · κλείνει ${hhmm(store.auto_close_at)}` : 'Ανοιχτό') : 'Κλειστό'}
+                          </span>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-6 px-2 text-[11px]"
+                            onClick={() => {
+                              const next = openNow(store) ? 'closed' : 'open';
+                              const msg = next === 'open'
+                                ? `Να ανοίξει το ${store.name}; Θα δέχεται παραγγελίες μέχρι το κλείσιμο του ωραρίου.`
+                                : `Να κλείσει το ${store.name}; Δεν θα δέχεται νέες παραγγελίες.`;
+                              if (window.confirm(msg)) onSetStatus?.(store.id, next);
+                            }}
+                          >
+                            {openNow(store) ? 'Κλείσιμο' : 'Άνοιγμα'}
+                          </Button>
+                        </div>
+                      )}
                     </td>
                     <td className="text-[11.5px] text-muted-foreground tabular-nums">{format(new Date(store.created_at), 'dd MMM yyyy')}</td>
                     <td className="text-right">

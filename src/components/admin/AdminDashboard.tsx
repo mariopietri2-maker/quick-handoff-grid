@@ -2,13 +2,12 @@ import { useMemo, useState } from 'react';
 import { paidTotal } from '@/lib/money';
 import { useQuery } from '@tanstack/react-query';
 import { format, subDays, startOfDay } from 'date-fns';
+import { el } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import { formatOrderNumber } from '@/lib/order-number';
-import { isDriverPresenceOnline } from '@/lib/driver-presence';
 import { supabase } from '@/integrations/supabase/client';
-import type { Database } from '@/integrations/supabase/types';
 import {
-  TrendingUp, TrendingDown, ShoppingBag, Wallet, Bike, Clock,
+  TrendingUp, TrendingDown, ShoppingBag, Wallet, Clock, CreditCard,
 } from 'lucide-react';
 
 interface Props {
@@ -41,10 +40,6 @@ const STATUS_TONE: Record<string, string> = {
 };
 
 const CARD = 'rounded-2xl border border-border bg-card shadow-[0_1px_2px_rgba(15,23,42,.05),0_8px_24px_-12px_rgba(15,23,42,.12)]';
-type TreasuryBalanceRow = Pick<
-  Database['public']['Tables']['admin_treasury']['Row'],
-  'admin_balance' | 'platform_pool'
->;
 
 function Sparkline({ data, color = 'hsl(var(--primary))' }: { data: number[]; color?: string }) {
   if (!data.length) return null;
@@ -95,45 +90,10 @@ function Kpi(props: {
   );
 }
 
-function Ring(props: { pct: number; value: string; label: string; sub: string; color: string; bgColor: string }) {
-  const r = 23, c = 2 * Math.PI * r;
-  const p = Math.min(Math.max(props.pct, 0), 100) / 100;
-  const dashoff = c - p * c;
-  return (
-    <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-muted/40 p-3">
-      <div className="relative h-14 w-14 shrink-0">
-        <svg width="56" height="56" viewBox="0 0 56 56">
-          <circle cx="28" cy="28" r={r} fill="none" stroke={props.bgColor} strokeWidth="7" />
-          <circle cx="28" cy="28" r={r} fill="none" stroke={props.color} strokeWidth="7" strokeLinecap="round"
-            strokeDasharray={c.toFixed(2)} strokeDashoffset={dashoff.toFixed(2)} transform="rotate(-90 28 28)" />
-        </svg>
-        <b className="absolute inset-0 flex items-center justify-center text-[10px] tabular-nums">{props.value}</b>
-      </div>
-      <div className="min-w-0">
-        <b className="block truncate text-sm font-bold leading-tight">{props.label}</b>
-        <span className="truncate text-[10.5px] font-medium text-muted-foreground">{props.sub}</span>
-      </div>
-    </div>
-  );
-}
-
 export default function AdminDashboard(props: Props) {
-  const { orders, profiles, driverStates = [], driverLocations = [], driverWallets = [], storeWallets = [], stores = [] } = props;
+  const { orders, storeWallets = [], stores = [] } = props;
   const [span, setSpan] = useState<'today' | '7d' | '30d'>('today');
 
-  const { data: treasuryBal } = useQuery({
-    queryKey: ['admin-dashboard-treasury'],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from('admin_treasury')
-        .select('admin_balance, platform_pool')
-        .eq('id', 1)
-        .maybeSingle();
-      return (data as TreasuryBalanceRow | null) ?? null;
-    },
-    refetchInterval: 30_000,
-  });
-  const adminBal = Number(treasuryBal?.admin_balance ?? 0);
 
   const { data: orderHealth } = useQuery({
     queryKey: ['admin-order-health'],
@@ -152,15 +112,6 @@ export default function AdminDashboard(props: Props) {
     refetchInterval: 20_000,
   });
 
-  const platformPool = Number(treasuryBal?.platform_pool ?? 0);
-
-  const driverNames = useMemo(() => new Map(profiles.map((p) => [p.user_id, p.full_name])), [profiles]);
-  const drivers = useMemo(() => profiles.filter((p) => p.role === 'driver'), [profiles]);
-  const locMap = useMemo(() => new Map(driverLocations.map((l) => [l.driver_id, l.updated_at])), [driverLocations]);
-  const onlineCount = useMemo(() => driverStates.filter((d) => {
-    if (d.on_break) return false;
-    return isDriverPresenceOnline(locMap.get(d.driver_id)) && !!d.shift_started_at;
-  }).length, [driverStates, locMap]);
 
   const today = useMemo(() => {
     const now = new Date();
@@ -173,7 +124,7 @@ export default function AdminDashboard(props: Props) {
     });
     const revNow = tod.filter((o) => o.status === 'delivered').reduce((s, o) => s + paidTotal(o), 0);
     const revYes = yes.filter((o) => o.status === 'delivered').reduce((s, o) => s + paidTotal(o), 0);
-    return { todayCount: tod.length, yestCount: yes.length, revNow, revYes, pending: tod.filter((o) => !['delivered', 'cancelled'].includes(o.status)).length };
+    return { todayCount: tod.filter((o) => o.status !== 'cancelled').length, yestCount: yes.filter((o) => o.status !== 'cancelled').length, revNow, revYes, pending: tod.filter((o) => !['delivered', 'cancelled'].includes(o.status)).length };
   }, [orders]);
 
   const revTrend = today.revYes > 0 ? ((today.revNow - today.revYes) / today.revYes) * 100 : 0;
@@ -197,53 +148,87 @@ export default function AdminDashboard(props: Props) {
     return { rev, ord };
   }, [orders, span]);
 
-  const pool = useMemo(() => driverWallets.reduce((s, w) => s + Number(w.available_balance || 0), 0), [driverWallets]);
   const owed = useMemo(() => storeWallets.reduce((s, w) => s + Number(w.available_balance || 0), 0), [storeWallets]);
-  const cash = useMemo(() => driverStates.filter((d) => d.shift_started_at).reduce((s, d) => s + Number(d.shift_cash_balance || 0), 0), [driverStates]);
+  const storeNames = useMemo(() => new Map((stores as any[]).map((s) => [s.id, String(s.name ?? '').trim()])), [stores]);
+  const activeStores = useMemo(
+    () => (stores as any[]).filter((s) => s.is_active !== false).sort((a, b) => String(a.name).localeCompare(String(b.name))),
+    [stores],
+  );
+  const isOpen = (s: any) =>
+    ['open', 'force_open'].includes(String(s.status_override ?? '')) &&
+    (!s.auto_close_at || new Date(s.auto_close_at).getTime() > Date.now()) &&
+    (!s.pause_until || new Date(s.pause_until).getTime() <= Date.now());
+  const openCount = activeStores.filter(isOpen).length;
+
+  const todayMoney = useMemo(() => {
+    const nx = startOfDay(new Date());
+    const done = orders.filter((o) => new Date(o.created_at) >= nx && o.status === 'delivered');
+    const card = done.filter((o) => o.payment_method !== 'cash').reduce((s, o) => s + paidTotal(o), 0);
+    const cash = done.filter((o) => o.payment_method === 'cash').reduce((s, o) => s + paidTotal(o), 0);
+    const avg = done.length ? (card + cash) / done.length : 0;
+    return { card, cash, avg, count: done.length };
+  }, [orders]);
 
   const liveOrders = orders.filter((o) => !['delivered', 'cancelled'].includes(o.status));
   const recent = orders.slice(0, 12);
-  const total = Math.max(pool + owed + cash, 1);
+
+  const banner = !orderHealth
+    ? null
+    : !orderHealth.guards_ok
+      ? { tone: 'red', title: 'Πρόβλημα στις παραγγελίες' }
+      : openCount === 0
+        ? { tone: 'amber', title: 'Κανένα κατάστημα ανοιχτό — οι πελάτες δεν μπορούν να παραγγείλουν τώρα' }
+        : { tone: 'green', title: `Οι πελάτες μπορούν να παραγγείλουν · ${openCount} ${openCount === 1 ? 'ανοιχτό κατάστημα' : 'ανοιχτά καταστήματα'}` };
+  const toneCls: Record<string, string> = {
+    red: 'border-red-500/40 bg-red-500/5',
+    amber: 'border-amber-500/50 bg-amber-500/10',
+    green: 'border-emerald-500/40 bg-emerald-500/5',
+  };
+  const hour = new Date().getHours();
+  const hello = hour < 12 ? 'Καλημέρα' : hour < 18 ? 'Καλό απόγευμα' : 'Καλησπέρα';
 
   return (
     <div className="space-y-4">
-      <div className={`rounded-xl border p-3 ${orderHealth?.guards_ok ? 'border-emerald-500/40 bg-emerald-500/5' : 'border-red-500/40 bg-red-500/5'}`}>
-        <div className="flex items-center justify-between gap-2">
-          <div className="text-sm font-bold">{orderHealth?.guards_ok ? 'Πελάτες μπορούν να παραγγείλουν' : 'Πρόβλημα στις παραγγελίες'}</div>
-          <span className="text-[11px] text-muted-foreground">{orderHealth?.stores_open ?? '—'} ανοιχτά καταστήματα</span>
+      {banner && (
+        <div className={`rounded-xl border p-3 ${toneCls[banner.tone]}`}>
+          <div className="text-sm font-bold">{banner.title}</div>
+          <div className="mt-1 text-xs text-muted-foreground">
+            Τελευταία παραγγελία: {orderHealth?.last_order_at ? new Date(orderHealth.last_order_at).toLocaleString('el-GR') : 'καμία'}
+            {orderHealth?.recent_errors?.length ? ` · ${orderHealth.recent_errors.length} σφάλματα 24ω` : ' · χωρίς σφάλματα'}
+          </div>
         </div>
-        <div className="mt-1 text-xs text-muted-foreground">
-          Τελευταία παραγγελία: {orderHealth?.last_order_at ? new Date(orderHealth.last_order_at).toLocaleString('el-GR') : 'καμία'}
-          {orderHealth?.recent_errors?.length ? ` · ${orderHealth.recent_errors.length} σφάλματα 24ω` : ' · χωρίς σφάλματα'}
-        </div>
+      )}
+
+      {/* Stores now */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {activeStores.map((s) => {
+          const open = isOpen(s);
+          const closes = s.auto_close_at ? new Date(s.auto_close_at).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit' }) : null;
+          return (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => props.onNavigate?.('stores')}
+              className="rounded-xl border bg-card p-3 text-left hover:bg-muted/30"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate text-sm font-bold">{String(s.name).trim()}</span>
+                <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-bold', open ? 'bg-emerald-500/15 text-emerald-700' : 'bg-muted text-muted-foreground')}>
+                  {open ? 'Ανοιχτό' : 'Κλειστό'}
+                </span>
+              </div>
+              <div className="mt-1 text-xs text-muted-foreground">
+                {open ? (closes ? `Κλείνει αυτόματα στις ${closes}` : 'Ανοιχτό') : 'Ανοίγει όταν το πατήσει το κατάστημα'}
+              </div>
+            </button>
+          );
+        })}
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border bg-card p-3">
-          <div className="text-[11px] font-semibold text-muted-foreground">Καταστήματα</div>
-          <div className="mt-1 flex items-baseline gap-3">
-            <span className="text-lg font-bold text-emerald-600">{orderHealth?.stores_open ?? 0}</span>
-            <span className="text-xs text-muted-foreground">ανοιχτά</span>
-            <span className="text-lg font-bold text-red-600">{orderHealth?.stores_forced_closed ?? 0}</span>
-            <span className="text-xs text-muted-foreground">κλειστά</span>
-          </div>
-        </div>
-        <div className="rounded-xl border bg-card p-3">
-          <div className="text-[11px] font-semibold text-muted-foreground">Αποτυχημένες κάρτες (σήμερα)</div>
-          <div className="mt-1 text-lg font-bold text-orange-600">
-            {orders.filter((o: any) => o.payment_method === 'card' && o.status === 'cancelled' && o.payment_status !== 'paid' && new Date(o.created_at).toDateString() === new Date().toDateString()).length}
-          </div>
-        </div>
-        <div className="rounded-xl border bg-card p-3">
-          <div className="text-[11px] font-semibold text-muted-foreground">Εκκρεμείς κάρτες</div>
-          <div className="mt-1 text-lg font-bold text-yellow-600">
-            {orders.filter((o: any) => o.payment_method === 'card' && o.status === 'pending').length}
-          </div>
-        </div>
-      </div>
+
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-extrabold tracking-tight">Καλησπέρα 👋</h1>
-          <p className="mt-1 text-xs text-muted-foreground">{format(new Date(), 'EEEE, dd MMMM yyyy')} · Σύνοψη λειτουργίας σε πραγματικό χρόνο</p>
+          <h1 className="text-xl font-extrabold tracking-tight">{hello} 👋</h1>
+          <p className="mt-1 text-xs text-muted-foreground">{format(new Date(), 'EEEE dd MMMM yyyy', { locale: el })}</p>
         </div>
         <div className="flex gap-1 rounded-xl border border-border/60 bg-muted p-0.5">
           {([['today', 'Σήμερα'], ['7d', '7 ημέρες'], ['30d', '30 ημέρες']] as const).map(([id, lbl]) => (
@@ -256,30 +241,24 @@ export default function AdminDashboard(props: Props) {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-5">
-        <Kpi label="Έσοδα σήμερα" value={`€${today.revNow.toFixed(0)}`} sub={`${today.todayCount} παραγγελίες`}
-          icon={Wallet} iconCls="bg-emerald-500/10 text-emerald-600" trend={revTrend} spark={series.rev} sparkColor="hsl(var(--success))" />
-        <Kpi label="Παραγγελίες" value={String(today.todayCount)} sub={`${today.pending} σε ροή`}
-          icon={ShoppingBag} iconCls="bg-indigo-500/10 text-indigo-500" trend={orderTrend} spark={series.ord} sparkColor="#6366f1" />
-        <Kpi label="Ενεργοί Οδηγοί" value={String(onlineCount)} sub={`από ${drivers.length} εγγεγ.`}
-          icon={Bike} iconCls="bg-sky-500/10 text-sky-500" />
-        <Kpi label="Ταμεία Pool" value={`€${pool.toFixed(0)}`} sub="διαθέσιμο balance"
-          icon={Clock} iconCls="bg-amber-500/10 text-amber-600" />
-        <Kpi label="Καλάθι (Treasury)" value={`€${adminBal.toFixed(0)}`} sub={`platform pool €${platformPool.toFixed(0)}`}
-          icon={Wallet} iconCls="bg-indigo-500/10 text-indigo-500" />
-      </div>
-
-      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-        <Ring color="#10b981" bgColor="#e7f8f1" value="€" label="Driver Pool" sub={`€${pool.toFixed(0)}`} pct={(pool / total) * 100} />
-        <Ring color="#6366f1" bgColor="#eef0ff" value="€" label="Treasury (Καλάθι)" sub={`€${adminBal.toFixed(0)}`} pct={total > 0 ? (adminBal / total) * 100 : 0} />
-        <Ring color="#f59e0b" bgColor="#fef3e2" value="€" label="Owed to Stores" sub={`€${owed.toFixed(0)}`} pct={(owed / total) * 100} />
-        <Ring color="#f43f5e" bgColor="#ffe9ee" value="€" label="Cash on Street" sub={`€${cash.toFixed(0)}`} pct={(cash / total) * 100} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Kpi label="Πωλήσεις σήμερα" value={`€${today.revNow.toFixed(2)}`} sub={`${todayMoney.count} παραδοτέες`}
+          icon={Wallet} iconCls="bg-emerald-500/10 text-emerald-600" trend={today.revYes > 0 ? revTrend : undefined} spark={series.rev} sparkColor="hsl(var(--success))" />
+        <Kpi label="Παραγγελίες σήμερα" value={String(today.todayCount)} sub={`${today.pending} σε εξέλιξη`}
+          icon={ShoppingBag} iconCls="bg-indigo-500/10 text-indigo-500" trend={today.yestCount > 0 ? orderTrend : undefined} spark={series.ord} sparkColor="#6366f1" />
+        <Kpi label="Κάρτα / Μετρητά σήμερα" value={`€${todayMoney.card.toFixed(0)} / €${todayMoney.cash.toFixed(0)}`}
+          sub={todayMoney.count ? `μέση παραγγελία €${todayMoney.avg.toFixed(2)}` : 'καμία παράδοση ακόμα'}
+          icon={CreditCard} iconCls="bg-sky-500/10 text-sky-600" />
+        <button type="button" className="text-left" onClick={() => props.onNavigate?.('store_payables')}>
+          <Kpi label="Οφείλονται σε καταστήματα" value={`€${owed.toFixed(2)}`} sub="πληρώνονται αυτόματα κάθε 10 ημέρες"
+            icon={Clock} iconCls="bg-amber-500/10 text-amber-600" />
+        </button>
       </div>
 
       <div className={cn(CARD, 'p-4')}>
         <div className="mb-3 flex items-center justify-between">
           <h3 className="flex items-center gap-2 text-sm font-bold">
-            <span className="inline-flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse" /> Live ροή παραγγελιών
+            <span className="inline-flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse" /> Παραγγελίες σε εξέλιξη
           </h3>
           <span className="text-[10.5px] font-semibold uppercase tracking-wide text-muted-foreground">{liveOrders.length} ενεργές</span>
         </div>
@@ -297,7 +276,7 @@ export default function AdminDashboard(props: Props) {
                   <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5', STATUS_TONE[o.status] ?? 'border-border bg-muted text-muted-foreground')}>
                     {STATUS_LABELS[o.status] ?? o.status}
                   </span>
-                  <span className="truncate">{o.driver_id ? (driverNames.get(o.driver_id) || '—') : <i>χωρίς οδηγό</i>}</span>
+                  <span className="truncate">{storeNames.get(o.store_id) || '—'}</span>
                 </div>
               </div>
             ))}
@@ -307,15 +286,16 @@ export default function AdminDashboard(props: Props) {
 
       <div className={cn(CARD, 'overflow-hidden')}>
         <div className="flex items-center justify-between border-b border-border p-4">
-          <h3 className="text-sm font-bold">Πρόσφατες Παραγγελίες</h3>
-          <span className="rounded-full bg-muted px-2 py-0.5 text-[10.5px] font-semibold text-muted-foreground">{recent.length}</span>
+          <h3 className="text-sm font-bold">Πρόσφατες παραγγελίες</h3>
+          <button type="button" className="text-xs font-semibold text-primary" onClick={() => props.onNavigate?.('orders_table')}>Όλες →</button>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-[12.5px]">
             <thead className="bg-muted/40 text-muted-foreground">
               <tr>
-                <th className="px-3 py-2 text-left font-medium">ID</th>
-                <th className="px-3 py-2 text-left font-medium">Οδηγός</th>
+                <th className="px-3 py-2 text-left font-medium">Αρ.</th>
+                <th className="px-3 py-2 text-left font-medium">Κατάστημα</th>
+                <th className="px-3 py-2 text-left font-medium">Πληρωμή</th>
                 <th className="px-3 py-2 text-left font-medium">Κατάσταση</th>
                 <th className="px-3 py-2 text-right font-medium">Ποσό</th>
                 <th className="px-3 py-2 text-right font-medium">Ώρα</th>
@@ -325,19 +305,20 @@ export default function AdminDashboard(props: Props) {
               {recent.map((o) => (
                 <tr key={o.id} className="border-t border-border/50 hover:bg-muted/20">
                   <td className="px-3 py-2 font-mono text-[11.5px] font-bold text-foreground">{formatOrderNumber(o)}</td>
-                  <td className="px-3 py-2 text-muted-foreground">{o.driver_id ? (driverNames.get(o.driver_id) || o.driver_id.slice(0, 6)) : <i>—</i>}</td>
+                  <td className="px-3 py-2 text-muted-foreground">{storeNames.get(o.store_id) || '—'}</td>
+                  <td className="px-3 py-2 text-muted-foreground">{o.payment_method === 'cash' ? 'Μετρητά' : 'Κάρτα'}</td>
                   <td className="px-3 py-2">
                     <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-[10.5px] font-medium', STATUS_TONE[o.status] ?? 'border-border bg-muted text-muted-foreground')}>
                       {STATUS_LABELS[o.status] ?? o.status}
                     </span>
                   </td>
                   <td className="px-3 py-2 text-right font-semibold tabular-nums">€{paidTotal(o).toFixed(2)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">{format(new Date(o.created_at), 'dd MMM, HH:mm')}</td>
+                  <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">{format(new Date(o.created_at), 'dd MMM, HH:mm', { locale: el })}</td>
                 </tr>
               ))}
               {!recent.length && (
                 <tr>
-                  <td colSpan={5} className="px-3 py-10 text-center text-muted-foreground">Καμία παραγγελία</td>
+                  <td colSpan={6} className="px-3 py-10 text-center text-muted-foreground">Καμία παραγγελία</td>
                 </tr>
               )}
             </tbody>

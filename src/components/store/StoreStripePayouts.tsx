@@ -8,7 +8,7 @@ import { toast } from 'sonner';
 
 type Status = { connected: boolean; payouts_enabled: boolean; details_submitted: boolean; requirements_due?: number };
 
-/** Store connects its bank account once (Stripe-hosted form); Fresh2GO then pays it every Monday. */
+/** Store connects its bank account once (Stripe-hosted form); Fresh2GO then pays it every 10 days. */
 export default function StoreStripePayouts({ storeId }: { storeId: string }) {
   const qc = useQueryClient();
   const [busy, setBusy] = useState<null | 'onboard' | 'dashboard'>(null);
@@ -70,10 +70,10 @@ export default function StoreStripePayouts({ storeId }: { storeId: string }) {
               {status.isLoading
                 ? 'Έλεγχος…'
                 : ready
-                  ? 'Συνδεδεμένο. Τα χρήματα από παραγγελίες με κάρτα μεταφέρονται αυτόματα κάθε Δευτέρα.'
+                  ? 'Συνδεδεμένο. Τα χρήματα από παραγγελίες με κάρτα μεταφέρονται αυτόματα κάθε 10 ημέρες.'
                   : s?.connected
                     ? 'Η σύνδεση δεν ολοκληρώθηκε. Συνέχισε τη φόρμα της Stripe για να ενεργοποιηθούν οι πληρωμές.'
-                    : 'Σύνδεσε τον τραπεζικό σου λογαριασμό μέσω Stripe για να πληρώνεσαι αυτόματα κάθε Δευτέρα.'}
+                    : 'Σύνδεσε τον τραπεζικό σου λογαριασμό μέσω Stripe για να πληρώνεσαι αυτόματα κάθε 10 ημέρες.'}
             </p>
           </div>
         </div>
