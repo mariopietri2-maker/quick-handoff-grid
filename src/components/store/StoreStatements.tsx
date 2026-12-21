@@ -51,7 +51,7 @@ export default function StoreStatements({ storeId }: { storeId: string }) {
           <div className="min-w-0 flex-1">
             <p className="font-heading font-bold">Εκκαθαρίσεις</p>
             <p className="text-sm text-muted-foreground">
-              Πριν από κάθε πληρωμή (κάθε 10 ημέρες) εκδίδεται εκκαθάριση της περιόδου: πωλήσεις, φιλοδωρήματα και χρεώσεις.
+              Οι εκκαθαρίσεις της περιόδου (πωλήσεις, φιλοδωρήματα, χρεώσεις) εμφανίζονται εδώ όταν εκδοθούν.
             </p>
           </div>
         </div>

@@ -250,7 +250,7 @@ export default function AdminDashboard(props: Props) {
           sub={todayMoney.count ? `μέση παραγγελία €${todayMoney.avg.toFixed(2)}` : 'καμία παράδοση ακόμα'}
           icon={CreditCard} iconCls="bg-sky-500/10 text-sky-600" />
         <button type="button" className="text-left" onClick={() => props.onNavigate?.('store_payables')}>
-          <Kpi label="Οφείλονται σε καταστήματα" value={`€${owed.toFixed(2)}`} sub="πληρώνονται αυτόματα κάθε 10 ημέρες"
+          <Kpi label="Οφείλονται σε καταστήματα" value={`€${owed.toFixed(2)}`} sub="πληρώνονται αυτόματα μία φορά τον μήνα"
             icon={Clock} iconCls="bg-amber-500/10 text-amber-600" />
         </button>
       </div>
