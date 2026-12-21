@@ -17,6 +17,15 @@ fun trf(template: String, vararg args: Any?): String =
 
 private val EN: Map<String, String> by lazy {
     hashMapOf(
+        "Έχεις κουπόνι −€%s · πάτα για χρήση" to "You have a −€%s coupon · tap to use",
+        "%s πόντοι · εξαργύρωσε για €%s" to "%s points · redeem for €%s",
+        "%s πόντοι · %s = €%s" to "%s points · %s = €%s",
+        "Έχεις κωδικό φίλου −€%s · πάτα για χρήση" to "You have a friend code −€%s · tap to use",
+        "Εσύ και ο φίλος σου παίρνετε €%s" to "You and your friend each get €%s",
+        "Παίρνεις €%s έκπτωση στην πρώτη σου παραγγελία" to "You get €%s off your first order",
+        "Κερδίζεις 1 πόντο για κάθε €1 που πληρώνεις. %s πόντοι = κωδικός €%s για παραγγελία από €%s." to "You earn 1 point for every €1 you pay. %s points = a €%s code for orders from €%s.",
+        "Ανταμοιβές" to "Rewards",
+        "Κάλεσε φίλους" to "Invite friends",
         "Η παραγγελία δεν στάλθηκε ακόμα. Πλήρωσε για να πάει στο κατάστημα." to "Your order hasn't been sent yet. Pay so it goes to the store.",
         "Κλειστό" to "Closed",
         "Παράδοση σε" to "Deliver to",
