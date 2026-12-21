@@ -310,25 +310,8 @@
     </div>
   </section>
 
-  <!-- Scene 4 · Stats -->
+  <!-- Scene 4 · CTA -->
   <section class="scene" data-scene="4">
-    <div class="stats-scene">
-      <p class="eyebrow rise">Live στην παραγωγή</p>
-      <h2 class="rise d1">Όχι mockups. <em>Πραγματικά δεδομένα.</em></h2>
-      <div class="kpi-grid">
-        <div class="kpi rise d1"><p>Παραγγελίες</p><b>37</b><small>25 παραδομένες</small></div>
-        <div class="kpi rise d2"><p>GMV παραδομένων</p><b>€497</b><small>μέσο καλάθι ~€19,90</small></div>
-        <div class="kpi rise d3"><p>Ζωντανά καταστήματα</p><b>6</b><small>με πλήρες μενού</small></div>
-        <div class="kpi rise d4"><p>Οδηγοί</p><b>25</b><small>εγγεγραμμένοι</small></div>
-        <div class="kpi rise d5"><p>Χωρητικότητα</p><b>45 rps</b><small>burst · 100% success</small></div>
-        <div class="kpi rise d6"><p>Apps</p><b>5</b><small>Web · Android · iOS</small></div>
-      </div>
-      <p class="stats-note rise d6">Snapshot Supabase production · Αύγουστος 2026</p>
-    </div>
-  </section>
-
-  <!-- Scene 5 · CTA -->
-  <section class="scene" data-scene="5">
     <div class="cta-scene">
       <p class="eyebrow rise" style="justify-content:center">Έτοιμο για ανάπτυξη</p>
       <h2 class="rise d1">Δοκίμασέ το <em>ζωντανά</em>, τώρα.</h2>
@@ -347,8 +330,8 @@
 
 <script>
   const SCENES = Array.from(document.querySelectorAll(".scene"));
-  const PLAN = [0, 4200, 9000, 14200, 19400]; // scene start times (ms)
-  const TOTAL = 24500; // full duration before progress bar completes
+  const PLAN = [0, 4200, 9000, 14200]; // scene start times (ms)
+  const TOTAL = 19300; // full duration before progress bar completes
 
   const bar = document.getElementById("bar");
   requestAnimationFrame(() => {

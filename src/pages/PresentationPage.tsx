@@ -251,7 +251,7 @@ export default function PresentationPage() {
               className="mt-3.5 flex flex-wrap justify-center gap-2.5 animate-fade-in"
               style={{ animationDelay: '0.4s', animationFillMode: 'both' }}
             >
-              {['Promo video', 'PDF · 13 σελίδες', 'Πελάτες · Καταστήματα · Οδηγοί'].map((chip) => (
+              {['Promo video', 'PDF · 11 σελίδες', 'Πελάτες · Καταστήματα · Οδηγοί'].map((chip) => (
                 <span
                   key={chip}
                   className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-black/[0.18] border border-white/25 text-xs font-heading font-semibold text-white/90"
@@ -342,7 +342,7 @@ export default function PresentationPage() {
                     Fresh2GO.GR — Παρουσίαση
                   </p>
                   <p className="text-sm text-white/60 max-w-sm mb-8">
-                    13 σελίδες · η συσκευή σου προβάλλει το PDF καλύτερα σε πλήρη οθόνη.
+                    11 σελίδες · η συσκευή σου προβάλλει το PDF καλύτερα σε πλήρη οθόνη.
                   </p>
                   <a
                     href={PDF_SRC}
@@ -366,7 +366,7 @@ export default function PresentationPage() {
             </div>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-white/55">
-                Έγγραφο 13 σελίδων · πρόβλημα, ροή, τεχνολογία, οικονομικά.
+                Έγγραφο 11 σελίδων · πρόβλημα, ροή, τεχνολογία, κόστος.
               </p>
               <div className="flex flex-wrap gap-2.5">
                 <a
