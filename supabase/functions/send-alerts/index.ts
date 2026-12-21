@@ -125,7 +125,7 @@ Deno.serve(async (req) => {
 
 function webhookPayload(row: AlertRow) {
   return {
-    source: "fresh-delivery",
+    source: "fresh2go",
     event_type: row.event_type,
     severity: row.severity,
     title: row.title,

@@ -63,16 +63,16 @@ const ROLES = [
     chip: 'bg-[#3E8FE0]/15 text-[#7FB5F0] border-[#3E8FE0]/30',
     title: 'Καταστήματα',
     text: 'Μενού, ωράρια, αποδοχή παραγγελιών και εικόνα πωλήσεων.',
-    domain: 'freshdelivery.app',
-    href: 'https://freshdelivery.app/store',
+    domain: 'fresh2go.gr',
+    href: 'https://fresh2go.gr/store',
   },
   {
     icon: Bike,
     chip: 'bg-[#3BB98C]/15 text-[#5FD8A8] border-[#3BB98C]/30',
     title: 'Οδηγοί',
     text: 'Προσφορές δρομολογίων, πλοήγηση και δίκαια κέρδη.',
-    domain: 'freshdelivery.app',
-    href: 'https://freshdelivery.app/driver',
+    domain: 'fresh2go.gr',
+    href: 'https://fresh2go.gr/driver',
   },
 ];
 
@@ -86,10 +86,10 @@ const PORTALS = [
     style: 'linear-gradient(120deg, hsl(24 90% 55%), hsl(24 100% 62%) 55%, hsl(20 85% 45%))',
   },
   {
-    title: 'freshdelivery.app',
+    title: 'fresh2go.gr/driver',
     subtitle: 'Η πλευρά διανομής',
     text: 'Οδηγοί, καταστήματα και διαχείριση — όλη η επιχείρηση σε μία οθόνη.',
-    href: 'https://freshdelivery.app/driver',
+    href: 'https://fresh2go.gr/driver',
     cta: 'Μπες στη διανομή',
     style: 'linear-gradient(120deg, #141417, #2A2118 60%, #4A2C12)',
   },
@@ -203,8 +203,8 @@ export default function PresentationPage() {
               className="text-white/85 text-base sm:text-lg max-w-xl mx-auto mb-9 leading-relaxed animate-fade-in"
               style={{ animationDelay: '0.2s', animationFillMode: 'both' }}
             >
-              Μία πλατφόρμα, δύο πύλες: οι πελάτες στο fresh2go.gr,
-              η διανομή στο freshdelivery.app — όλα live.
+              Μία πλατφόρμα για όλους: πελάτες, καταστήματα και οδηγοί
+              στο fresh2go.gr — όλα live.
             </p>
 
             <div
@@ -234,7 +234,7 @@ export default function PresentationPage() {
             >
               {[
                 { label: 'Πελάτες → fresh2go.gr', href: 'https://fresh2go.gr/order' },
-                { label: 'Διανομή → freshdelivery.app', href: 'https://freshdelivery.app/driver' },
+                { label: 'Διανομή → fresh2go.gr/driver', href: 'https://fresh2go.gr/driver' },
               ].map((portal) => (
                 <a
                   key={portal.label}
@@ -527,7 +527,7 @@ export default function PresentationPage() {
             </h2>
             <p className="text-white/85 max-w-md mx-auto mb-8">
               Πελάτης; Παράγγειλε στο fresh2go.gr. Οδηγός ή κατάστημα;
-              Μπες στο freshdelivery.app.
+              Μπες από το ίδιο site.
             </p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <a
@@ -538,11 +538,11 @@ export default function PresentationPage() {
                 <ArrowRight className="h-5 w-5" />
               </a>
               <a
-                href="https://freshdelivery.app/driver"
+                href="https://fresh2go.gr/driver"
                 className="inline-flex items-center justify-center gap-2 h-14 px-7 text-base font-heading font-semibold rounded-xl press-scale border-white/50 bg-white/10 text-white hover:bg-white/20"
               >
                 <Bike className="h-5 w-5" />
-                Διανομή στο freshdelivery.app
+                Είσοδος οδηγού
               </a>
             </div>
             <Link

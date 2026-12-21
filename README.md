@@ -20,11 +20,11 @@
 
 ## 🚀 Live & links
 
-- 🌐 **Live:** [freshdelivery.app](https://fresh2go.gr)
+- 🌐 **Live:** [fresh2go.gr](https://fresh2go.gr)
 - 🛣️ **Mirror:** [quick-handoff-grid-production.up.railway.app](https://quick-handoff-grid-production.up.railway.app)
 - 📱 **Native apps:** Android APKs via [download page](https://fresh2go.gr/download)
 - 🏪 **Store PWA:** installable from `/store`
-- 📊 **Product deck:** [freshdelivery.app/presentation](https://fresh2go.gr/presentation)
+- 📊 **Product deck:** [fresh2go.gr/presentation](https://fresh2go.gr/presentation)
 
 ---
 

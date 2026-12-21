@@ -20,10 +20,8 @@ function json(body: unknown, status = 200) {
 }
 
 const ALLOWED_REDIRECT_ORIGINS = new Set([
-  "https://freshdelivery.app",
   "https://fresh2go.gr",
   "https://www.fresh2go.gr",
-  "https://fresh-delivery-rho.vercel.app",
   "https://quick-handoff-grid-production.up.railway.app",
   "http://localhost:5173",
   "http://127.0.0.1:5173",

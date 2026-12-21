@@ -119,7 +119,7 @@ export async function initNotificationChannels() {
     await LocalNotifications.createChannel({
       id: 'driver-offers-v6',
       name: 'Νέες παραγγελίες',
-      description: 'Ήχος προσφοράς Fresh2GO.GR (fresh_delivery)',
+      description: 'Ήχος προσφοράς Fresh2GO',
       importance: 5,
       visibility: 1,
       vibration: true,
@@ -133,7 +133,7 @@ export async function initNotificationChannels() {
     await LocalNotifications.createChannel({
       id: 'driver-offers-v3',
       name: 'Νέες παραγγελίες',
-      description: 'Ήχος προσφοράς Fresh2GO.GR (fresh_delivery)',
+      description: 'Ήχος προσφοράς Fresh2GO',
       importance: 5,
       visibility: 1,
       vibration: true,
