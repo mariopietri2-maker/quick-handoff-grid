@@ -1,7 +1,8 @@
 /**
- * Automatic store payouts: runs every day from cron; a connected store is paid its
- * wallet balance (Stripe Transfer) once `store_payout_interval_days` (default 10)
- * have passed since its last payout. An admin can also press "Run now"
+ * Automatic store payouts: runs every day from cron. Monthly mode (default) pays each
+ * connected store its wallet balance once per calendar month from `store_payout_day`;
+ * interval mode pays once `store_payout_interval_days` have passed since its last payout.
+ * Stores with payout_statement_required = false are paid without an Epsilon statement first. An admin can also press "Run now"
  * (body.force = true pays every store that is owed money, ignoring the interval).
  *
  * Safety: the wallet is debited first (begin_store_payout), the transfer uses the
@@ -41,7 +42,7 @@ Deno.serve(async (req) => {
 
   const { data: settings } = await admin
     .from("platform_settings")
-    .select("store_auto_payouts_enabled, store_payout_min, store_payout_statement_required, store_payout_interval_days")
+    .select("store_auto_payouts_enabled, store_payout_min, store_payout_statement_required, store_payout_interval_days, store_payout_schedule, store_payout_day")
     .eq("id", 1)
     .maybeSingle();
   if (!isManual && !settings?.store_auto_payouts_enabled) {
@@ -49,15 +50,18 @@ Deno.serve(async (req) => {
   }
   const minPayout = Number(settings?.store_payout_min ?? 10);
   const intervalDays = Math.max(1, Number(settings?.store_payout_interval_days ?? 10));
+  const monthly = (settings?.store_payout_schedule ?? "monthly") === "monthly";
+  const payoutDay = Math.min(28, Math.max(1, Number(settings?.store_payout_day ?? 1)));
   const force = isManual && Boolean(body.force);
   // Epsilon payout statement must be issued before any money moves (admin switch).
   const statementRequired = settings?.store_payout_statement_required !== false;
   const epsilon = statementRequired ? await loadEpsilonCfg(admin) : null;
+  const athensDay = Number(new Date().toLocaleDateString("en-GB", { day: "numeric", timeZone: "Europe/Athens" }));
 
   const stripe = createStripeClient("live");
   const { data: stores } = await admin
     .from("stores")
-    .select("id, name, legal_name, afm, doy, address, stripe_account_id")
+    .select("id, name, legal_name, afm, doy, address, stripe_account_id, payout_statement_required")
     .not("stripe_account_id", "is", null);
 
   // Platform money actually available to send (EUR, cents).
@@ -90,7 +94,25 @@ Deno.serve(async (req) => {
     }
 
     // Every N days: skip stores paid recently.
-    if (!force) {
+    if (!force && monthly) {
+      // Monthly: once per calendar month (Athens), from the payout day on; retried daily until it goes through.
+      if (athensDay < payoutDay) {
+        results.push({ store: s.name, status: "not_due", next_in_days: payoutDay - athensDay });
+        continue;
+      }
+      const { data: thisMonth } = await admin
+        .from("store_payouts")
+        .select("id")
+        .eq("store_id", s.id)
+        .neq("status", "failed")
+        .like("period_key", `${period.slice(0, 7)}%`)
+        .limit(1)
+        .maybeSingle();
+      if (thisMonth) {
+        results.push({ store: s.name, status: "not_due" });
+        continue;
+      }
+    } else if (!force) {
       const { data: lastPayout } = await admin
         .from("store_payouts")
         .select("created_at")
@@ -121,7 +143,7 @@ Deno.serve(async (req) => {
     // Payout statement through Epsilon, BEFORE the transfer. If it can't be issued,
     // this store's money is held (nothing is debited) and the admin is alerted.
     let statementId: string | null = null;
-    if (statementRequired) {
+    if (statementRequired && s.payout_statement_required !== false) {
       const st = await ensureStatement(admin, epsilon, s, period, owed / 100, dryRun);
       if (!st.ok) {
         results.push({ store: s.name, status: "held_no_statement", amount: owed / 100, error: st.error });

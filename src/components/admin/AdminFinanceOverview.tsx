@@ -28,7 +28,7 @@ export default function AdminFinanceOverview({ onNavigate }: { onNavigate?: (id:
         sb.from('store_wallet_ledger').select('store_id, type, amount, created_at').gte('created_at', since),
         sb.from('store_wallets').select('store_id, available_balance'),
         sb.from('stores').select('id, name, stripe_account_id, stripe_payouts_enabled, is_active'),
-        sb.from('platform_settings').select('store_auto_payouts_enabled, store_payout_interval_days, store_payout_statement_required').eq('id', 1).maybeSingle(),
+        sb.from('platform_settings').select('store_auto_payouts_enabled, store_payout_interval_days, store_payout_statement_required, store_payout_schedule, store_payout_day').eq('id', 1).maybeSingle(),
         sb.from('store_payouts').select('store_id, amount, status, created_at').order('created_at', { ascending: false }).limit(50),
       ]);
       return {
@@ -120,9 +120,10 @@ export default function AdminFinanceOverview({ onNavigate }: { onNavigate?: (id:
             </div>
             <p className="mb-2 text-xs text-muted-foreground">
               {m.settings?.store_auto_payouts_enabled
-                ? `Αυτόματα κάθε ${m.settings?.store_payout_interval_days ?? 10} ημέρες.`
+                ? (m.settings?.store_payout_schedule ?? 'monthly') === 'monthly'
+                  ? `Αυτόματα μία φορά τον μήνα (από την ${m.settings?.store_payout_day ?? 1}η).`
+                  : `Αυτόματα κάθε ${m.settings?.store_payout_interval_days ?? 10} ημέρες.`
                 : 'Οι αυτόματες πληρωμές είναι απενεργοποιημένες.'}
-              {m.settings?.store_payout_statement_required ? ' Πριν από κάθε πληρωμή εκδίδεται εκκαθάριση μέσω Epsilon.' : ''}
             </p>
             {m.perStore.map((s) => (
               <div key={s.id} className="flex items-center justify-between border-t py-2 text-sm">

@@ -36,10 +36,10 @@ export default function AdminStorePayouts() {
     queryFn: async () => {
       const { data } = await (supabase as any)
         .from('platform_settings')
-        .select('store_auto_payouts_enabled, store_payout_min, store_payout_statement_required, store_payout_interval_days')
+        .select('store_auto_payouts_enabled, store_payout_min, store_payout_statement_required, store_payout_interval_days, store_payout_schedule, store_payout_day')
         .eq('id', 1)
         .maybeSingle();
-      return data as { store_auto_payouts_enabled: boolean; store_payout_min: number; store_payout_statement_required: boolean; store_payout_interval_days: number } | null;
+      return data as { store_auto_payouts_enabled: boolean; store_payout_min: number; store_payout_statement_required: boolean; store_payout_interval_days: number; store_payout_schedule: string; store_payout_day: number } | null;
     },
   });
 
@@ -48,10 +48,10 @@ export default function AdminStorePayouts() {
     queryFn: async () => {
       const { data } = await (supabase as any)
         .from('stores')
-        .select('id, name, stripe_account_id, stripe_payouts_enabled')
+        .select('id, name, stripe_account_id, stripe_payouts_enabled, payout_statement_required')
         .eq('is_active', true)
         .order('name');
-      return (data ?? []) as { id: string; name: string; stripe_account_id: string | null; stripe_payouts_enabled: boolean }[];
+      return (data ?? []) as { id: string; name: string; stripe_account_id: string | null; stripe_payouts_enabled: boolean; payout_statement_required: boolean }[];
     },
   });
 
@@ -83,7 +83,7 @@ export default function AdminStorePayouts() {
     },
   });
 
-  const save = async (patch: Partial<{ store_auto_payouts_enabled: boolean; store_payout_min: number; store_payout_statement_required: boolean; store_payout_interval_days: number }>) => {
+  const save = async (patch: Partial<{ store_auto_payouts_enabled: boolean; store_payout_min: number; store_payout_statement_required: boolean; store_payout_interval_days: number; store_payout_schedule: string; store_payout_day: number }>) => {
     const { error } = await (supabase as any).from('platform_settings').update(patch).eq('id', 1);
     if (error) toast.error(error.message);
     else void qc.invalidateQueries({ queryKey: ['payout-settings'] });
@@ -109,6 +109,7 @@ export default function AdminStorePayouts() {
   };
 
   const enabled = !!settings.data?.store_auto_payouts_enabled;
+  const monthly = (settings.data?.store_payout_schedule ?? 'monthly') === 'monthly';
 
   return (
     <Card>
@@ -117,7 +118,9 @@ export default function AdminStorePayouts() {
           <div>
             <p className="font-heading font-bold">Αυτόματες πληρωμές καταστημάτων (Stripe)</p>
             <p className="text-sm text-muted-foreground">
-              Κάθε {settings.data?.store_payout_interval_days ?? 10} ημέρες μεταφέρεται αυτόματα το υπόλοιπο κάθε
+              {monthly
+                ? `Μία φορά τον μήνα (από την ${settings.data?.store_payout_day ?? 1}η) μεταφέρεται αυτόματα το υπόλοιπο κάθε`
+                : `Κάθε ${settings.data?.store_payout_interval_days ?? 10} ημέρες μεταφέρεται αυτόματα το υπόλοιπο κάθε`}
               καταστήματος στον τραπεζικό του λογαριασμό (ελέγχεται κάθε πρωί στις 11:13). Το κατάστημα συνδέει
               μόνο του την τράπεζά του από την εφαρμογή καταστήματος → Ρυθμίσεις.
             </p>
@@ -143,7 +146,31 @@ export default function AdminStorePayouts() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm text-muted-foreground">Πληρωμή κάθε</span>
+          <select
+            className="h-8 rounded-md border border-input bg-background px-2 text-sm"
+            value={monthly ? 'monthly' : 'interval'}
+            onChange={(e) => void save({ store_payout_schedule: e.target.value })}
+          >
+            <option value="monthly">Μηνιαία πληρωμή</option>
+            <option value="interval">Πληρωμή κάθε N ημέρες</option>
+          </select>
+          {monthly ? (<>
+          <span className="text-sm text-muted-foreground">την</span>
+          <Input
+            type="number"
+            min={1}
+            max={28}
+            step={1}
+            className="h-8 w-16"
+            defaultValue={settings.data?.store_payout_day ?? 1}
+            key={`day-${settings.data?.store_payout_day ?? 1}`}
+            onBlur={(e) => {
+              const v = Math.min(28, Math.max(1, Math.round(Number(e.target.value) || 1)));
+              if (v !== Number(settings.data?.store_payout_day)) void save({ store_payout_day: v });
+            }}
+          />
+          <span className="text-sm text-muted-foreground mr-3">του μήνα</span>
+          </>) : (<>
           <Input
             type="number"
             min={1}
@@ -158,6 +185,7 @@ export default function AdminStorePayouts() {
             }}
           />
           <span className="text-sm text-muted-foreground mr-3">ημέρες</span>
+          </>)}
           <span className="text-sm text-muted-foreground">Ελάχιστο ποσό πληρωμής €</span>
           <Input
             type="number"
@@ -192,7 +220,17 @@ export default function AdminStorePayouts() {
         <div className="rounded-lg border border-border divide-y divide-border text-sm">
           {(stores.data ?? []).map((s) => (
             <div key={s.id} className="flex items-center justify-between px-3 py-2">
-              <span className="font-medium">{s.name}</span>
+              <span className="font-medium flex-1">{s.name}</span>
+              <label className="mr-3 flex items-center gap-1.5 text-xs text-muted-foreground">
+                Epsilon πρώτα
+                <Switch
+                  checked={s.payout_statement_required !== false}
+                  onCheckedChange={async (v) => {
+                    const { error } = await (supabase as any).from('stores').update({ payout_statement_required: v }).eq('id', s.id);
+                    if (error) toast.error(error.message); else void stores.refetch();
+                  }}
+                />
+              </label>
               {s.stripe_payouts_enabled ? (
                 <Badge className="bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/15">Συνδεδεμένο</Badge>
               ) : s.stripe_account_id ? (
