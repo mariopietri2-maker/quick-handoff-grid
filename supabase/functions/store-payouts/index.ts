@@ -50,7 +50,8 @@ Deno.serve(async (req) => {
   }
   const minPayout = Number(settings?.store_payout_min ?? 10);
   const intervalDays = Math.max(1, Number(settings?.store_payout_interval_days ?? 10));
-  const monthly = (settings?.store_payout_schedule ?? "monthly") === "monthly";
+  const schedule = String(settings?.store_payout_schedule ?? "semimonthly");
+  const monthly = schedule === "monthly" || schedule === "semimonthly";
   const payoutDay = Math.min(28, Math.max(1, Number(settings?.store_payout_day ?? 1)));
   const force = isManual && Boolean(body.force);
   // Epsilon payout statement must be issued before any money moves (admin switch).
@@ -72,6 +73,14 @@ Deno.serve(async (req) => {
 
   // One payout (and one statement) per store per day; the interval decides which day.
   const period = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Athens" });
+  // Current pay window as period_key bounds: the month, or its half (1st–15th, 16th–end).
+  const ym = period.slice(0, 7);
+  const [yy, mm] = ym.split("-").map(Number);
+  const nextMonth = `${mm === 12 ? yy + 1 : yy}-${String(mm === 12 ? 1 : mm + 1).padStart(2, "0")}-01`;
+  const secondHalf = schedule === "semimonthly" && athensDay >= 16;
+  const windowStart = secondHalf ? `${ym}-16` : `${ym}-01`;
+  const windowEnd = schedule === "semimonthly" && !secondHalf ? `${ym}-16` : nextMonth;
+  const windowDayStart = secondHalf ? 16 : schedule === "semimonthly" ? 1 : payoutDay;
   const results: Record<string, unknown>[] = [];
 
   for (const s of stores ?? []) {
@@ -100,19 +109,20 @@ Deno.serve(async (req) => {
     // Every N days: skip stores paid recently.
     if (!force && monthly) {
       // Monthly: once per calendar month (Athens), from the payout day on; retried daily until it goes through.
-      if (athensDay < payoutDay) {
-        results.push({ store: s.name, status: "not_due", next_in_days: payoutDay - athensDay });
+      if (athensDay < windowDayStart) {
+        results.push({ store: s.name, status: "not_due", next_in_days: windowDayStart - athensDay });
         continue;
       }
-      const { data: thisMonth } = await admin
+      const { data: thisWindow } = await admin
         .from("store_payouts")
         .select("id")
         .eq("store_id", s.id)
         .neq("status", "failed")
-        .like("period_key", `${period.slice(0, 7)}%`)
+        .gte("period_key", windowStart)
+        .lt("period_key", windowEnd)
         .limit(1)
         .maybeSingle();
-      if (thisMonth) {
+      if (thisWindow) {
         results.push({ store: s.name, status: "not_due" });
         continue;
       }
@@ -204,7 +214,7 @@ Deno.serve(async (req) => {
   }
 
   // Stores paid by bank transfer: remind the admin once a month, from the payout day on.
-  if (!dryRun && monthly && athensDay >= payoutDay) {
+  if (!dryRun && monthly && athensDay >= windowDayStart) {
     const { data: manualStores } = await admin
       .from("stores")
       .select("id, name")
@@ -216,7 +226,7 @@ Deno.serve(async (req) => {
       const owed = Number(w?.available_balance ?? 0);
       if (owed < Math.max(minPayout, 1)) continue;
       const { data: paid } = await admin.from("store_payouts").select("id").eq("store_id", m.id).neq("status", "failed")
-        .like("period_key", `${period.slice(0, 7)}%`).limit(1).maybeSingle();
+        .gte("period_key", windowStart).lt("period_key", windowEnd).limit(1).maybeSingle();
       if (paid) continue;
       due.push(`${String(m.name ?? "").trim()}: €${owed.toFixed(2)}`);
       results.push({ store: m.name, status: "manual_due", amount: owed });
@@ -227,7 +237,7 @@ Deno.serve(async (req) => {
         severity: "warn",
         title: "Fresh2GO: πλήρωσε τα καταστήματα με μεταφορά",
         body: `${due.join("\n")}\nΜετά: admin → Οικονομικά → Πληρωμές καταστημάτων → «Καταχώριση πληρωμής που έκανα».`,
-        dedupe_key: `store_manual_payout_due:${period.slice(0, 7)}`,
+        dedupe_key: `store_manual_payout_due:${windowStart}`,
       }).catch(() => {});
     }
   }

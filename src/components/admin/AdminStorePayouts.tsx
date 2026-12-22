@@ -135,7 +135,8 @@ export default function AdminStorePayouts() {
   };
 
   const enabled = !!settings.data?.store_auto_payouts_enabled;
-  const monthly = (settings.data?.store_payout_schedule ?? 'monthly') === 'monthly';
+  const schedule = settings.data?.store_payout_schedule ?? 'semimonthly';
+  const monthly = schedule === 'monthly';
 
   return (
     <Card>
@@ -144,7 +145,9 @@ export default function AdminStorePayouts() {
           <div>
             <p className="font-heading font-bold">Αυτόματες πληρωμές καταστημάτων (Stripe)</p>
             <p className="text-sm text-muted-foreground">
-              {monthly
+              {schedule === 'semimonthly'
+                ? 'Δύο φορές τον μήνα (1η και 16η) μεταφέρεται αυτόματα το υπόλοιπο κάθε'
+                : monthly
                 ? `Μία φορά τον μήνα (από την ${settings.data?.store_payout_day ?? 1}η) μεταφέρεται αυτόματα το υπόλοιπο κάθε`
                 : `Κάθε ${settings.data?.store_payout_interval_days ?? 10} ημέρες μεταφέρεται αυτόματα το υπόλοιπο κάθε`}
               καταστήματος στον τραπεζικό του λογαριασμό (ελέγχεται κάθε πρωί στις 11:13). Το κατάστημα συνδέει
@@ -174,9 +177,10 @@ export default function AdminStorePayouts() {
         <div className="flex flex-wrap items-center gap-2">
           <select
             className="h-8 rounded-md border border-input bg-background px-2 text-sm"
-            value={monthly ? 'monthly' : 'interval'}
+            value={schedule}
             onChange={(e) => void save({ store_payout_schedule: e.target.value })}
           >
+            <option value="semimonthly">Δύο φορές τον μήνα (1η και 16η)</option>
             <option value="monthly">Μηνιαία πληρωμή</option>
             <option value="interval">Πληρωμή κάθε N ημέρες</option>
           </select>
@@ -196,7 +200,7 @@ export default function AdminStorePayouts() {
             }}
           />
           <span className="text-sm text-muted-foreground mr-3">του μήνα</span>
-          </>) : (<>
+          </>) : schedule === 'semimonthly' ? null : (<>
           <Input
             type="number"
             min={1}
