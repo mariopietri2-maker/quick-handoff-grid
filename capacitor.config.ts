@@ -14,7 +14,6 @@ const config: CapacitorConfig = {
     allowNavigation: [
       'https://fresh2go.gr/*',
       'https://quick-handoff-grid-8qu8.vercel.app/*',
-      'https://freshdelivery.app/*',
       'https://*.vercel.app/*',
       'https://ojkesspghyqmjmupybva.supabase.co/*',
       'https://*.supabase.co/*',

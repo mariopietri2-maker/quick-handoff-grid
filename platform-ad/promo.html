@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>fresh2go — Platform Promo</title>
+<title>Fresh2GO — Platform Promo</title>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300..700&display=swap');
 
@@ -31,13 +31,13 @@
     width: 1280px;
     height: 720px;
     overflow: hidden;
-    font-family: 'DM Sans', 'Segoe UI', system-ui, sans-serif;
+    font-family: Commissioner, 'Segoe UI', system-ui, sans-serif;
     background: var(--bg);
     color: var(--ink);
     position: relative;
   }
 
-  h1, h2, b, .eyebrow { font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif; }
+  h1, h2, b, .eyebrow { font-family: Commissioner, 'Segoe UI', system-ui, sans-serif; }
 
   /* Ambient background */
   .glow {
@@ -64,8 +64,8 @@
   .watermark {
     position: absolute; top: 34px; left: 44px; z-index: 20;
     display: flex; align-items: center; gap: 12px;
-    font-size: 15px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase;
-    color: var(--ink); font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    font-size: 19px; font-weight: 800; letter-spacing: 0;
+    color: var(--ink); font-family: Commissioner, system-ui, sans-serif;
   }
   .watermark .mark {
     width: 40px; height: 40px; border-radius: 12px;
@@ -242,7 +242,7 @@
     background: var(--grad);
     padding: 16px 44px; border-radius: 22px;
     box-shadow: 0 22px 60px hsl(24 100% 55% / .38);
-    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    font-family: Commissioner, system-ui, sans-serif;
   }
   .scene.on .cta-scene-url { animation: rise .75s .5s cubic-bezier(.2,.9,.25,1) forwards, pulse 2s 1.4s infinite; }
   .cta-scene .platforms { display: flex; gap: 12px; justify-content: center; margin-top: 28px; }
@@ -259,14 +259,14 @@
   <div class="glow" style="width:340px;height:340px;left:44%;bottom:-190px;background:hsl(24 90% 60%);opacity:.16;animation-delay:7s;"></div>
   <div class="grid-bg"></div>
 
-  <div class="watermark"><span class="mark">2GO</span><span>Fresh2GO.GR</span></div>
+  <div class="watermark"><span class="mark"><svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="23" fill="#EA580C"/><g transform="translate(50 50) scale(1.0) translate(-50 -50)"><path d="M38 37 V31 a12 12 0 0 1 24 0 V37" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/><path d="M25 38 h50 l-3.4 39.6 a5 5 0 0 1 -5 4.4 H33.4 a5 5 0 0 1 -5 -4.4 Z" fill="#fff"/><path d="M44 51 l11 8.5 -11 8.5" fill="none" stroke="#EA580C" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M63 22 c5 -8 14 -9 18 -7 c-1 8 -9 13 -18 7z" fill="#FDE68A"/></g></svg></span><span>Fresh2GO</span></div>
   <div class="corner">ΙΩΑΝΝΙΝΑ · ΕΛΛΑΣ</div>
 
   <!-- Scene 1 · Logo -->
   <section class="scene" data-scene="1">
     <div class="logo-scene">
-      <div class="emblem">2GO</div>
-      <h1>Fresh2GO<span>.GR</span></h1>
+      <div class="emblem"><svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="23" fill="#EA580C"/><g transform="translate(50 50) scale(1.0) translate(-50 -50)"><path d="M38 37 V31 a12 12 0 0 1 24 0 V37" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/><path d="M25 38 h50 l-3.4 39.6 a5 5 0 0 1 -5 4.4 H33.4 a5 5 0 0 1 -5 -4.4 Z" fill="#fff"/><path d="M44 51 l11 8.5 -11 8.5" fill="none" stroke="#EA580C" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M63 22 c5 -8 14 -9 18 -7 c-1 8 -9 13 -18 7z" fill="#FDE68A"/></g></svg></div>
+      <h1>Fresh<span>2GO</span></h1>
       <p class="sub">Φρέσκο · Σε 2 · Στην πόρτα σου</p>
       <div class="rule rise"></div>
     </div>
@@ -310,30 +310,13 @@
     </div>
   </section>
 
-  <!-- Scene 4 · Stats -->
+  <!-- Scene 4 · CTA -->
   <section class="scene" data-scene="4">
-    <div class="stats-scene">
-      <p class="eyebrow rise">Live στην παραγωγή</p>
-      <h2 class="rise d1">Όχι mockups. <em>Πραγματικά δεδομένα.</em></h2>
-      <div class="kpi-grid">
-        <div class="kpi rise d1"><p>Παραγγελίες</p><b>37</b><small>25 παραδομένες</small></div>
-        <div class="kpi rise d2"><p>GMV παραδομένων</p><b>€497</b><small>μέσο καλάθι ~€19,90</small></div>
-        <div class="kpi rise d3"><p>Ζωντανά καταστήματα</p><b>6</b><small>με πλήρες μενού</small></div>
-        <div class="kpi rise d4"><p>Οδηγοί</p><b>25</b><small>εγγεγραμμένοι</small></div>
-        <div class="kpi rise d5"><p>Χωρητικότητα</p><b>45 rps</b><small>burst · 100% success</small></div>
-        <div class="kpi rise d6"><p>Apps</p><b>5</b><small>Web · Android · iOS</small></div>
-      </div>
-      <p class="stats-note rise d6">Snapshot Supabase production · Αύγουστος 2026</p>
-    </div>
-  </section>
-
-  <!-- Scene 5 · CTA -->
-  <section class="scene" data-scene="5">
     <div class="cta-scene">
       <p class="eyebrow rise" style="justify-content:center">Έτοιμο για ανάπτυξη</p>
       <h2 class="rise d1">Δοκίμασέ το <em>ζωντανά</em>, τώρα.</h2>
       <div class="cta-scene-url url rise d2">fresh2go.gr</div>
-      <p class="rise d3" style="margin-top:22px;font-size:22px;font-weight:700;color:var(--muted)">Οδηγοί &amp; καταστήματα → <b style="color:var(--accent-dark)">freshdelivery.app</b></p>
+      <p class="rise d3" style="margin-top:22px;font-size:22px;font-weight:700;color:var(--muted)">Οδηγοί &amp; καταστήματα → <b style="color:var(--accent-dark)">fresh2go.gr</b></p>
       <div class="platforms rise d3">
         <span class="chip">Web PWA</span>
         <span class="chip">Android APK / AAB</span>
@@ -347,8 +330,8 @@
 
 <script>
   const SCENES = Array.from(document.querySelectorAll(".scene"));
-  const PLAN = [0, 4200, 9000, 14200, 19400]; // scene start times (ms)
-  const TOTAL = 24500; // full duration before progress bar completes
+  const PLAN = [0, 4200, 9000, 14200]; // scene start times (ms)
+  const TOTAL = 19300; // full duration before progress bar completes
 
   const bar = document.getElementById("bar");
   requestAnimationFrame(() => {

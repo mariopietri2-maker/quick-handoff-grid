@@ -13,4 +13,4 @@ Allow: /
 User-agent: *
 Allow: /
 
-Sitemap: https://freshdelivery.app/sitemap.xml
+Sitemap: https://fresh2go.gr/sitemap.xml

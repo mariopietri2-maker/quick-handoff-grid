@@ -10,7 +10,6 @@ const config: CapacitorConfig = {
     hostname: 'localhost',
     allowNavigation: [
       'https://fresh2go.gr/*',
-      'https://freshdelivery.app/*',
       'https://ojkesspghyqmjmupybva.supabase.co/*',
       'https://*.supabase.co/*',
       'https://quick-handoff-grid-8qu8.vercel.app/*',
