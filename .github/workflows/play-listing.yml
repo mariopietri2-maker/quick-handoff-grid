@@ -1,0 +1,54 @@
+# Google Play store listing. mode=read prints the listing and changes nothing.
+# mode=write sets title / short / full description from docs/play-listing/<lang>.json (only languages present).
+name: Play listing
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "read or write"
+        default: "read"
+jobs:
+  listing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Play listing
+        env:
+          PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          MODE: ${{ github.event.inputs.mode }}
+        run: |
+          set -euo pipefail
+          pip install --quiet google-auth requests
+          python3 - <<'PY'
+          import json, os, sys, glob, requests
+          from google.oauth2 import service_account
+          from google.auth.transport.requests import Request
+          creds = service_account.Credentials.from_service_account_info(json.loads(os.environ["PLAY_JSON"]), scopes=["https://www.googleapis.com/auth/androidpublisher"])
+          creds.refresh(Request())
+          base = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.freshdelivery.customer"
+          h = {"Authorization": f"Bearer {creds.token}"}
+          eid = requests.post(f"{base}/edits", headers=h, json={}).json()["id"]
+          mode = os.environ.get("MODE") or "read"
+          try:
+              d = requests.get(f"{base}/edits/{eid}/details", headers=h).json()
+              print("DETAILS", json.dumps(d, ensure_ascii=False))
+              ls = requests.get(f"{base}/edits/{eid}/listings", headers=h).json().get("listings", [])
+              for l in ls:
+                  print("LISTING", json.dumps(l, ensure_ascii=False))
+                  for t in ["phoneScreenshots", "featureGraphic", "icon", "sevenInchScreenshots", "tenInchScreenshots"]:
+                      im = requests.get(f"{base}/edits/{eid}/listings/{l['language']}/{t}", headers=h).json().get("images", [])
+                      print("IMAGES", l["language"], t, len(im), " ".join(i.get("url","") for i in im[:8]))
+              if mode == "write":
+                  for f in glob.glob("docs/play-listing/*.json"):
+                      body = json.load(open(f, encoding="utf-8"))
+                      lang = os.path.basename(f)[:-5]
+                      r = requests.put(f"{base}/edits/{eid}/listings/{lang}", headers=h, json={"language": lang, **body})
+                      print("WRITE", lang, r.status_code, r.text[:300])
+                      if not r.ok: raise SystemExit(1)
+                  c = requests.post(f"{base}/edits/{eid}:commit", headers=h)
+                  print("COMMIT", c.status_code, c.text[:300])
+                  sys.exit(0 if c.ok else 1)
+          finally:
+              if mode != "write":
+                  requests.delete(f"{base}/edits/{eid}", headers=h)
+          PY
