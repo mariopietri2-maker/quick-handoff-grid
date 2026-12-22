@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.freshdelivery.nativeadmin.data.AdminRepository
 import com.freshdelivery.nativeadmin.data.LoginPrefs
 import com.freshdelivery.nativeadmin.data.DriverUi
+import com.freshdelivery.nativeadmin.data.KITCHEN_STATUSES
+import com.freshdelivery.nativeadmin.data.ROAD_STATUSES
 import com.freshdelivery.nativeadmin.data.OpsSnapshot
 import com.freshdelivery.nativeadmin.data.OrderRow
 import com.freshdelivery.nativeadmin.data.StoreCallRow
@@ -46,8 +48,10 @@ class AdminViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(AdminUiState())
     val state: StateFlow<AdminUiState> = _state.asStateFlow()
     private var pollJob: Job? = null
+    private var inForeground = true
 
     init {
+        LoginPrefs.forgetLegacyPassword(app)
         viewModelScope.launch {
             val uid = repo.currentUserId()
             if (uid != null) {
@@ -80,7 +84,7 @@ class AdminViewModel(app: Application) : AndroidViewModel(app) {
                     error("Μόνο λογαριασμοί admin")
                 }
             }.onSuccess {
-                LoginPrefs.save(getApplication(), email, password, remember)
+                LoginPrefs.save(getApplication(), email, remember)
                 _state.value = _state.value.copy(busy = false, signedIn = true, isAdmin = true)
                 startPolling()
             }.onFailure { e ->
@@ -137,8 +141,22 @@ class AdminViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Stop the 6-second reload while the app is in the background (battery / data). */
+    fun onAppBackground() {
+        inForeground = false
+        pollJob?.cancel()
+        pollJob = null
+    }
+
+    fun onAppForeground() {
+        inForeground = true
+        val s = _state.value
+        if (s.signedIn && s.isAdmin && pollJob == null) startPolling()
+    }
+
     private fun startPolling() {
         pollJob?.cancel()
+        if (!inForeground) return
         pollJob = viewModelScope.launch {
             while (isActive) {
                 loadAll()
@@ -164,12 +182,11 @@ class AdminViewModel(app: Application) : AndroidViewModel(app) {
                 lastUpdated = System.currentTimeMillis(),
             )
         }.onFailure { e ->
-            _state.value = _state.value.copy(error = e.message)
+            // Keep the last good data on screen, but say clearly that it is stale.
+            _state.value = _state.value.copy(
+                error = "Δεν ήταν δυνατή η ανανέωση: ${e.message ?: e::class.simpleName}",
+            )
         }
-    }
-
-    fun forceEndShift(driverId: String) = act("Shift τερματίστηκε") {
-        repo.forceEndShift(driverId)
     }
 
     fun setDriverActive(driverId: String, active: Boolean) = act(
@@ -185,10 +202,6 @@ class AdminViewModel(app: Application) : AndroidViewModel(app) {
     fun assignDriver(orderId: String, driverId: String) = act("Οδηγός ανατέθηκε") {
         repo.assignOrderDriver(orderId, driverId)
         _state.value = _state.value.copy(assignOrderId = null)
-    }
-
-    fun closeCall(callId: String) = act("Κλήση έκλεισε") {
-        repo.closeStoreCall(callId)
     }
 
     private fun act(okMsg: String, block: suspend () -> Unit) {
@@ -235,9 +248,9 @@ class AdminViewModel(app: Application) : AndroidViewModel(app) {
                 (o.delivery_address?.lowercase()?.contains(q) == true) ||
                 (storeNames[o.store_id ?: ""]?.lowercase()?.contains(q) == true)
             val matchF = when (s.orderFilter) {
-                "kitchen" -> o.status in setOf("placed", "accepted", "preparing", "ready")
-                "road" -> o.status in setOf("picked_up", "delivering")
-                "unassigned" -> o.driver_id.isNullOrBlank() && o.status in setOf("ready", "placed", "accepted")
+                "kitchen" -> o.status in KITCHEN_STATUSES
+                "road" -> o.status in ROAD_STATUSES
+                "unassigned" -> o.driver_id.isNullOrBlank() && o.status in setOf("pending", "placed", "accepted", "ready")
                 else -> true
             }
             matchQ && matchF

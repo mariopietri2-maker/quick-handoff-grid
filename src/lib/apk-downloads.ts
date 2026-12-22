@@ -15,7 +15,7 @@ export const APK_NATIVE_DRIVER_VERSION = '1.0.46';
 export const APK_NATIVE_CUSTOMER_VERSION = '1.0.121';
 
 /** Native Kotlin/Compose admin ops console. */
-export const APK_NATIVE_ADMIN_VERSION = '1.0.0';
+export const APK_NATIVE_ADMIN_VERSION = '1.0.1';
 
 // Prefer GitHub release assets (CI uploads). Website /apk is fallback only.
 const RELEASE_BASE = 'https://github.com/mariopietri2-maker/quick-handoff-grid/releases/download/mobile-apks-v1';

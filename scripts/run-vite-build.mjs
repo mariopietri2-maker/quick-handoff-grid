@@ -152,6 +152,7 @@ try {
     const base = pick('RELEASE_BASE');
     const customerNative = pick('APK_NATIVE_CUSTOMER_VERSION');
     const driverNative = pick('APK_NATIVE_DRIVER_VERSION');
+    const adminNative = pick('APK_NATIVE_ADMIN_VERSION');
     const capac = pick('APK_BUILD_VERSION');
     if (base && customerNative && driverNative && capac) {
       const entry = (versionLabel, filename) => ({
@@ -165,6 +166,8 @@ try {
         JSON.stringify({
           customerNative: entry(customerNative, 'fresh2go-customer-native-debug.apk'),
           driverNative: entry(driverNative, 'fresh2go-driver-native-debug.apk'),
+          // Admin ops app self-update (native-admin AdminUpdater reads this key).
+          ...(adminNative ? { adminNative: entry(adminNative, 'fresh2go-admin-native-debug.apk') } : {}),
           customer: entry(capac, 'fresh2go-customer-debug.apk'),
           driver: entry(capac, 'fresh2go-driver-debug.apk'),
         }),

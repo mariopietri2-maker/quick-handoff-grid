@@ -37,6 +37,11 @@ import com.freshdelivery.nativeadmin.data.LoginPrefs
 import com.freshdelivery.nativeadmin.data.OrderRow
 import com.freshdelivery.nativeadmin.data.StoreCallRow
 import com.freshdelivery.nativeadmin.data.StoreRow
+import com.freshdelivery.nativeadmin.data.isCardOrder
+import com.freshdelivery.nativeadmin.data.isMarkedPaid
+import com.freshdelivery.nativeadmin.update.AdminUpdater
+import com.freshdelivery.nativeadmin.update.UpdateState
+import kotlinx.coroutines.launch
 import com.freshdelivery.nativeadmin.ui.AdminUiState
 import com.freshdelivery.nativeadmin.ui.AdminViewModel
 import com.freshdelivery.nativeadmin.ui.DriverMapWebView
@@ -58,6 +63,17 @@ private val Slate = Color(0xFF1E293B)
 
 class MainActivity : ComponentActivity() {
     private val vm: AdminViewModel by viewModels()
+    private val updater by lazy { AdminUpdater(this) }
+
+    override fun onStart() {
+        super.onStart()
+        vm.onAppForeground()
+    }
+
+    override fun onStop() {
+        vm.onAppBackground()
+        super.onStop()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -71,6 +87,9 @@ class MainActivity : ComponentActivity() {
                 ),
             ) {
                 val state by vm.state.collectAsState()
+                val update by updater.state.collectAsState()
+                LaunchedEffect(Unit) { updater.check() }
+                UpdateDialog(update, updater)
                 when {
                     state.bootstrapping -> Box(Modifier.fillMaxSize().background(Surface), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -91,7 +110,7 @@ class MainActivity : ComponentActivity() {
 private fun LoginScreen(busy: Boolean, error: String?, onLogin: (String, String, Boolean) -> Unit) {
     val context = LocalContext.current
     var email by remember { mutableStateOf(LoginPrefs.loadEmail(context)) }
-    var pass by remember { mutableStateOf(LoginPrefs.loadPassword(context)) }
+    var pass by remember { mutableStateOf("") }
     var remember by remember { mutableStateOf(LoginPrefs.isRemember(context)) }
     Box(
         Modifier
@@ -115,7 +134,7 @@ private fun LoginScreen(busy: Boolean, error: String?, onLogin: (String, String,
             Spacer(Modifier.height(18.dp))
             Text("Fresh2GO", fontSize = 32.sp, fontWeight = FontWeight.Black, color = Orange)
             Text("Operations Console", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Ink)
-            Text("Live map · drivers · orders · Ghost calls", fontSize = 12.sp, color = Muted)
+            Text("Παραγγελίες · καταστήματα · χάρτης", fontSize = 12.sp, color = Muted)
             Spacer(Modifier.height(28.dp))
             Card(
                 shape = RoundedCornerShape(20.dp),
@@ -146,7 +165,7 @@ private fun LoginScreen(busy: Boolean, error: String?, onLogin: (String, String,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(checked = remember, onCheckedChange = { remember = it }, colors = CheckboxDefaults.colors(checkedColor = Orange))
-                        Text("Save email & password", fontSize = 14.sp, color = Ink)
+                        Text("Θυμήσου το email", fontSize = 14.sp, color = Ink)
                     }
                     if (error != null) {
                         Text(error, color = Red, fontSize = 13.sp)
@@ -317,7 +336,7 @@ private fun HomeTab(state: AdminUiState, vm: AdminViewModel) {
                 SectionTitle("Live Ghost / store calls")
             }
             items(state.storeCalls.take(10), key = { it.id }) { c ->
-                CallCard(c, state.stores, state.drivers, onClose = { vm.closeCall(c.id) })
+                CallCard(c, state.stores, state.drivers, onClose = null)
             }
         }
         item { SectionTitle("Active orders") }
@@ -350,7 +369,7 @@ private fun HeroStat(title: String, value: String, sub: String, accent: Color, m
 }
 
 @Composable
-private fun CallCard(c: StoreCallRow, stores: List<StoreRow>, drivers: List<DriverUi>, onClose: () -> Unit) {
+private fun CallCard(c: StoreCallRow, stores: List<StoreRow>, drivers: List<DriverUi>, onClose: (() -> Unit)?) {
     val store = stores.firstOrNull { it.id == c.store_id }?.name ?: c.store_id.take(8)
     val rider = drivers.firstOrNull { it.id == c.accepted_by }?.name
     Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = CardBg), elevation = CardDefaults.cardElevation(1.dp)) {
@@ -367,7 +386,7 @@ private fun CallCard(c: StoreCallRow, stores: List<StoreRow>, drivers: List<Driv
                 )
             }
             StatusChip(c.status.uppercase(), if (c.status == "open") Violet else Green)
-            if (c.status == "open") {
+            if (c.status == "open" && onClose != null) {
                 Spacer(Modifier.width(6.dp))
                 TextButton(onClick = onClose) { Text("Close", fontSize = 11.sp) }
             }
@@ -564,7 +583,6 @@ private fun DriverDetail(d: DriverUi, assignOrderId: String?, vm: AdminViewModel
                 ) { Text("Assign to order ${assignOrderId.take(8)}") }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (d.online) OutlinedButton(onClick = { vm.forceEndShift(d.id) }, shape = RoundedCornerShape(12.dp)) { Text("End shift") }
                 if (d.active) {
                     OutlinedButton(onClick = { vm.setDriverActive(d.id, false) }, shape = RoundedCornerShape(12.dp)) { Text("Deactivate") }
                 } else {
@@ -643,9 +661,9 @@ private fun OrderCard(o: OrderRow, store: String, driver: String?, selected: Boo
 }
 
 private fun statusColor(status: String): Color = when (status) {
-    "placed" -> Amber
+    "pending", "placed" -> Amber
     "accepted", "preparing", "ready" -> Orange
-    "picked_up", "delivering" -> Green
+    "arrived", "picked_up" -> Green
     "cancelled" -> Red
     else -> Muted
 }
@@ -669,16 +687,48 @@ private fun OrderDetail(
             Text("Status ${o.status} · ${o.total?.let { "€%.2f".format(it) } ?: ""}", fontSize = 13.sp, color = Muted)
             Text("Driver: ${o.driver_id?.let { driverNames[it] ?: it.take(8) } ?: "—"}", fontSize = 13.sp)
             if (!o.customer_phone.isNullOrBlank()) Text("☎ ${o.customer_phone}", fontSize = 13.sp)
+            var confirm by remember(o.id) { mutableStateOf<String?>(null) }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (o.status == "placed") OutlinedButton(onClick = { vm.forceOrderStatus(o.id, "accepted") }) { Text("Accept") }
+                if (o.status in listOf("pending", "placed")) OutlinedButton(onClick = { vm.forceOrderStatus(o.id, "accepted") }) { Text("Accept") }
                 if (o.status in listOf("accepted", "preparing")) OutlinedButton(onClick = { vm.forceOrderStatus(o.id, "ready") }) { Text("Ready") }
-                if (o.status in listOf("ready", "picked_up", "delivering")) {
-                    Button(onClick = { vm.forceOrderStatus(o.id, "delivered") }, colors = ButtonDefaults.buttonColors(containerColor = Green)) {
+                if (o.status in listOf("ready", "arrived", "picked_up")) {
+                    Button(onClick = { confirm = "delivered" }, colors = ButtonDefaults.buttonColors(containerColor = Green)) {
                         Text("Delivered")
                     }
                 }
                 OutlinedButton(onClick = { vm.beginAssign(o.id) }) { Text("Assign") }
-                OutlinedButton(onClick = { vm.forceOrderStatus(o.id, "cancelled") }) { Text("Cancel") }
+                OutlinedButton(onClick = { confirm = "cancelled" }) { Text("Cancel", color = Red) }
+            }
+            confirm?.let { target ->
+                val cancelling = target == "cancelled"
+                AlertDialog(
+                    onDismissRequest = { confirm = null },
+                    title = { Text(if (cancelling) "Ακύρωση παραγγελίας;" else "Σήμανση ως παραδομένη;") },
+                    text = {
+                        Text(
+                            buildString {
+                                append("#${o.id.take(8)} · ${storeNames[o.store_id] ?: "Κατάστημα"}")
+                                o.total?.let { append(" · €%.2f".format(it)) }
+                                if (cancelling) {
+                                    append("\n\nΗ ακύρωση δεν κάνει επιστροφή χρημάτων.")
+                                    if (o.isCardOrder()) {
+                                        append(
+                                            if (o.isMarkedPaid()) " Η παραγγελία έχει πληρωθεί με κάρτα: κάνε την επιστροφή χωριστά από το Stripe."
+                                            else " Είναι παραγγελία με κάρτα: έλεγξε στο Stripe αν χρεώθηκε ο πελάτης.",
+                                        )
+                                    }
+                                }
+                            },
+                        )
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = { confirm = null; vm.forceOrderStatus(o.id, target) },
+                            colors = ButtonDefaults.buttonColors(containerColor = if (cancelling) Red else Green),
+                        ) { Text(if (cancelling) "Ακύρωση παραγγελίας" else "Παραδόθηκε") }
+                    },
+                    dismissButton = { TextButton(onClick = { confirm = null }) { Text("Πίσω") } },
+                )
             }
         }
     }
@@ -701,7 +751,6 @@ private fun StoresTab(vm: AdminViewModel, state: AdminUiState) {
                             Text(state.stores.firstOrNull { it.id == c.store_id }?.name ?: c.store_id.take(8), fontWeight = FontWeight.SemiBold)
                             Text(c.status, fontSize = 12.sp, color = Muted)
                         }
-                        if (c.status == "open") TextButton(onClick = { vm.closeCall(c.id) }) { Text("Close") }
                     }
                 }
             }
@@ -795,5 +844,47 @@ private fun StatusChip(text: String, color: Color) {
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
         )
+    }
+}
+
+@Composable
+private fun UpdateDialog(state: UpdateState, updater: AdminUpdater) {
+    val scope = rememberCoroutineScope()
+    when (state) {
+        is UpdateState.Available -> AlertDialog(
+            onDismissRequest = updater::later,
+            title = { Text("Νέα έκδοση ${state.version}") },
+            text = { Text("Υπάρχει νεότερη έκδοση της εφαρμογής admin. Θα κατέβει και θα ανοίξει η εγκατάσταση.") },
+            confirmButton = {
+                Button(
+                    onClick = { scope.launch { updater.downloadAndInstall() } },
+                    colors = ButtonDefaults.buttonColors(containerColor = Orange),
+                ) { Text("Ενημέρωση") }
+            },
+            dismissButton = { TextButton(onClick = updater::later) { Text("Αργότερα") } },
+        )
+        is UpdateState.Downloading -> AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Λήψη ενημέρωσης…") },
+            text = {
+                val p = state.progress
+                if (p != null) LinearProgressIndicator(progress = { p }, color = Orange, modifier = Modifier.fillMaxWidth())
+                else LinearProgressIndicator(color = Orange, modifier = Modifier.fillMaxWidth())
+            },
+            confirmButton = {},
+        )
+        is UpdateState.Failed -> AlertDialog(
+            onDismissRequest = updater::later,
+            title = { Text("Η ενημέρωση δεν ολοκληρώθηκε") },
+            text = { Text(state.message) },
+            confirmButton = {
+                Button(
+                    onClick = { scope.launch { updater.check() } },
+                    colors = ButtonDefaults.buttonColors(containerColor = Orange),
+                ) { Text("Δοκίμασε ξανά") }
+            },
+            dismissButton = { TextButton(onClick = updater::later) { Text("Κλείσιμο") } },
+        )
+        else -> Unit
     }
 }

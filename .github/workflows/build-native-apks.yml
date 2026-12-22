@@ -72,9 +72,12 @@ jobs:
           web_customer = re.search(r"APK_NATIVE_CUSTOMER_VERSION\s*=\s*'([^']+)'", apk).group(1)
           gradle_driver = re.search(r'versionName\s*=\s*"([^"]+)"', open('native-driver/app/build.gradle.kts').read()).group(1)
           gradle_customer = re.search(r'versionName\s*=\s*"([^"]+)"', open('native-customer/app/build.gradle.kts').read()).group(1)
+          web_admin = re.search(r"APK_NATIVE_ADMIN_VERSION\s*=\s*'([^']+)'", apk).group(1)
+          gradle_admin = re.search(r'versionName\s*=\s*"([^"]+)"', open('native-admin/app/build.gradle.kts').read()).group(1)
+          print(f"web admin={web_admin} gradle admin={gradle_admin}")
           print(f"web driver={web_driver} gradle driver={gradle_driver}")
           print(f"web customer={web_customer} gradle customer={gradle_customer}")
-          if web_driver != gradle_driver or web_customer != gradle_customer:
+          if web_driver != gradle_driver or web_customer != gradle_customer or web_admin != gradle_admin:
               print("::error::versionName mismatch")
               sys.exit(1)
           PY
