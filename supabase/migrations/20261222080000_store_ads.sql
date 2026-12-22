@@ -1,0 +1,7 @@
+-- Applied in production on 2026-12-22 (store_ads, store_ads_fixes, drop_orphan_push_alert_to_admins).
+-- * platform_settings: ad_prices, ad_slots, ad_auto_approve, ad_new_store_days
+-- * store_ads (top_list | home_banner | new_store), ad_events (view/click, once per viewer per day)
+-- * ad_price, _charge_store_ad (ledger 'ad_charge' / 'ad_refund' through store_wallets),
+--   store_buy_ad, store_cancel_ad, admin_review_ad, admin_grant_ad, get_active_ads, log_ad_event, store_ad_stats
+-- * grant_new_store_boost on stores insert/activation (free new_store placement)
+-- * Admin alerts stay panel-only: push_alert_to_admins is not used (dropped again).
