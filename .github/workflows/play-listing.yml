@@ -39,7 +39,11 @@ jobs:
                       im = requests.get(f"{base}/edits/{eid}/listings/{l['language']}/{t}", headers=h).json().get("images", [])
                       print("IMAGES", l["language"], t, len(im), " ".join(i.get("url","") for i in im[:8]))
               if mode == "write":
-                  for f in glob.glob("docs/play-listing/*.json"):
+                  if os.path.exists("docs/play-listing/details.json"):
+                      r = requests.patch(f"{base}/edits/{eid}/details", headers=h, json=json.load(open("docs/play-listing/details.json")))
+                      print("DETAILS WRITE", r.status_code, r.text[:300])
+                      if not r.ok: raise SystemExit(1)
+                  for f in glob.glob("docs/play-listing/??-??.json"):
                       body = json.load(open(f, encoding="utf-8"))
                       lang = os.path.basename(f)[:-5]
                       r = requests.put(f"{base}/edits/{eid}/listings/{lang}", headers=h, json={"language": lang, **body})
