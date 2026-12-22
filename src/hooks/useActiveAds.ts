@@ -33,6 +33,14 @@ export function useActiveAds() {
     return m;
   }, [ads]);
   const banners = useMemo(() => ads.filter((a) => a.product === 'home_banner'), [ads]);
+  // All placements for the separate «Χορηγούμενα» row: paid first place, banners, then new stores.
+  const sponsored = useMemo(() => {
+    const order: Record<string, number> = { top_list: 0, home_banner: 1, new_store: 2 };
+    const seenNew = new Set(ads.filter((a) => a.product !== 'new_store').map((a) => a.store_id));
+    return ads
+      .filter((a) => a.product !== 'new_store' || !seenNew.has(a.store_id))
+      .sort((a, b) => order[a.product] - order[b.product]);
+  }, [ads]);
 
   const log = useCallback((adId: string, kind: 'view' | 'click') => {
     const key = `${adId}:${kind}`;
@@ -42,5 +50,5 @@ export function useActiveAds() {
     (supabase as any).rpc('log_ad_event', { p_ad_id: adId, p_kind: kind, p_viewer: viewerKey() }).then(() => {}, () => {});
   }, []);
 
-  return { listAdByStore, banners, log };
+  return { listAdByStore, banners, sponsored, log };
 }

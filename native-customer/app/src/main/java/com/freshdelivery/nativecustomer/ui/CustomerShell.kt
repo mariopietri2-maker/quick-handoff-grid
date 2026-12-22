@@ -644,16 +644,17 @@ private fun HomeTab(
         }
         return keys.any { blob.contains(it) }
     }
-    // Paid first place wins over the free new-store boost.
-    val listAdByStore = remember(state.activeAds) {
-        val m = mutableMapOf<String, com.freshdelivery.nativecustomer.data.ActiveAd>()
-        state.activeAds.filter { it.product == "new_store" }.forEach { m.putIfAbsent(it.store_id, it) }
-        state.activeAds.filter { it.product == "top_list" }.forEach { m[it.store_id] = it }
-        m.toMap()
+    // Every store keeps its own card in the list; paid placements get a separate «Χορηγούμενα» row:
+    // first place, banners, then new stores (a new store already advertising isn't shown twice).
+    val adCards = remember(state.activeAds) {
+        val paidStores = state.activeAds.filter { it.product != "new_store" }.map { it.store_id }.toSet()
+        val order = mapOf("top_list" to 0, "home_banner" to 1, "new_store" to 2)
+        state.activeAds
+            .filter { it.product != "new_store" || it.store_id !in paidStores }
+            .sortedBy { order[it.product] ?: 3 }
     }
-    val adBanners = remember(state.activeAds) { state.activeAds.filter { it.product == "home_banner" } }
     val growthAct = LocalGrowth.current
-    val stores = remember(filter, base, hasLocation, state.deliveryLat, state.deliveryLng, state.favoriteStoreIds, cuisine, listAdByStore) {
+    val stores = remember(filter, base, hasLocation, state.deliveryLat, state.deliveryLng, state.favoriteStoreIds, cuisine) {
         val open = base.filter { isStoreOpenNow(it) }
         val near = if (hasLocation) {
             base.sortedBy { storeDistanceKm(state.deliveryLat!!, state.deliveryLng!!, it) }
@@ -662,9 +663,6 @@ private fun HomeTab(
             // Open stores first, favorites first inside that group
             HomeFilter.All -> base.sortedWith(
                 compareBy<StoreRow> { if (isStoreOpenNow(it)) 0 else 1 }
-                    .thenBy { s ->
-                        when (listAdByStore[s.id]?.product) { "top_list" -> 0; "new_store" -> 1; else -> 2 }
-                    }
                     .thenBy { if (state.favoriteStoreIds.contains(it.id)) 0 else 1 }
             )
             HomeFilter.Open -> open
@@ -1117,12 +1115,19 @@ Row(
             }
         }
 
-        // Paid home banners (store app → Προβολή); closed stores show a «Κλειστό» label
-        val liveBanners = adBanners.mapNotNull { ad ->
+        // Paid placements (store app → Προβολή) in their own row; closed stores show a «Κλειστό» label
+        val liveBanners = adCards.mapNotNull { ad ->
             state.stores.firstOrNull { it.id == ad.store_id }?.let { ad to it }
         }
         if (showDiscovery && liveBanners.isNotEmpty()) {
             item(key = "ad-banners") {
+                Text(
+                    tr("Χορηγούμενα"),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = FreshInk,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp),
+                )
                 Row(
                     Modifier
                         .horizontalScroll(rememberScrollState())
@@ -1493,26 +1498,14 @@ Row(
             }
         }
         items(stores, key = { it.id }) { store ->
-            val listAd = listAdByStore[store.id]
-            if (listAd != null) {
-                LaunchedEffect(listAd.id) { growthAct(GrowthAction.AdEvent(listAd.id, "view")) }
-            }
             FreshStoreCard(
                 store = store,
                 rating = state.storeRatings[store.id],
                 isFavorite = state.favoriteStoreIds.contains(store.id),
                 deliveryLat = state.deliveryLat,
                 deliveryLng = state.deliveryLng,
-                onClick = {
-                    if (listAd != null) growthAct(GrowthAction.AdEvent(listAd.id, "click"))
-                    onOpenStore(store)
-                },
+                onClick = { onOpenStore(store) },
                 onToggleFavorite = { onToggleFavorite(store.id) },
-                sponsoredLabel = when (listAd?.product) {
-                    "top_list" -> tr("Χορηγούμενο")
-                    "new_store" -> tr("Νέο στο Fresh2GO")
-                    else -> null
-                },
             )
         }
         if (filter == HomeFilter.All && state.searchQuery.isBlank() && closedStores.isNotEmpty()
@@ -6011,7 +6004,7 @@ private fun SponsoredBannerCard(
             modifier = Modifier.align(Alignment.TopStart).padding(10.dp),
         ) {
             Text(
-                tr("Χορηγούμενο"),
+                if (ad.product == "new_store") tr("Νέο στο Fresh2GO") else tr("Χορηγούμενο"),
                 color = Color.Black,
                 fontWeight = FontWeight.Bold,
                 style = MaterialTheme.typography.labelSmall,
@@ -6038,14 +6031,21 @@ private fun SponsoredBannerCard(
             }
         }
         Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
+            val headline = ad.headline?.takeIf { ad.product == "home_banner" && it.isNotBlank() }
             Text(
-                ad.headline?.takeIf { it.isNotBlank() } ?: store.name.orEmpty(),
+                headline ?: store.name.orEmpty(),
                 color = Color.White,
                 fontWeight = FontWeight.ExtraBold,
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 2,
             )
-            Text(store.name.orEmpty(), color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+            Text(
+                if (headline != null) store.name.orEmpty()
+                else store.tagline?.takeIf { it.isNotBlank() } ?: tr("Παράγγειλε τώρα"),
+                color = Color.White.copy(alpha = 0.85f),
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+            )
         }
     }
 }

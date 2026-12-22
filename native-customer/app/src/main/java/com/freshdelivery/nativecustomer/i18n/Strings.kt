@@ -46,6 +46,8 @@ private val EN: Map<String, String> by lazy {
         "Κλειστά αυτή τη στιγμή" to "Closed right now",
         "Κλειστά τώρα" to "Closed now",
         "Χορηγούμενο" to "Sponsored",
+        "Χορηγούμενα" to "Sponsored",
+        "Παράγγειλε τώρα" to "Order now",
         "Νέο στο Fresh2GO" to "New on Fresh2GO",
         "Κανένα κατάστημα για «%s»" to "No stores for “%s”",
         "Δεν βρέθηκαν καταστήματα." to "No stores found.",
