@@ -556,7 +556,7 @@ const displayAddress = deliveryAddress
     ],
   );
 
-  const { listAdByStore, banners: adBanners, log: logAd } = useActiveAds();
+  const { sponsored: adCards, log: logAd } = useActiveAds();
   const displayStores = useMemo(() => {
     const rank = new Map(recentStoreIds.map((id, i) => [id, i]));
     const fav = new Set(favoriteStoreIds ?? []);
@@ -564,10 +564,6 @@ const displayAddress = deliveryAddress
       const openA = isStoreOpenNow(a.opening_hours, a.holiday_dates, a.status_override, new Date(), (a as any).pause_until) ? 0 : 1;
       const openB = isStoreOpenNow(b.opening_hours, b.holiday_dates, b.status_override, new Date(), (b as any).pause_until) ? 0 : 1;
       if (openA !== openB) return openA - openB;
-
-      // Sponsored (paid first place, then the free new-store boost) — open stores still come before closed ones.
-      const adRank = (id: string) => { const ad = listAdByStore.get(id); return !ad ? 2 : ad.product === 'top_list' ? 0 : 1; };
-      if (adRank(a.id) !== adRank(b.id)) return adRank(a.id) - adRank(b.id);
 
       const fa = fav.has(a.id) ? 0 : 1;
       const fb = fav.has(b.id) ? 0 : 1;
@@ -587,15 +583,8 @@ const displayAddress = deliveryAddress
 
       return a.name.localeCompare(b.name, 'el');
     });
-  }, [filtered, recentStoreIds, ratings, favoriteStoreIds, listAdByStore]);
+  }, [filtered, recentStoreIds, ratings, favoriteStoreIds]);
 
-  // Count one view per sponsored store shown (open or closed).
-  useEffect(() => {
-    for (const s of displayStores) {
-      const ad = listAdByStore.get(s.id);
-      if (ad) logAd(ad.id, 'view');
-    }
-  }, [displayStores, listAdByStore, logAd]);
 
   const etaStores = useMemo(
     () =>
@@ -1254,9 +1243,11 @@ const displayAddress = deliveryAddress
               </div>
             ) : (
               <>
-              {adBanners.length > 0 && !isSearching && (
-                <div className="mb-4 flex gap-3 overflow-x-auto pb-1">
-                  {adBanners.map((ad) => {
+              {adCards.length > 0 && !isSearching && (
+                <div className="mb-5">
+                <p className="mb-2 text-sm font-heading font-extrabold text-[hsl(var(--c-text))]">Χορηγούμενα</p>
+                <div className="flex gap-3 overflow-x-auto pb-1">
+                  {adCards.map((ad) => {
                     const st = stores.find((x) => x.id === ad.store_id);
                     if (!st) return null;
                     const stOpen = isStoreOpenNow(st.opening_hours, st.holiday_dates, st.status_override, new Date(), (st as any).pause_until);
@@ -1264,8 +1255,9 @@ const displayAddress = deliveryAddress
                     return (
                       <AdBannerCard
                         key={ad.id}
-                        title={ad.headline || st.name}
-                        storeName={st.name}
+                        label={ad.product === 'new_store' ? 'Νέο στο Fresh2GO' : 'Χορηγούμενο'}
+                        title={(ad.product === 'home_banner' && ad.headline) || st.name}
+                        storeName={(ad.product === 'home_banner' && ad.headline) ? st.name : (st.tagline || 'Παράγγειλε τώρα')}
                         closedLabel={stOpen ? null : opens ? `Κλειστό · ${opens}` : 'Κλειστό'}
                         image={ad.image_url || st.cover_image_url || st.image_url || null}
                         onShow={() => logAd(ad.id, 'view')}
@@ -1273,6 +1265,7 @@ const displayAddress = deliveryAddress
                       />
                     );
                   })}
+                </div>
                 </div>
               )}
               <div className={feedGridClass}>
@@ -1288,14 +1281,12 @@ const displayAddress = deliveryAddress
                   const rating = ratings[store.id];
                   const cover = store.cover_image_url || store.image_url;
                   const highlight = store.highlight_color?.trim();
-                  const listAd = listAdByStore.get(store.id);
 
                   return (
                     <button
                       key={store.id}
                       type="button"
                       onClick={() => {
-                        if (listAd) logAd(listAd.id, 'click');
                         navigate(`/restaurant/${store.id}`);
                       }}
                       onPointerEnter={() => {
@@ -1370,11 +1361,6 @@ const displayAddress = deliveryAddress
                         )}
                         {cfg.sections.show_store_badges && (
                           <div className="absolute bottom-2.5 right-2.5 flex flex-wrap gap-1.5 justify-end max-w-[60%]">
-                            {listAd && (
-                              <span className="text-[10px] font-extrabold uppercase tracking-wide text-[hsl(var(--c-text))] bg-[hsl(var(--c-surface)/0.95)] px-2 py-0.5 rounded-md shadow">
-                                {listAd.product === 'new_store' ? 'Νέο στο Fresh2GO' : 'Χορηγούμενο'}
-                              </span>
-                            )}
                             {store.promo_badge && (
                               <span className="text-[10px] font-extrabold uppercase tracking-wide text-white bg-[hsl(var(--c-accent))] px-2 py-0.5 rounded-md shadow">
                                 {store.promo_badge}
@@ -1479,8 +1465,8 @@ const displayAddress = deliveryAddress
   );
 }
 
-function AdBannerCard({ title, storeName, closedLabel, image, onShow, onClick }: {
-  title: string; storeName: string; closedLabel: string | null; image: string | null; onShow: () => void; onClick: () => void;
+function AdBannerCard({ label, title, storeName, closedLabel, image, onShow, onClick }: {
+  label: string; title: string; storeName: string; closedLabel: string | null; image: string | null; onShow: () => void; onClick: () => void;
 }) {
   useEffect(() => { onShow(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
@@ -1491,7 +1477,7 @@ function AdBannerCard({ title, storeName, closedLabel, image, onShow, onClick }:
     >
       {image && <img src={image} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" />}
       <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
-      <span className="absolute top-2 left-2 rounded-md bg-white/90 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-black">Χορηγούμενο</span>
+      <span className="absolute top-2 left-2 rounded-md bg-white/90 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-black">{label}</span>
       {closedLabel && (
         <span className="absolute top-2 right-2 rounded-md bg-black/75 px-2 py-0.5 text-[10px] font-extrabold text-white">{closedLabel}</span>
       )}

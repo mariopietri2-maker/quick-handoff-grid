@@ -35,20 +35,14 @@ const Index = () => {
   const navigate = useNavigate();
   const { user, isAdmin, isSupport } = useAuth();
   const [stores, setStores] = useState<PublicStore[]>([]);
-  const { listAdByStore, banners: adBanners, log: logAd } = useActiveAds();
-  // Sponsored stores (paid first place, then the free new-store boost) go first among open stores.
-  const adRank = (id: string) => { const ad = listAdByStore.get(id); return !ad ? 2 : ad.product === 'top_list' ? 0 : 1; };
-  const shownStores = [...stores].sort((a, b) => {
-    const oa = isOpen(a) ? 0 : 1, ob = isOpen(b) ? 0 : 1;
-    if (oa !== ob) return oa - ob;
-    return adRank(a.id) - adRank(b.id);
-  });
-  const liveBanners = adBanners
+  const { sponsored: adCards, log: logAd } = useActiveAds();
+  // Every store keeps its own card in the list; paid placements get a separate «Χορηγούμενα» row.
+  const shownStores = [...stores].sort((a, b) => Number(isOpen(b)) - Number(isOpen(a)));
+  const liveAds = adCards
     .map((ad) => ({ ad, store: stores.find((x) => x.id === ad.store_id) }))
-    .filter((x): x is { ad: typeof adBanners[number]; store: PublicStore } => !!x.store);
+    .filter((x): x is { ad: typeof adCards[number]; store: PublicStore } => !!x.store);
   useEffect(() => {
-    for (const s of stores) { const ad = listAdByStore.get(s.id); if (ad) logAd(ad.id, 'view'); }
-    for (const b of liveBanners) logAd(b.ad.id, 'view');
+    for (const b of liveAds) logAd(b.ad.id, 'view');
   }); // logAd only sends each view once per page load
   const scrollToStores = () =>
     document.getElementById('stores')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -142,9 +136,12 @@ const Index = () => {
       {/* Stores */}
       <section id="stores" className="max-w-6xl mx-auto px-4 sm:px-6 pt-8 pb-14 scroll-mt-20">
         <h2 className="text-3xl sm:text-4xl font-black tracking-tight mb-6">Καταστήματα</h2>
-        {liveBanners.length > 0 && (
-          <div className="mb-6 flex gap-4 overflow-x-auto pb-1">
-            {liveBanners.map(({ ad, store }) => {
+        {liveAds.length > 0 && (
+          <>
+          <p className="text-lg font-extrabold mb-3" style={{ color: INK }}>Χορηγούμενα</p>
+          <div className="mb-8 flex gap-4 overflow-x-auto pb-1">
+            {liveAds.map(({ ad, store }) => {
+              const isBanner = ad.product === 'home_banner' && !!ad.headline;
               const img = ad.image_url || store.cover_image_url || store.image_url;
               return (
                 <Link
@@ -156,20 +153,23 @@ const Index = () => {
                 >
                   {img && <img src={img} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" />}
                   <div className="absolute inset-0" style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.75), rgba(0,0,0,0.1) 60%, transparent)' }} />
-                  <span className="absolute left-3 top-3 rounded-full px-3 py-1 text-xs font-extrabold bg-white" style={{ color: INK }}>Χορηγούμενο</span>
+                  <span className="absolute left-3 top-3 rounded-full px-3 py-1 text-xs font-extrabold bg-white" style={{ color: INK }}>
+                    {ad.product === 'new_store' ? 'Νέο στο Fresh2GO' : 'Χορηγούμενο'}
+                  </span>
                   {!isOpen(store) && (
                     <span className="absolute right-3 top-3 rounded-full px-3 py-1 text-xs font-extrabold text-white" style={{ background: 'rgba(28,25,23,0.85)' }}>
                       {nextOpeningLabel(store.opening_hours) ? `Κλειστό · ${nextOpeningLabel(store.opening_hours)}` : 'Κλειστό'}
                     </span>
                   )}
                   <div className="absolute left-4 right-4 bottom-3 text-white">
-                    <p className="text-xl font-extrabold leading-tight">{ad.headline || store.name}</p>
-                    <p className="text-sm opacity-90">{store.name}</p>
+                    <p className="text-xl font-extrabold leading-tight">{isBanner ? ad.headline : store.name}</p>
+                    <p className="text-sm opacity-90">{isBanner ? store.name : (store.tagline || 'Παράγγειλε τώρα')}</p>
                   </div>
                 </Link>
               );
             })}
           </div>
+          </>
         )}
         <div className="grid gap-6 grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
           {shownStores.map((s) => {
@@ -177,22 +177,15 @@ const Index = () => {
             const free = s.covers_delivery_fee || !s.delivery_fee || s.delivery_fee <= 0;
             const open = isOpen(s);
             const opensAt = !open && s.status_override === 'open' ? nextOpeningLabel(s.opening_hours) : null;
-            const listAd = listAdByStore.get(s.id);
             return (
               <Link
                 key={s.id}
                 to={`/restaurant/${s.id}`}
-                onClick={() => { if (listAd) logAd(listAd.id, 'click'); }}
                 className="block bg-white rounded-[22px] overflow-hidden hover:shadow-lg transition-shadow"
                 style={{ color: INK, opacity: open ? 1 : 0.7 }}
               >
                 <div className="relative w-full aspect-[16/7]" style={{ background: '#FFEDD5' }}>
                   {img && <img src={img} alt="" loading="lazy" className="w-full h-full object-cover" style={open ? undefined : { filter: 'grayscale(1)' }} />}
-                  {listAd && (
-                    <span className={`absolute ${open ? 'left-3' : 'right-3'} top-3 rounded-full px-3 py-1 text-xs font-extrabold bg-white`} style={{ color: INK }}>
-                      {listAd.product === 'new_store' ? 'Νέο στο Fresh2GO' : 'Χορηγούμενο'}
-                    </span>
-                  )}
                   {!open && (
                     <span className="absolute left-3 top-3 rounded-full px-3 py-1 text-sm font-extrabold text-white" style={{ background: 'rgba(28,25,23,0.85)' }}>
                       {opensAt ? `Κλειστό · ${opensAt}` : 'Κλειστό'}
