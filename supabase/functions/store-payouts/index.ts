@@ -242,6 +242,27 @@ Deno.serve(async (req) => {
     }
   }
 
+  // Stores whose cash-order commission is more than their card money: they owe Fresh2GO.
+  // It is taken from their next card money automatically; the admin is told once per pay window.
+  if (!dryRun && monthly && athensDay >= windowDayStart) {
+    const { data: negative } = await admin
+      .from("store_wallets")
+      .select("store_id, available_balance, stores!inner(name, is_active)")
+      .lt("available_balance", -0.005)
+      .eq("stores.is_active", true);
+    const owing = (negative ?? []).map((w: any) => `${String(w.stores?.name ?? "").trim()}: €${Math.abs(Number(w.available_balance)).toFixed(2)}`);
+    if (owing.length) {
+      for (const w of negative ?? []) results.push({ store: (w as any).stores?.name, status: "owes_platform", amount: Number((w as any).available_balance) });
+      await enqueueAlert(admin, {
+        event_type: "store_owes_platform",
+        severity: "warn",
+        title: "Fresh2GO: καταστήματα οφείλουν προμήθεια",
+        body: `${owing.join("\n")}\nΑπό παραγγελίες με μετρητά. Αφαιρείται αυτόματα από τις επόμενες πληρωμές με κάρτα.`,
+        dedupe_key: `store_owes_platform:${windowStart}`,
+      }).catch(() => {});
+    }
+  }
+
   return json({ ok: true, period, dry_run: dryRun, results });
 });
 

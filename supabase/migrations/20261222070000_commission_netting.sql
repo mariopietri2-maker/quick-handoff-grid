@@ -1,0 +1,6 @@
+-- Applied in production on 2026-12-22 (commission_store_delivery_fee_and_profit, admin_push_store_owes).
+-- * credit_store_wallet_on_delivery: card orders delivered by the store credit the delivery fee to the store
+--   (ledger type 'delivery_fee'); cash commission stays a negative 'commission_due' netted against card money.
+-- * settle_order_commission: platform_profit = admin_amt + pool_amt + store_extra (the whole commission).
+-- * platform_settings.default_commission_pct = 7; catch-all commission tier = 7%; stores.fulfilment_mode default 'store'.
+-- * push_alert_to_admins also pushes 'store_owes_platform'.

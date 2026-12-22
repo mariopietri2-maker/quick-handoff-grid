@@ -58,7 +58,7 @@ export default function AdminFinanceOverview({ onNavigate }: { onNavigate?: (id:
     const discounts = sum(delivered, (o) => o.discount_amount ?? 0);
     const commissions = sum(delivered, (o) => o.platform_profit ?? 0);
     const cardFeesFromStores = -sum(d.ledger.filter((l) => l.type === 'card_fee'), (l) => l.amount);
-    const owed = sum(d.wallets, (w) => w.available_balance);
+    const owed = sum(d.wallets, (w) => Math.max(0, Number(w.available_balance) || 0));
     const result = commissions + cardFeesFromStores - stripeFees - discounts;
     const storeName = new Map(d.stores.map((s) => [s.id, String(s.name ?? '').trim()]));
     const perStore = d.wallets
@@ -134,7 +134,9 @@ export default function AdminFinanceOverview({ onNavigate }: { onNavigate?: (id:
                   <span className={cn('text-[11px]', s.connected ? 'text-emerald-600' : 'text-amber-600')}>
                     {s.connected ? 'τράπεζα συνδεδεμένη' : 'δεν έχει συνδέσει τράπεζα'}
                   </span>
-                  <span className="font-semibold tabular-nums">{eur(s.owed)}</span>
+                  <span className={cn('font-semibold tabular-nums', s.owed < 0 && 'text-amber-600')}>
+                    {s.owed < 0 ? `οφείλει ${eur(Math.abs(s.owed))}` : eur(s.owed)}
+                  </span>
                 </span>
               </div>
             ))}
