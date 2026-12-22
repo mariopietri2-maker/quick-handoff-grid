@@ -1,0 +1,39 @@
+# Checks that the Google Play upload key works. Opens a Play "edit" and deletes it — changes nothing in Play.
+name: Play access check
+on:
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Open and discard a Play edit
+        env:
+          PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PLAY_JSON:-}" ]; then echo "::error::PLAY_SERVICE_ACCOUNT_JSON secret is missing"; exit 1; fi
+          pip install --quiet google-auth requests
+          python3 - <<'PY'
+          import json, os, sys, requests
+          from google.oauth2 import service_account
+          from google.auth.transport.requests import Request
+          info = json.loads(os.environ["PLAY_JSON"])
+          creds = service_account.Credentials.from_service_account_info(info, scopes=["https://www.googleapis.com/auth/androidpublisher"])
+          creds.refresh(Request())
+          base = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.freshdelivery.customer"
+          h = {"Authorization": f"Bearer {creds.token}"}
+          r = requests.post(f"{base}/edits", headers=h, json={})
+          print("open edit:", r.status_code)
+          if r.status_code != 200:
+              print(r.text[:500]); sys.exit(1)
+          eid = r.json()["id"]
+          t = requests.get(f"{base}/edits/{eid}/tracks/production", headers=h)
+          print("read production track:", t.status_code)
+          if t.ok:
+              for rel in t.json().get("releases", []):
+                  print(" release:", rel.get("name"), rel.get("status"), rel.get("versionCodes"))
+          d = requests.delete(f"{base}/edits/{eid}", headers=h)
+          print("discard edit:", d.status_code)
+          print("ACCESS OK" if t.ok else "NO TRACK ACCESS")
+          sys.exit(0 if t.ok else 1)
+          PY
