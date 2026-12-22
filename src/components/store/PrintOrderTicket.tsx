@@ -83,9 +83,7 @@ export function printOrderTicket(
       return `
         <div class="item">
           <div class="row-main">
-            <span class="idx">#${idx + 1}</span>
-            <span class="qty">${qty}×</span>
-            <span class="name">${e(shownName)}</span>
+            <span class="name"><span class="idx">#${idx + 1}</span> <span class="qty">${qty}×</span> ${e(shownName)}</span>
             <span class="price">${money(line)}&#8364;</span>
           </div>
           ${unitHint ? `<div class="row-sub">${unitHint}</div>` : ''}
@@ -289,16 +287,17 @@ export function printOrderTicket(
           width: 100%;
         }
         .item .qty {
-          flex: 0 0 auto;
           font-weight: 900;
           font-size: 13px;
-          min-width: 1.6em;
         }
         .item .name {
           flex: 1 1 auto;
           font-weight: 700;
           font-size: 12px;
-          word-break: break-word;
+          /* Wrap between words only; the page-wide "anywhere" rule split names mid-word. */
+          overflow-wrap: break-word;
+          word-break: normal;
+          hyphens: none;
           min-width: 0;
         }
         .item .price {
@@ -307,7 +306,6 @@ export function printOrderTicket(
           font-size: 13px;
           white-space: nowrap;
           text-align: right;
-          min-width: 3.6em;
         }
         .item .row-sub {
           text-align: right;
@@ -318,20 +316,18 @@ export function printOrderTicket(
         .item .unit { font-weight: 600; }
 
         .idx {
-          flex: 0 0 auto;
           font-weight: 900;
           font-size: 11px;
           color: #000;
-          min-width: 1.5em;
         }
         .mod {
-          margin-left: 2.2em;
+          margin-left: 1em;
           font-size: 10px;
           font-weight: 600;
           color: #222;
         }
         .item-note {
-          margin-left: 2.2em;
+          margin-left: 1em;
           font-size: 10px;
           font-weight: 800;
           color: #000;
