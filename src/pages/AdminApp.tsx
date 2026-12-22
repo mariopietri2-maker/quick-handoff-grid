@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import { formatOrderNumber } from '@/lib/order-number';
 import AdminFinanceOverview from '@/components/admin/AdminFinanceOverview';
+import AdminStoreAds from '@/components/admin/AdminStoreAds';
 import { paidTotal } from '@/lib/money';
 import { useAuth } from '@/hooks/useAuth';
 import { useAdminData } from '@/hooks/useAdminData';
@@ -632,7 +633,7 @@ export default function AdminApp() {
       case 'store_billing':
         return <StoreBillingSettings />;
       case 'promotions':
-        return <StorePromotionsManager />;
+        return <AdminStoreAds />;
       case 'store_appearance':
         return <AdminStoreAppearance />;
       case 'store_photos':

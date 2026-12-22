@@ -2,8 +2,9 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
   ClipboardList, UtensilsCrossed, Settings, Plus, Bell, BarChart3, Tag,
   Package, Clock, Zap, PackagePlus, ArrowLeft,
-  Wallet, History, MoreHorizontal, PauseCircle,
+  Wallet, History, MoreHorizontal, PauseCircle, Megaphone,
 } from 'lucide-react';
+import StoreAds from '@/components/store/StoreAds';
 import { Logo } from '@/components/brand/Logo';
 import { setPwaManifest } from '@/lib/pwa';
 import { UserMenu } from '@/components/UserMenu';
@@ -255,7 +256,7 @@ export default function StoreApp() {
       const t = new URLSearchParams(window.location.search).get('tab');
       if (
         t &&
-        ['orders', 'external', 'menu', 'inventory', 'hours', 'analytics', 'promos', 'automation', 'settings', 'pnl', 'history'].includes(t)
+        ['orders', 'external', 'menu', 'inventory', 'hours', 'analytics', 'promos', 'ads', 'automation', 'settings', 'pnl', 'history'].includes(t)
       ) {
         return t;
       }
@@ -509,6 +510,7 @@ export default function StoreApp() {
                     { id: 'inventory', label: 'Απόθεμα', icon: Package },
                     { id: 'hours', label: 'Ωράριο', icon: Clock },
                     { id: 'promos', label: 'Προσφορές', icon: Tag },
+                    { id: 'ads', label: 'Προβολή', icon: Megaphone },
                   ].map((item) => {
                     const Icon = item.icon;
                     const active = activeTab === item.id;
@@ -682,6 +684,7 @@ export default function StoreApp() {
                    activeTab === 'hours' ? 'Ωράριο' :
                    activeTab === 'analytics' ? 'Στατιστικά' :
                    activeTab === 'promos' ? 'Προσφορές' :
+                   activeTab === 'ads' ? 'Προβολή' :
                    activeTab === 'automation' ? 'Αυτοματισμοί' :
                    activeTab === 'pnl' ? 'Κέρδη' :
                    activeTab === 'settings' ? 'Ρυθμίσεις' : 'Κατάστημα'}
@@ -780,6 +783,9 @@ export default function StoreApp() {
               </TabsContent>
               <TabsContent value="promos">
                 <PromoManager storeId={store.id} />
+              </TabsContent>
+              <TabsContent value="ads">
+                <StoreAds storeId={store.id} />
               </TabsContent>
               <TabsContent value="automation">
                 <AutoAcceptRules storeId={store.id} />

@@ -79,6 +79,17 @@ data class MenuItemRow(
     val spicy_level: Int? = null,
 )
 
+/** Paid placement live now (get_active_ads): store app → Προβολή. */
+@Serializable
+data class ActiveAd(
+    val id: String,
+    val store_id: String,
+    /** top_list | home_banner | new_store */
+    val product: String,
+    val headline: String? = null,
+    val image_url: String? = null,
+)
+
 /** Invite-a-friend status from the get_my_invite RPC. */
 @Serializable
 data class InviteStatus(
@@ -100,6 +111,8 @@ sealed interface GrowthAction {
     data class SetSchedule(val iso: String?) : GrowthAction
     data class ApplyInvite(val code: String) : GrowthAction
     data object RefreshInvite : GrowthAction
+    /** kind = "view" | "click" */
+    data class AdEvent(val adId: String, val kind: String) : GrowthAction
 }
 
 @Serializable

@@ -670,6 +670,15 @@ class CustomerRepository(
         val minOrder: Double = 0.0,
     )
 
+    suspend fun fetchActiveAds(): List<ActiveAd> =
+        client.postgrest.rpc("get_active_ads").decodeList<ActiveAd>()
+
+    suspend fun logAdEvent(adId: String, kind: String, viewer: String) {
+        client.postgrest.rpc("log_ad_event", buildJsonObject {
+            put("p_ad_id", adId); put("p_kind", kind); put("p_viewer", viewer)
+        })
+    }
+
     /** 100 points → one personal €3 code. Returns the code. */
     suspend fun fetchInvite(): InviteStatus =
         client.postgrest.rpc("get_my_invite").decodeAs<InviteStatus>()
