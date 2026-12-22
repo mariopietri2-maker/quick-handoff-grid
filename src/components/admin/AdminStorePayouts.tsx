@@ -282,7 +282,11 @@ export default function AdminStorePayouts() {
                 <option value="stripe">Αυτόματα μέσω Stripe</option>
                 <option value="manual">Τραπεζική μεταφορά από εμένα</option>
               </select>
-              <span className="text-muted-foreground">Οφείλονται <b className="text-foreground tabular-nums">€{s.owed.toFixed(2)}</b></span>
+              {s.owed < 0 ? (
+                <span className="text-amber-700">Οφείλει στη Fresh2GO <b className="tabular-nums">€{Math.abs(s.owed).toFixed(2)}</b> (μετρητά) · αφαιρείται από τις επόμενες πληρωμές με κάρτα</span>
+              ) : (
+                <span className="text-muted-foreground">Οφείλονται <b className="text-foreground tabular-nums">€{s.owed.toFixed(2)}</b></span>
+              )}
               {s.payout_method === 'manual' && (
                 s.bank ? (
                   <button

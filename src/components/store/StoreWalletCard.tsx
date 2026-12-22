@@ -141,7 +141,7 @@ export default function StoreWalletCard({ storeId }: Props) {
         <Card className="border-2 border-emerald-500/40 bg-gradient-to-br from-emerald-500/10 via-emerald-500/5 to-transparent shadow-lg">
           <CardContent className="p-6">
             <p className="text-[10px] font-heading uppercase tracking-[0.2em] text-emerald-700 dark:text-emerald-400 mb-1">
-              Ο διαχειριστής σου χρωστάει
+              Θα σου πληρωθούν
             </p>
             <p className="text-5xl font-heading font-extrabold tabular-nums text-emerald-700 dark:text-emerald-400">
               {money(available)}
@@ -161,7 +161,7 @@ export default function StoreWalletCard({ storeId }: Props) {
               {money(Math.abs(available))}
             </p>
             <p className="text-xs text-muted-foreground mt-2">
-              External παραγγελίες (efood/wolt/box) — θα συμψηφιστεί με μελλοντικά κέρδη.
+              Προμήθεια από παραγγελίες με μετρητά. Αφαιρείται αυτόματα από τις επόμενες πληρωμές με κάρτα — δεν χρειάζεται να πληρώσεις κάτι.
             </p>
           </CardContent>
         </Card>
