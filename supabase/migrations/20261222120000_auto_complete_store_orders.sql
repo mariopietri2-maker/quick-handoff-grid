@@ -1,0 +1,2 @@
+-- Applied in production 2026-12-22. orders.auto_completed_at; auto_complete_store_orders() marks store-delivered
+-- orders delivered at accepted_at + max(chosen time + 5, 40) minutes; cron 'auto-complete-store-orders' every minute.

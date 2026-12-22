@@ -29,13 +29,16 @@ export default function StoreDashboard({
   const [revealMoney, setRevealMoney] = useState(false);
   const [busyModeLocal, setBusyModeLocal] = useState(false);
   const [fulfilmentMode, setFulfilmentMode] = useState<'platform' | 'store'>('platform');
+  const [commissionPct, setCommissionPct] = useState(7);
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const { data } = await supabase.from('stores').select('busy_mode, fulfilment_mode').eq('id', storeId).maybeSingle();
+      const { data } = await supabase.from('stores').select('busy_mode, fulfilment_mode, commission_pct').eq('id', storeId).maybeSingle();
       if (cancelled || !data) return;
       setBusyModeLocal(!!(data as { busy_mode?: boolean }).busy_mode);
       setFulfilmentMode((data as { fulfilment_mode?: string }).fulfilment_mode === 'store' ? 'store' : 'platform');
+      const pct = (data as { commission_pct?: number | null }).commission_pct;
+      setCommissionPct(pct == null ? 7 : Number(pct));
     })();
     return () => { cancelled = true; };
   }, [storeId]);
@@ -142,6 +145,7 @@ export default function StoreDashboard({
           void supabase.from('stores').update({ busy_mode: b }).eq('id', storeId);
         }}
         fulfilmentMode={fulfilmentMode}
+        commissionPct={commissionPct}
         orders={orders}
         onStatusUpdate={onStatusUpdate}
         storeName={storeName}
