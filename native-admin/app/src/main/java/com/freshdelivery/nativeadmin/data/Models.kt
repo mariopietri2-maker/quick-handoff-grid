@@ -55,3 +55,48 @@ val ROAD_STATUSES = setOf("arrived", "picked_up")
 fun OrderRow.isCardOrder(): Boolean = payment_method?.lowercase()?.let { it.isNotEmpty() && it != "cash" } == true
 
 fun OrderRow.isMarkedPaid(): Boolean = payment_status?.lowercase() == "paid"
+
+@Serializable
+data class StoreRow(
+    val id: String,
+    val name: String,
+    val is_active: Boolean? = null,
+    val store_role: String? = null,
+    val address: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+)
+
+@Serializable
+data class StoreCallRow(
+    val id: String,
+    val store_id: String,
+    val status: String,
+    val accepted_by: String? = null,
+    val created_at: String? = null,
+    val accepted_at: String? = null,
+)
+
+data class DriverUi(
+    val id: String,
+    val name: String,
+    val phone: String?,
+    val online: Boolean,
+    val onBreak: Boolean,
+    val active: Boolean,
+    val callRole: String,
+    val vehicle: String?,
+    val lat: Double?,
+    val lng: Double?,
+    val updatedAt: String?,
+)
+
+data class OpsSnapshot(
+    val openOrders: Int,
+    val onlineDrivers: Int,
+    val onBreakDrivers: Int,
+    val activeStores: Int,
+    val onRoadOrders: Int,
+    val openStoreCalls: Int,
+    val acceptedStoreCalls: Int,
+)
