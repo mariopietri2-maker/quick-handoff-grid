@@ -4,6 +4,9 @@
 )
 package com.freshdelivery.nativecustomer.ui
 
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import com.freshdelivery.nativecustomer.R
 import com.freshdelivery.nativecustomer.i18n.tr
 import com.freshdelivery.nativecustomer.i18n.trf
 import com.freshdelivery.nativecustomer.ui.theme.FreshWarnBg
@@ -3009,10 +3012,15 @@ item {
                         PaymentChoice(
                             selected = state.paymentMethod == "card",
                             icon = Icons.Outlined.CreditCard,
-                            title = if (state.appConfig.googlePay) tr("Κάρτα / Google Pay") else tr("Κάρτα"),
+                            title = tr("Κάρτα"),
                             subtitle = trf("Πληρωμή τώρα · %s", amt),
                             modifier = Modifier.weight(1f),
                             onClick = { onSetPayment("card") },
+                            // Google Pay is shown only with Google's official acceptance mark
+                            // (brand guidelines), never as text next to a generic card icon.
+                            badge = if (state.appConfig.googlePay) {
+                                { GooglePayMark() }
+                            } else null,
                         )
                         PaymentChoice(
                             selected = state.paymentMethod != "card",
@@ -4636,6 +4644,7 @@ private fun PaymentChoice(
     subtitle: String,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
+    badge: (@Composable () -> Unit)? = null,
 ) {
     Surface(
         shape = RoundedCornerShape(14.dp),
@@ -4655,8 +4664,26 @@ private fun PaymentChoice(
             Spacer(Modifier.height(6.dp))
             Text(title, fontWeight = FontWeight.Bold, color = FreshInk, style = MaterialTheme.typography.bodyMedium)
             Text(subtitle, style = MaterialTheme.typography.labelSmall, color = FreshMuted)
+            if (badge != null) {
+                Spacer(Modifier.height(8.dp))
+                badge()
+            }
         }
     }
+}
+
+/**
+ * Google's official Google Pay acceptance mark, unmodified (res/drawable/google_pay_mark, from
+ * Google-Pay-Acceptance.zip on the Google Pay brand guidelines page). Clear space of at least half
+ * the super-G height is kept by the padding; the mark is never recoloured, cropped or translated.
+ */
+@Composable
+private fun GooglePayMark() {
+    Image(
+        painter = painterResource(R.drawable.google_pay_mark),
+        contentDescription = "Google Pay",
+        modifier = Modifier.padding(vertical = 4.dp).height(24.dp),
+    )
 }
 
 /** Card retry · switch to cash · cancel — for a card order that was never paid. */
