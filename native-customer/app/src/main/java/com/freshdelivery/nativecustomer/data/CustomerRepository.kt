@@ -779,7 +779,10 @@ class CustomerRepository(
             putAll(extra)
         }
         logClientEvent(if (ok) "card_pay_ok" else "card_pay_fail", props)
-        if (!ok) {
+        // A customer closing the card sheet, or the Play review account being blocked from ordering,
+        // is expected — keep it in the event log, not in the error list.
+        val expected = detail?.contains("ακυρώθηκε") == true || detail?.contains("Review tester") == true
+        if (!ok && !expected) {
             runCatching {
                 val uid = client.auth.currentSessionOrNull()?.user?.id
                 client.from("app_errors").insert(
@@ -979,7 +982,7 @@ class CustomerRepository(
     suspend fun fetchOrderItems(orderId: String): List<OrderItemRow> {
         return runCatching {
             client.from("order_items")
-                .select(Columns.list("id", "order_id", "menu_item_id", "name", "quantity", "unit_price", "price")) {
+                .select(Columns.list("id", "order_id", "menu_item_id", "name", "quantity", "unit_price")) { // order_items has no "price" column; asking for it failed the whole read
                     filter { eq("order_id", orderId) }
                     limit(100L)
                 }.decodeList<OrderItemRow>()
