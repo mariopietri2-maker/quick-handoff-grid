@@ -149,7 +149,7 @@ async function sendUsbWriter(chunks: Uint8Array[]): Promise<void> {
   }
 }
 
-export async function connectUsbPrinter(): Promise<void> {
+export async function connectUsbPrinter(storeId?: string | null): Promise<void> {
   if (!printerSupport.usb) {
     publish({ status: 'error', message: 'Το Web Serial δεν υποστηρίζεται σε αυτό το πρόγραμμα περιήγησης (χρειάζεται Chrome/Edge desktop).' });
     return;
@@ -165,7 +165,7 @@ export async function connectUsbPrinter(): Promise<void> {
       usbPort = null;
     }
     const port = await navigator.serial!.requestPort();
-    const prefs = getPrinterPrefs();
+    const prefs = getPrinterPrefs(storeId);
     await port.open({ baudRate: prefs.baudRate ?? 9600 });
     usbPort = port;
     const name = usbDeviceName(port);
@@ -183,7 +183,7 @@ export async function connectUsbPrinter(): Promise<void> {
       },
     };
     const last: PrinterLastDevice = { kind: 'usb', name, baudRate: prefs.baudRate ?? 9600 };
-    setPrinterPrefs({ mode: 'direct', lastDevice: last });
+    setPrinterPrefs({ mode: 'direct', lastDevice: last }, storeId);
     publish({ status: 'connected', kind: 'usb', name });
   } catch (e) {
     publish({ status: 'error', message: describeError(e) });
@@ -215,7 +215,7 @@ function splitForBle(bytes: Uint8Array): Uint8Array[] {
   return chunks;
 }
 
-export async function connectBlePrinter(): Promise<void> {
+export async function connectBlePrinter(storeId?: string | null): Promise<void> {
   if (!printerSupport.ble) {
     publish({ status: 'error', message: 'Το Web Bluetooth δεν υποστηρίζεται σε αυτό το πρόγραμμα περιήγησης.' });
     return;
@@ -228,7 +228,7 @@ export async function connectBlePrinter(): Promise<void> {
     bleDevice = null;
     bleChar = null;
 
-    const prefs = getPrinterPrefs();
+    const prefs = getPrinterPrefs(storeId);
     const cfg = resolveBleConfig(prefs);
     const device = await navigator.bluetooth!.requestDevice({
       acceptAllDevices: true,
@@ -262,7 +262,7 @@ export async function connectBlePrinter(): Promise<void> {
       serviceUuid: cfg.service,
       charUuid: cfg.char,
     };
-    setPrinterPrefs({ mode: 'direct', lastDevice: last });
+    setPrinterPrefs({ mode: 'direct', lastDevice: last }, storeId);
     publish({ status: 'connected', kind: 'ble', name });
   } catch (e) {
     publish({ status: 'error', message: describeError(e) });
@@ -293,10 +293,12 @@ export async function sendToActivePrinter(chunks: Uint8Array[]): Promise<void> {
 }
 
 /** Best-effort restore of a previously connected USB printer (granted ports only). */
-export async function tryRestorePrinter(): Promise<void> {
-  const prefs = getPrinterPrefs();
-  if (prefs.mode !== 'direct' || !prefs.lastDevice) return;
-  const last = prefs.lastDevice;
+export async function tryRestorePrinter(storeId?: string | null): Promise<void> {
+  const prefs = getPrinterPrefs(storeId);
+  if (active || state.status === 'connecting') return;
+  // Older versions remembered the device outside the store's own settings.
+  const last = prefs.lastDevice ?? getPrinterPrefs().lastDevice;
+  if (prefs.mode !== 'direct' || !last) return;
   if (last.kind !== 'usb' || !printerSupport.usb) return;
   try {
     const ports = await navigator.serial!.getPorts();

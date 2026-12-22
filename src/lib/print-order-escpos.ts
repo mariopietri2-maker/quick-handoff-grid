@@ -25,6 +25,43 @@ export const PAYMENT_LABELS: Record<string, string> = {
   wallet: 'ΠΟΡΤΟΦΟΛΙ',
 };
 
+export const NOT_FISCAL_LINE = 'Δεν αποτελεί φορολογικό παραστατικό';
+
+/** Copy names when a ticket is printed twice. */
+export const COPY_LABELS = ['ΑΝΤΙΓΡΑΦΟ ΚΟΥΖΙΝΑΣ', 'ΑΝΤΙΓΡΑΦΟ ΠΕΛΑΤΗ'] as const;
+
+/** Order facts both print modes (browser + ESC/POS) must agree on. */
+export function receiptFacts(order: unknown): {
+  isPickup: boolean;
+  isCash: boolean;
+  payText: string;
+  discount: number;
+  prepMinutes: number;
+  scheduled: string;
+} {
+  const o = (order ?? {}) as Record<string, unknown>;
+  const payKey = String(o.payment_method ?? '').toLowerCase();
+  const payLabel = PAYMENT_LABELS[payKey] ?? (payKey ? payKey.toUpperCase() : 'ΚΑΡΤΑ');
+  const isCash = payKey === 'cash';
+  const isPaid = String(o.payment_status ?? '').toLowerCase() === 'paid';
+  const when = o.scheduled_for ? new Date(String(o.scheduled_for)) : null;
+  return {
+    isPickup:
+      String(o.fulfilment ?? '').toLowerCase() === 'pickup' ||
+      String(o.delivery_address ?? '').trim().startsWith('Παραλαβή'),
+    isCash,
+    payText: isCash ? payLabel : `${payLabel} · ${isPaid ? 'ΠΛΗΡΩΜΕΝΗ' : 'ΕΛΕΓΞΕ ΠΛΗΡΩΜΗ'}`,
+    discount: Math.max(0, parseMoney(o.discount_amount)),
+    prepMinutes: Math.max(0, parseMoney(o.estimated_prep_time)),
+    scheduled:
+      when && !Number.isNaN(when.getTime())
+        ? when.toLocaleString('el-GR', {
+            day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Athens',
+          })
+        : '',
+  };
+}
+
 function money(n: number | null | undefined) {
   return formatMoneyPlain(n).replace('.', ',');
 }
@@ -90,6 +127,7 @@ export function buildOrderEscPos(
   storeName: string,
   extras: PrintOrderExtras = {},
   width: EscPosWidth = 58,
+  copyLabel = '',
 ): Uint8Array[] {
   const cols = ESCPOS_COLS[width] ?? 28;
   const enc = new EscPosEncoder(width);
@@ -104,9 +142,8 @@ export function buildOrderEscPos(
     minute: '2-digit',
   });
 
-  const payKey = String((order as { payment_method?: string | null }).payment_method ?? '').toLowerCase();
-  const payLabel = PAYMENT_LABELS[payKey] ?? (payKey ? payKey.toUpperCase() : null);
-  const isCash = payKey === 'cash';
+  const facts = receiptFacts(order);
+  const { isCash, isPickup } = facts;
 
   // Items: support several payload shapes
   const rawItems =
@@ -145,7 +182,11 @@ export function buildOrderEscPos(
   // —— TOP / HEADER (design: pay+total, title, brand, store, date) ——
   enc.align('center');
   enc.bold(true);
-  enc.text(escpad(isCash ? `ΜΕΤΡΗΤΑ · ΕΙΣΠΡΑΞΗ ${money(totalAmt)}€` : `${payLabel || 'ΚΑΡΤΑ'} · ΠΛΗΡΩΜΕΝΗ`, cols, 'center'));
+  if (copyLabel) {
+    enc.text(escpad(copyLabel, cols, 'center'));
+    enc.line();
+  }
+  enc.text(escpad(isCash ? `ΜΕΤΡΗΤΑ · ΕΙΣΠΡΑΞΗ ${money(totalAmt)}€` : facts.payText, cols, 'center'));
   enc.bold(false);
   enc.line();
   enc.bold(true);
@@ -154,6 +195,9 @@ export function buildOrderEscPos(
   enc.tall(false);
   enc.bold(false);
   enc.line();
+  enc.bold(true);
+  enc.bold(false);
+  emitWrapped(enc, NOT_FISCAL_LINE, cols, 'center');
   enc.bold(true);
   enc.text(escpad('FRESH2GO.GR', cols, 'center'));
   enc.bold(false);
@@ -164,14 +208,18 @@ export function buildOrderEscPos(
   enc.text(escpad(created, cols, 'center'));
   enc.line();
 
-  const readyMin =
-    Number(
-      (order as { prep_minutes?: number }).prep_minutes ??
-        (order as { estimated_prep_minutes?: number }).estimated_prep_minutes ??
-        0,
-    ) || 0;
-  if (readyMin > 0) {
-    enc.text(escpad(`Ετοιμασία ~${readyMin}'`, cols, 'center'));
+  if (facts.prepMinutes > 0) {
+    enc.text(escpad(`Ετοιμασία ~${facts.prepMinutes}'`, cols, 'center'));
+    enc.line();
+  }
+  if (facts.scheduled) {
+    enc.bold(true);
+    enc.text(escpad('ΠΡΟΓΡΑΜΜΑΤΙΣΜΕΝΗ ΓΙΑ', cols, 'center'));
+    enc.line();
+    enc.tall(true);
+    enc.text(escpad(facts.scheduled, cols, 'center'));
+    enc.tall(false);
+    enc.bold(false);
     enc.line();
   }
 
@@ -242,8 +290,12 @@ export function buildOrderEscPos(
 
   enc.text('-'.repeat(cols));
   enc.line();
-  enc.text(twoCol('Υποσύνολο', `${money(subAmt)}€`, cols));
+  enc.text(twoCol('Υποσύνολο', `${money(subAmt + facts.discount)}€`, cols));
   enc.line();
+  if (facts.discount > 0) {
+    enc.text(twoCol('Έκπτωση', `-${money(facts.discount)}€`, cols));
+    enc.line();
+  }
   if (fee > 0) {
     enc.text(twoCol('Παράδοση', `${money(fee)}€`, cols));
     enc.line();
@@ -268,13 +320,13 @@ export function buildOrderEscPos(
   }
 
   // —— Delivery (no driver) ——
-  if (recipientName || recipientPhone || recipientAddr) {
+  if (isPickup || recipientName || recipientPhone || recipientAddr) {
     enc.align('center');
     enc.feed(1);
     enc.text('='.repeat(cols));
     enc.line();
     enc.bold(true);
-    enc.text(escpad('ΠΑΡΑΔΟΣΗ', cols, 'center'));
+    enc.text(escpad(isPickup ? 'ΠΑΡΑΛΑΒΗ' : 'ΠΑΡΑΔΟΣΗ', cols, 'center'));
     enc.bold(false);
     enc.line();
     if (recipientName) {
@@ -284,9 +336,13 @@ export function buildOrderEscPos(
       emitWrapped(enc, recipientName, cols, 'center');
       enc.bold(false);
     }
-    enc.text(escpad('ΔΙΕΥΘΥΝΣΗ', cols, 'center'));
-    enc.line();
-    if (recipientAddr) {
+    if (!isPickup) {
+      enc.text(escpad('ΔΙΕΥΘΥΝΣΗ', cols, 'center'));
+      enc.line();
+    }
+    if (isPickup) {
+      emitWrapped(enc, 'Ο πελάτης την παραλαμβάνει από το κατάστημα', cols, 'center');
+    } else if (recipientAddr) {
       enc.bold(true);
       for (const part of recipientAddr.split(/[,\n]+/).map((s) => s.trim()).filter(Boolean)) {
         emitWrapped(enc, part, cols, 'center');
@@ -304,7 +360,7 @@ export function buildOrderEscPos(
     enc.tall(false);
     enc.bold(false);
     enc.line();
-    if (noteParts.doorbell) {
+    if (noteParts.doorbell && !isPickup) {
       enc.text(escpad('ΚΟΥΔΟΥΝΙ', cols, 'center'));
       enc.line();
       enc.bold(true);

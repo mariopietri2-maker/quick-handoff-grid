@@ -15,6 +15,8 @@ import { toast } from 'sonner';
 import { PrintTicketButton, printOrderSafe } from './PrintOrderTicket';
 import { formatEuro, lineTotal, orderMoney, paidTotal } from '@/lib/money';
 import { getPrinterPrefs } from '@/lib/printer-prefs';
+import { tryRestorePrinter } from '@/lib/printer-devices';
+import { loadPrinted, savePrinted } from '@/lib/printed-orders';
 import type { OrderWithItems } from '@/hooks/useOrders';
 import { formatOrderNumber } from '@/lib/order-number';
 import { formatDriverCode } from '@/lib/driver-code';
@@ -195,7 +197,7 @@ export function OrderQueue({
   const [now, setNow] = useState(() => Date.now());
   const [driverCodes, setDriverCodes] = useState<Record<string, string>>({});
   const [soundMuted, setSoundMuted] = useState(() => localStorage.getItem('store_sound_muted') === '1');
-  const printedRef = useRef<Set<string>>(new Set());
+  const printedRef = useRef<Set<string>>(loadPrinted());
   const printQueueRef = useRef<OrderWithItems[]>([]);
   const printRunningRef = useRef(false);
   const lastPrintedIdRef = useRef<string | null>(null);
@@ -227,6 +229,15 @@ export function OrderQueue({
     () => (orders ?? []).filter((o) => o.status === 'ready'),
     [orders],
   );
+
+  const printFailed = (err: unknown) => {
+    toast.error(`${err instanceof Error ? err.message : 'Η εκτύπωση απέτυχε'} — πάτησε «Επανεκτύπωση»`);
+  };
+
+  // Reconnect a remembered USB printer without opening the settings page first.
+  useEffect(() => {
+    if (getPrinterPrefs(storeId).enabled) void tryRestorePrinter(storeId);
+  }, [storeId]);
 
   const printAllReady = async () => {
     if (!readyOrders.length) {
@@ -336,13 +347,17 @@ export function OrderQueue({
       const ok = await onStatusUpdate(order.id, nextStatus, opts);
       if (ok === false) return;
       if (nextStatus === 'preparing' || nextStatus === 'accepted') {
-        lastPrintedIdRef.current = order.id;
-        try { localStorage.setItem('store_last_printed', order.id); } catch {}
-        try { localStorage.setItem('store_last_printed', order.id); } catch {}
-        void printOrderSafe(order, storeName ?? 'Κατάστημα', {
-          customerName: (order as any).customer_name ?? null,
-          customerPhone: (order as any).customer_phone ?? null,
-        }, storeId);
+        // Auto-print may already have picked this order up; never print it twice.
+        if (!printedRef.current.has(order.id)) {
+          printedRef.current.add(order.id);
+          savePrinted(printedRef.current);
+          lastPrintedIdRef.current = order.id;
+          try { localStorage.setItem('store_last_printed', order.id); } catch {}
+          void printOrderSafe({ ...order, estimated_prep_time: getPrep(order) }, storeName ?? 'Κατάστημα', {
+            customerName: (order as any).customer_name ?? null,
+            customerPhone: (order as any).customer_phone ?? null,
+          }, storeId).catch(printFailed);
+        }
       }
       setLastAction({ orderId: order.id, from, to: nextStatus });
       setExpanded((p) => {
@@ -381,7 +396,7 @@ export function OrderQueue({
   };
 
   useEffect(() => {
-    const prefs = getPrinterPrefs();
+    const prefs = getPrinterPrefs(storeId);
     if (!prefs.enabled || !prefs.autoPrintOnAccept) return;
     for (const order of orders) {
       if (
@@ -389,6 +404,7 @@ export function OrderQueue({
         !printedRef.current.has(order.id)
       ) {
         printedRef.current.add(order.id);
+        savePrinted(printedRef.current);
         lastPrintedIdRef.current = order.id;
         try { localStorage.setItem('store_last_printed', order.id); } catch {}
         printQueueRef.current.push(order);
@@ -407,8 +423,8 @@ export function OrderQueue({
             customerName: next.customer_name ?? null,
             customerPhone: next.customer_phone ?? null,
           }, storeId);
-        } catch {
-          /* ignore */
+        } catch (err) {
+          printFailed(err);
         } finally {
           window.setTimeout(() => {
             printRunningRef.current = false;
@@ -861,7 +877,7 @@ export function OrderQueue({
               void printOrderSafe(o, storeName, {
                 customerName: (o as any).customer_name ?? null,
                 customerPhone: (o as any).customer_phone ?? null,
-              }, storeId);
+              }, storeId).catch(printFailed);
             }}
           >
             <Printer className="h-3.5 w-3.5 mr-1" />

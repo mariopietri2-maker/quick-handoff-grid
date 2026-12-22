@@ -1,4 +1,5 @@
 import { Printer } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { escapeHtml } from '@/lib/escape-html';
 import { formatOrderNumber } from '@/lib/order-number';
@@ -7,7 +8,9 @@ import { getPrinterPrefs } from '@/lib/printer-prefs';
 import { getPrinterState, sendToActivePrinter } from '@/lib/printer-devices';
 import {
   buildOrderEscPos,
-  PAYMENT_LABELS,
+  COPY_LABELS,
+  NOT_FISCAL_LINE,
+  receiptFacts,
   type PrintOrderExtras,
 } from '@/lib/print-order-escpos';
 import { formatMoneyPlain, lineTotal, orderMoney, splitOrderNotes } from '@/lib/money';
@@ -24,7 +27,7 @@ export function printOrderTicket(
   storeName: string,
   extras: PrintOrderExtras = {},
   storeId?: string | null,
-) {
+): boolean {
   const prefs = getPrinterPrefs(storeId);
   const paperWidth: 58 | 80 = prefs.paperWidth === 58 ? 58 : 80;
   const narrow = paperWidth === 58;
@@ -32,7 +35,7 @@ export function printOrderTicket(
   // Printable area: 58mm rolls print ~48mm wide, 80mm rolls ~72mm. Wider pages get cut on the right.
   const bodyMm = narrow ? 48 : 72;
   const win = window.open('', 'PRINT', narrow ? 'height=760,width=360' : 'height=760,width=480');
-  if (!win) return;
+  if (!win) return false;
   const e = escapeHtml;
   const orderNo = formatOrderNumber(order);
   const orderNoPlain = formatOrderNumber(order, { hash: false });
@@ -47,14 +50,7 @@ export function printOrderTicket(
   const om = orderMoney(order);
   const displayTotal = om.total;
   const subtotal = om.subtotal;
-  const payKey = String((order as any).payment_method ?? '').toLowerCase();
-  const payLabel = PAYMENT_LABELS[payKey] ?? (payKey ? payKey.toUpperCase() : null);
-  const isCash = payKey === 'cash';
-
-  const fulfillment =
-    String((order as any).fulfillment ?? (order as any).order_type ?? '').toLowerCase() === 'pickup'
-      ? 'ΠΑΡΑΛΑΒΗ'
-      : 'ΠΑΡΑΔΟΣΗ';
+  const { isPickup, isCash, payText, discount, prepMinutes: readyMin, scheduled } = receiptFacts(order);
   const itemList = order.order_items ?? [];
   const noteParts = splitOrderNotes(order.notes, itemList.map((i) => String(i.name ?? '')));
   const byOrdinal = (a: string, b: string) => (parseInt(a, 10) || 99) - (parseInt(b, 10) || 99);
@@ -114,12 +110,62 @@ export function printOrderTicket(
   const showDelivery = !compact || om.deliveryFee > 0;
   const showTip = !compact || om.tip > 0;
   const largeType = prefs.largeType !== false;
-  const readyMin = Number((order as any).estimated_prep_time ?? (order as any).prep_minutes ?? (order as any).estimated_prep_minutes ?? 0) || 0;
-  const scheduled = (order as any).scheduled_for
-    ? new Date((order as any).scheduled_for).toLocaleString('el-GR', {
-        day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
-      })
-    : '';
+
+  const hasFiscal = !!(extras.fiscal && (extras.fiscal.mark || extras.fiscal.uid || extras.fiscal.number));
+  const ticketHtml = (copyLabel: string) => `
+    <section class="ticket">
+      ${copyLabel ? `<div class="copy-banner">${copyLabel}</div>` : ''}
+      <div class="pay-top${isCash ? ' cash' : ''}">${isCash ? `ΜΕΤΡΗΤΑ · ΕΙΣΠΡΑΞΗ ${money(displayTotal)}&#8364;` : e(payText)}</div>
+      <div class="title">ΔΕΛΤΙΟ ΠΑΡΑΓΓΕΛΙΑΣ</div>
+      ${hasFiscal ? '' : `<div class="not-legal">${NOT_FISCAL_LINE}</div>`}
+      <div class="brand">FRESH2GO.GR</div>
+      <div class="store">${e(storeName || 'Κατάστημα')}</div>
+      <div class="when">${e(created)}</div>
+      ${readyMin ? `<div class="prep">Ετοιμασία ~${readyMin}'</div>` : ''}
+      ${scheduled ? `<div class="rule">ΠΡΟΓΡΑΜΜΑΤΙΣΜΕΝΗ ΓΙΑ ${e(scheduled)}</div>` : ''}
+      <div class="ticket-no" style="margin-top:8px"><div class="num">${e(orderNo)}</div></div>
+      <hr />
+      ${itemsHtml || '<div class="item"><div class="row-main"><span class="name">(χωρίς είδη)</span></div></div>'}
+      <hr />
+      <div class="totals">
+        <div class="row"><span>Υποσύνολο</span><span>${money(subtotal + discount)}&#8364;</span></div>
+        ${discount > 0 ? `<div class="row"><span>Έκπτωση</span><span>-${money(discount)}&#8364;</span></div>` : ''}
+        ${showDelivery ? `<div class="row"><span>Παράδοση</span><span>${money(om.deliveryFee)}&#8364;</span></div>` : ''}
+        ${showTip ? `<div class="row"><span>Φιλοδώρημα</span><span>${money(om.tip)}&#8364;</span></div>` : ''}
+        <div class="row total"><span>ΣΥΝΟΛΟ</span><span>${money(displayTotal)}&#8364;</span></div>
+      </div>
+      <hr />
+      ${
+        otherNotes
+          ? `<div class="note"><strong>ΣΗΜΕΙΩΣΗ: </strong>${e(otherNotes)}</div>`
+          : ''
+      }
+      <div class="deliver">
+        <div class="rule">${isPickup ? 'ΠΑΡΑΛΑΒΗ' : 'ΠΑΡΑΔΟΣΗ'}</div>
+        ${isPickup ? '<div class="val">Ο πελάτης την παραλαμβάνει από το κατάστημα</div>' : ''}
+        <div class="lbl">ΟΝΟΜΑ</div>
+        <div class="val">${recipientName ? e(recipientName) : '—'}</div>
+        ${isPickup ? '' : `<div class="lbl">ΔΙΕΥΘΥΝΣΗ</div><div class="val">${recipientAddr ? e(recipientAddr) : 'ΧΩΡΙΣ ΔΙΕΥΘΥΝΣΗ'}</div>`}
+        <div class="lbl">ΤΗΛΕΦΩΝΟ</div>
+        <div class="phone">${recipientPhone ? e(recipientPhone) : 'ΧΩΡΙΣ ΤΗΛΕΦΩΝΟ'}</div>
+        ${doorbell && !isPickup ? `<div class="lbl">ΚΟΥΔΟΥΝΙ</div><div class="val">${e(doorbell)}</div>` : ''}
+      </div>
+      <div class="thanks">
+        <div>Ευχαριστούμε</div>
+        <div class="brand2">Fresh2GO.GR</div>
+        <div class="ref">REF ${e(orderNoPlain)}</div>
+      </div>
+      ${
+        extras.fiscal && (extras.fiscal.mark || extras.fiscal.uid || extras.fiscal.number)
+          ? `<div class="fiscal">
+               <div>ΤΙΜΟΛΟΓΙΟ${extras.fiscal.number ? ` № ${e(String(extras.fiscal.number))}` : ''}</div>
+               ${extras.fiscal.mark ? `<div class="fmark">ΜΑΡΚ ${e(String(extras.fiscal.mark))}</div>` : ''}
+               ${extras.fiscal.uid ? `<div class="fmark">UID ${e(String(extras.fiscal.uid))}</div>` : ''}
+               ${extras.fiscal.qrUrl ? `<img src="${e(String(extras.fiscal.qrUrl))}" alt="myDATA QR" />` : ''}
+             </div>`
+          : ''
+      }
+    </section>`;
 
   const html = `
     <!doctype html>
@@ -128,6 +174,7 @@ export function printOrderTicket(
       <title>Παραγγελία ${e(orderNo)} — Fresh2GO.GR</title>
       <meta charset="utf-8" />
       <style>
+        .ticket + .ticket { break-before: page; page-break-before: always; }
         @page { size: ${pageMm}mm auto; margin: ${narrow ? '1.5mm' : '2mm'}; }
         * { box-sizing: border-box; }
         body {
@@ -481,66 +528,11 @@ export function printOrderTicket(
       </style>
     </head>
     <body>
-      ${copies === 2 ? '<div class="copy-banner">— ΑΝΤΙΓΡΑΦΟ ΕΚΤΥΠΩΣΗΣ —</div>' : ''}
-      <div class="pay-top${isCash ? ' cash' : ''}">${isCash ? `ΜΕΤΡΗΤΑ · ΕΙΣΠΡΑΞΗ ${money(displayTotal)}&#8364;` : String((order as any).payment_status ?? '') === 'paid' ? 'ΠΛΗΡΩΜΕΝΗ ΜΕ ΚΑΡΤΑ' : e(payLabel || 'ΚΑΡΤΑ')}</div>
-      <div class="title">ΔΕΛΤΙΟ ΠΑΡΑΓΓΕΛΙΑΣ</div>
-      <div class="brand">FRESH2GO.GR</div>
-      <div class="store">${e(storeName || 'Κατάστημα')}</div>
-      <div class="when">${e(created)}</div>
-      ${readyMin ? `<div class="prep">Ετοιμασία ~${readyMin}'</div>` : ''}
-      ${scheduled ? `<div class="prep">Προγραμματισμένη ${e(scheduled)}</div>` : ''}
-      <div class="ticket-no" style="margin-top:8px"><div class="num">${e(orderNo)}</div></div>
-      <hr />
-      ${itemsHtml || '<div class="item"><div class="row-main"><span class="name">(χωρίς είδη)</span></div></div>'}
-      <hr />
-      <div class="totals">
-        <div class="row"><span>Υποσύνολο</span><span>${money(subtotal)}&#8364;</span></div>
-        ${showDelivery ? `<div class="row"><span>Παράδοση</span><span>${money(om.deliveryFee)}&#8364;</span></div>` : ''}
-        ${showTip ? `<div class="row"><span>Φιλοδώρημα</span><span>${money(om.tip)}&#8364;</span></div>` : ''}
-        <div class="row total"><span>ΣΥΝΟΛΟ</span><span>${money(displayTotal)}&#8364;</span></div>
-      </div>
-      <hr />
-      ${
-        otherNotes
-          ? `<div class="note"><strong>ΣΗΜΕΙΩΣΗ: </strong>${e(otherNotes)}</div>`
-          : ''
-      }
-      <div class="deliver">
-        <div class="rule">${fulfillment}</div>
-        <div class="lbl">ΟΝΟΜΑ</div>
-        <div class="val">${recipientName ? e(recipientName) : '—'}</div>
-        <div class="lbl">ΔΙΕΥΘΥΝΣΗ</div>
-        <div class="val">${recipientAddr ? e(recipientAddr) : 'ΧΩΡΙΣ ΔΙΕΥΘΥΝΣΗ'}</div>
-        <div class="lbl">ΤΗΛΕΦΩΝΟ</div>
-        <div class="phone">${recipientPhone ? e(recipientPhone) : 'ΧΩΡΙΣ ΤΗΛΕΦΩΝΟ'}</div>
-        ${doorbell ? `<div class="lbl">ΚΟΥΔΟΥΝΙ</div><div class="val">${e(doorbell)}</div>` : ''}
-      </div>
-      <div class="thanks">
-        <div>Ευχαριστούμε</div>
-        <div class="brand2">Fresh2GO.GR</div>
-        <div class="ref">REF ${e(orderNoPlain)}</div>
-      </div>
-      ${
-        extras.fiscal && (extras.fiscal.mark || extras.fiscal.uid || extras.fiscal.number)
-          ? `<div class="fiscal">
-               <div>ΤΙΜΟΛΟΓΙΟ${extras.fiscal.number ? ` № ${e(String(extras.fiscal.number))}` : ''}</div>
-               ${extras.fiscal.mark ? `<div class="fmark">ΜΑΡΚ ${e(String(extras.fiscal.mark))}</div>` : ''}
-               ${extras.fiscal.uid ? `<div class="fmark">UID ${e(String(extras.fiscal.uid))}</div>` : ''}
-               ${extras.fiscal.qrUrl ? `<img src="${e(String(extras.fiscal.qrUrl))}" alt="myDATA QR" />` : ''}
-             </div>`
-          : ''
-      }
+      ${(copies === 2 ? [...COPY_LABELS] : ['']).map(ticketHtml).join('')}
       <script>
         window.onload = function () {
-          var copies = ${copies};
-          var n = 0;
-          function go() {
-            window.print();
-            n += 1;
-            if (n < copies) setTimeout(go, 600);
-            else setTimeout(function () { window.close(); }, 400);
-          }
-          go();
+          window.print();
+          setTimeout(function () { window.close(); }, 400);
         };
       </script>
     </body>
@@ -548,6 +540,7 @@ export function printOrderTicket(
   `;
   win.document.write(html);
   win.document.close();
+  return true;
 }
 
 export async function printOrderSafe(
@@ -595,16 +588,16 @@ export async function printOrderSafe(
   const st = getPrinterState();
   if (prefs.enabled && prefs.mode === 'direct' && st.status === 'connected') {
     const width = prefs.paperWidth === 58 ? 58 : 80;
-    const chunks = buildOrderEscPos(order, storeName, extras, width);
-    const copies = prefs.printCopies === 2 ? 2 : 1;
-    await sendToActivePrinter(chunks);
-    if (copies === 2) {
-      await new Promise((r) => setTimeout(r, 400));
-      await sendToActivePrinter(chunks);
+    const labels: readonly string[] = prefs.printCopies === 2 ? COPY_LABELS : [''];
+    for (let i = 0; i < labels.length; i += 1) {
+      if (i > 0) await new Promise((r) => setTimeout(r, 400));
+      await sendToActivePrinter(buildOrderEscPos(order, storeName, extras, width, labels[i]));
     }
     return { direct: true };
   }
-  printOrderTicket(order, storeName, extras, storeId);
+  if (!printOrderTicket(order, storeName, extras, storeId)) {
+    throw new Error('Ο browser μπλόκαρε το παράθυρο εκτύπωσης');
+  }
   return { direct: false };
 }
 
@@ -629,7 +622,9 @@ export function PrintTicketButton({
       onClick={(e) => {
         e.stopPropagation();
         const merged = { ...(extras ?? {}), ...(driverCode ? { driverCode } : {}) };
-        void printOrderSafe(order, storeName, merged, storeId).catch(() => {});
+        void printOrderSafe(order, storeName, merged, storeId).catch((err) => {
+          toast.error(err instanceof Error ? err.message : 'Η εκτύπωση απέτυχε');
+        });
       }}
       className="h-8 text-xs"
     >
