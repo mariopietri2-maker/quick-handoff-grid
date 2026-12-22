@@ -188,7 +188,8 @@ export function OrderQueue({
   storeId = null,
   pendingIds,
   fulfilmentMode = 'platform',
-}: OrderQueueProps & { fulfilmentMode?: string }) {
+  commissionPct = 7,
+}: OrderQueueProps & { fulfilmentMode?: string; commissionPct?: number }) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [prepTimes, setPrepTimes] = useState<Record<string, number>>({});
   const [busyLocal, setBusyLocal] = useState<Record<string, boolean>>({});
@@ -578,13 +579,25 @@ export function OrderQueue({
             const fee = Number((order as any).delivery_fee || 0);
             const tip = Number((order as any).tip_amount || 0);
             const subtotal = Math.max(0, gross - fee - tip);
-            const commission = subtotal * 0.15;
+            // Same rules as the server: commission on food only; the store keeps the delivery fee
+            // (it delivers) and the tip; €0.25 per card order.
+            const commission = subtotal * (commissionPct / 100);
             const cardFee = String(order.payment_method || '').toLowerCase() === 'card' ? 0.25 : 0;
-            const net = Math.max(0, subtotal - commission - cardFee);
+            const net = Math.max(0, subtotal - commission - cardFee + (fulfilmentMode === 'store' ? fee : 0) + tip);
             return (
               <div className="shrink-0 text-right text-[12px] leading-tight mr-1">
                 <div className="text-muted-foreground">Παίρνεις</div>
                 <div className="font-bold tabular-nums">{net.toFixed(2)}€</div>
+              </div>
+            );
+          })()}
+          {fulfilmentMode === 'store' && ['accepted', 'preparing', 'ready', 'picked_up'].includes(order.status) && (order as any).accepted_at && (() => {
+            const mins = Math.max((order.estimated_prep_time ?? 30) + 5, 40);
+            const at = new Date(new Date((order as any).accepted_at).getTime() + mins * 60_000);
+            return (
+              <div className="shrink-0 text-right text-[11px] leading-tight text-muted-foreground mr-1" title="Αν δεν πατήσεις «Παραδόθηκε», ολοκληρώνεται αυτόματα">
+                <div>Αυτόματη ολοκλήρωση</div>
+                <div className="font-semibold tabular-nums">{at.toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Athens' })}</div>
               </div>
             );
           })()}
