@@ -9,6 +9,7 @@ import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import AdminStoreTags from './AdminStoreTags';
 
 type Ad = {
   id: string; store_id: string; product: string; starts_at: string; ends_at: string; days: number; price: number;
@@ -143,6 +144,8 @@ export default function AdminStoreAds() {
           </div>
         </CardContent>
       </Card>
+
+      <AdminStoreTags />
 
       {pending.length > 0 && (
         <Card className="border-amber-500/40">

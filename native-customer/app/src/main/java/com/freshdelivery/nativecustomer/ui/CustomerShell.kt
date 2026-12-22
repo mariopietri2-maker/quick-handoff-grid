@@ -1138,6 +1138,7 @@ Row(
                         SponsoredBannerCard(
                             ad = ad,
                             store = store,
+                            tags = state.storeTags[store.id].orEmpty(),
                             onShown = { growthAct(GrowthAction.AdEvent(ad.id, "view")) },
                             onClick = {
                                 growthAct(GrowthAction.AdEvent(ad.id, "click"))
@@ -1506,6 +1507,7 @@ Row(
                 deliveryLng = state.deliveryLng,
                 onClick = { onOpenStore(store) },
                 onToggleFavorite = { onToggleFavorite(store.id) },
+                tags = state.storeTags[store.id].orEmpty(),
             )
         }
         if (filter == HomeFilter.All && state.searchQuery.isBlank() && closedStores.isNotEmpty()
@@ -1711,6 +1713,7 @@ private fun FreshStoreCard(
     deliveryLng: Double? = null,
     onToggleFavorite: (() -> Unit)? = null,
     sponsoredLabel: String? = null,
+    tags: List<com.freshdelivery.nativecustomer.data.StoreTag> = emptyList(),
 ) {
     val openNow = isStoreOpenNow(store)
     val active = store.is_active != false
@@ -1783,6 +1786,9 @@ private fun FreshStoreCard(
                     tint = if (isFavorite) FreshRose else FreshMuted,
                     modifier = Modifier.padding(7.dp).size(18.dp),
                 )
+            }
+            if (tags.isNotEmpty()) {
+                StoreTagRow(tags, Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 40.dp, end = 56.dp))
             }
             if (!sponsoredLabel.isNullOrBlank()) {
                 Surface(
@@ -5971,6 +5977,7 @@ private fun storeHoursLines(raw: kotlinx.serialization.json.JsonElement?): List<
 private fun SponsoredBannerCard(
     ad: com.freshdelivery.nativecustomer.data.ActiveAd,
     store: StoreRow,
+    tags: List<com.freshdelivery.nativecustomer.data.StoreTag> = emptyList(),
     onShown: () -> Unit,
     onClick: () -> Unit,
 ) {
@@ -6031,6 +6038,7 @@ private fun SponsoredBannerCard(
             }
         }
         Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
+            if (tags.isNotEmpty()) StoreTagRow(tags.take(2), Modifier.padding(bottom = 4.dp))
             val headline = ad.headline?.takeIf { ad.product == "home_banner" && it.isNotBlank() }
             Text(
                 headline ?: store.name.orEmpty(),
@@ -6046,6 +6054,38 @@ private fun SponsoredBannerCard(
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 1,
             )
+        }
+    }
+}
+
+
+/** Admin-made labels; colors match the website (useStoreTags.tsx). */
+private fun storeTagColors(key: String): Pair<Color, Color> = when (key) {
+    "red" -> Color(0xFFDC2626) to Color.White
+    "green" -> Color(0xFF16A34A) to Color.White
+    "blue" -> Color(0xFF2563EB) to Color.White
+    "purple" -> Color(0xFF7C3AED) to Color.White
+    "pink" -> Color(0xFFDB2777) to Color.White
+    "yellow" -> Color(0xFFFACC15) to Color(0xFF1C1917)
+    "black" -> Color(0xFF1C1917) to Color.White
+    else -> Color(0xFFEA580C) to Color.White
+}
+
+@Composable
+private fun StoreTagRow(tags: List<com.freshdelivery.nativecustomer.data.StoreTag>, modifier: Modifier = Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        tags.take(3).forEach { t ->
+            val (bg, fg) = storeTagColors(t.color)
+            Surface(color = bg, shape = RoundedCornerShape(7.dp)) {
+                Text(
+                    t.label,
+                    color = fg,
+                    fontWeight = FontWeight.ExtraBold,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                )
+            }
         }
     }
 }

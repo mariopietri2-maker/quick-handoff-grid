@@ -90,6 +90,15 @@ data class ActiveAd(
     val image_url: String? = null,
 )
 
+/** Admin-made store label (get_store_tags), e.g. «Δωρεάν διανομή». */
+@Serializable
+data class StoreTag(
+    val store_id: String,
+    val label: String,
+    /** orange | red | green | blue | purple | pink | yellow | black */
+    val color: String = "orange",
+)
+
 /** Invite-a-friend status from the get_my_invite RPC. */
 @Serializable
 data class InviteStatus(
