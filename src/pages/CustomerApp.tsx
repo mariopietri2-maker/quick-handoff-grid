@@ -565,9 +565,9 @@ const displayAddress = deliveryAddress
       const openB = isStoreOpenNow(b.opening_hours, b.holiday_dates, b.status_override, new Date(), (b as any).pause_until) ? 0 : 1;
       if (openA !== openB) return openA - openB;
 
-      // Sponsored (paid first place, then the free new-store boost) — only matters among open stores.
+      // Sponsored (paid first place, then the free new-store boost) — open stores still come before closed ones.
       const adRank = (id: string) => { const ad = listAdByStore.get(id); return !ad ? 2 : ad.product === 'top_list' ? 0 : 1; };
-      if (openA === 0 && adRank(a.id) !== adRank(b.id)) return adRank(a.id) - adRank(b.id);
+      if (adRank(a.id) !== adRank(b.id)) return adRank(a.id) - adRank(b.id);
 
       const fa = fav.has(a.id) ? 0 : 1;
       const fb = fav.has(b.id) ? 0 : 1;
@@ -589,11 +589,11 @@ const displayAddress = deliveryAddress
     });
   }, [filtered, recentStoreIds, ratings, favoriteStoreIds, listAdByStore]);
 
-  // Count one view per sponsored store shown (open stores only).
+  // Count one view per sponsored store shown (open or closed).
   useEffect(() => {
     for (const s of displayStores) {
       const ad = listAdByStore.get(s.id);
-      if (ad && isStoreOpenNow(s.opening_hours, s.holiday_dates, s.status_override, new Date(), (s as any).pause_until)) logAd(ad.id, 'view');
+      if (ad) logAd(ad.id, 'view');
     }
   }, [displayStores, listAdByStore, logAd]);
 
@@ -1258,12 +1258,15 @@ const displayAddress = deliveryAddress
                 <div className="mb-4 flex gap-3 overflow-x-auto pb-1">
                   {adBanners.map((ad) => {
                     const st = stores.find((x) => x.id === ad.store_id);
-                    if (!st || !isStoreOpenNow(st.opening_hours, st.holiday_dates, st.status_override, new Date(), (st as any).pause_until)) return null;
+                    if (!st) return null;
+                    const stOpen = isStoreOpenNow(st.opening_hours, st.holiday_dates, st.status_override, new Date(), (st as any).pause_until);
+                    const opens = stOpen ? null : nextOpeningLabel(st.opening_hours);
                     return (
                       <AdBannerCard
                         key={ad.id}
                         title={ad.headline || st.name}
                         storeName={st.name}
+                        closedLabel={stOpen ? null : opens ? `Κλειστό · ${opens}` : 'Κλειστό'}
                         image={ad.image_url || st.cover_image_url || st.image_url || null}
                         onShow={() => logAd(ad.id, 'view')}
                         onClick={() => { logAd(ad.id, 'click'); navigate(`/restaurant/${st.id}`); }}
@@ -1285,7 +1288,7 @@ const displayAddress = deliveryAddress
                   const rating = ratings[store.id];
                   const cover = store.cover_image_url || store.image_url;
                   const highlight = store.highlight_color?.trim();
-                  const listAd = open ? listAdByStore.get(store.id) : undefined;
+                  const listAd = listAdByStore.get(store.id);
 
                   return (
                     <button
@@ -1476,8 +1479,8 @@ const displayAddress = deliveryAddress
   );
 }
 
-function AdBannerCard({ title, storeName, image, onShow, onClick }: {
-  title: string; storeName: string; image: string | null; onShow: () => void; onClick: () => void;
+function AdBannerCard({ title, storeName, closedLabel, image, onShow, onClick }: {
+  title: string; storeName: string; closedLabel: string | null; image: string | null; onShow: () => void; onClick: () => void;
 }) {
   useEffect(() => { onShow(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
@@ -1489,6 +1492,9 @@ function AdBannerCard({ title, storeName, image, onShow, onClick }: {
       {image && <img src={image} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" />}
       <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
       <span className="absolute top-2 left-2 rounded-md bg-white/90 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-black">Χορηγούμενο</span>
+      {closedLabel && (
+        <span className="absolute top-2 right-2 rounded-md bg-black/75 px-2 py-0.5 text-[10px] font-extrabold text-white">{closedLabel}</span>
+      )}
       <div className="absolute bottom-2.5 left-3 right-3">
         <p className="text-white font-heading font-extrabold text-base leading-tight line-clamp-2">{title}</p>
         <p className="text-white/80 text-xs">{storeName}</p>

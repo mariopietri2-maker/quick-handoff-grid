@@ -663,8 +663,7 @@ private fun HomeTab(
             HomeFilter.All -> base.sortedWith(
                 compareBy<StoreRow> { if (isStoreOpenNow(it)) 0 else 1 }
                     .thenBy { s ->
-                        val ad = if (isStoreOpenNow(s)) listAdByStore[s.id] else null
-                        when (ad?.product) { "top_list" -> 0; "new_store" -> 1; else -> 2 }
+                        when (listAdByStore[s.id]?.product) { "top_list" -> 0; "new_store" -> 1; else -> 2 }
                     }
                     .thenBy { if (state.favoriteStoreIds.contains(it.id)) 0 else 1 }
             )
@@ -1118,9 +1117,9 @@ Row(
             }
         }
 
-        // Paid home banners (store app → Προβολή), only for open stores
+        // Paid home banners (store app → Προβολή); closed stores show a «Κλειστό» label
         val liveBanners = adBanners.mapNotNull { ad ->
-            state.stores.firstOrNull { it.id == ad.store_id }?.takeIf { isStoreOpenNow(it) }?.let { ad to it }
+            state.stores.firstOrNull { it.id == ad.store_id }?.let { ad to it }
         }
         if (showDiscovery && liveBanners.isNotEmpty()) {
             item(key = "ad-banners") {
@@ -1494,7 +1493,7 @@ Row(
             }
         }
         items(stores, key = { it.id }) { store ->
-            val listAd = if (isStoreOpenNow(store)) listAdByStore[store.id] else null
+            val listAd = listAdByStore[store.id]
             if (listAd != null) {
                 LaunchedEffect(listAd.id) { growthAct(GrowthAction.AdEvent(listAd.id, "view")) }
             }
@@ -6018,6 +6017,25 @@ private fun SponsoredBannerCard(
                 style = MaterialTheme.typography.labelSmall,
                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
             )
+        }
+        if (!isStoreOpenNow(store)) {
+            Surface(
+                color = Color.Black.copy(alpha = 0.72f),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.align(Alignment.TopEnd).padding(10.dp),
+            ) {
+                Text(
+                    nextOpenHint(store)?.let { hint ->
+                        if (hint.startsWith("Ανοίγει") || hint.startsWith("Κλειστό")) hint
+                        else trf("Κλειστό · Ανοίγει %s", hint)
+                    } ?: tr("Κλειστό"),
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                )
+            }
         }
         Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
             Text(
