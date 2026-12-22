@@ -22,6 +22,20 @@
 -keepclassmembers class * {
     @kotlinx.serialization.SerialName <fields>;
 }
+# Typed decodes (decodeList<T>) look up T.Companion.serializer(); keep it for every @Serializable class.
+-if @kotlinx.serialization.Serializable class **
+-keepclassmembers class <1> {
+    static <1>$Companion Companion;
+}
+-if @kotlinx.serialization.Serializable class ** {
+    static **$* *;
+}
+-keepclassmembers class <2>$<3> {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keepclassmembers class **$Companion {
+    kotlinx.serialization.KSerializer serializer(...);
+}
 
 # Supabase / Ktor — keep public API surfaces used by reflection
 -dontwarn io.github.jan.supabase.**
