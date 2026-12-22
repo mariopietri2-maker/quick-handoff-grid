@@ -16,10 +16,16 @@ def tap_text(t, contains=True):
                 sh("input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2)); return True
         time.sleep(2)
     print("NOT FOUND:", t); return False
+def clear_dialogs():
+    x = dump()
+    if "isn't responding" in x or "keeps stopping" in x:
+        tap_text("Wait")
 def shot(name):
+    clear_dialogs()
     with open(f"{OUT}/{name}.png", "wb") as f:
         f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
     open(f"{OUT}/{name}.xml", "w").write(dump())
+time.sleep(5); clear_dialogs()
 steps = json.load(open(sys.argv[1]))
 for st in steps:
     for act in st.get("do", []):

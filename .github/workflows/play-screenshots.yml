@@ -36,13 +36,11 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
             adb install -r /tmp/app.apk
-            adb shell settings put system system_locales el-GR || true
-            adb shell "setprop persist.sys.locale el-GR; setprop ctl.restart zygote" || true
             sleep 25
             adb emu geo fix 20.8532 39.6650 || true
             for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do adb shell pm grant com.freshdelivery.customer android.permission.$p || true; done
             adb shell cmd uimode night no || true
-            adb shell am start -n $(adb shell cmd package resolve-activity --brief com.freshdelivery.customer | tail -1 | tr -d '\r')
+            adb shell monkey -p com.freshdelivery.customer -c android.intent.category.LAUNCHER 1
             python3 scripts/play-shots/drive.py scripts/play-shots/steps.json shots
       - uses: actions/upload-artifact@v4
         if: always()
