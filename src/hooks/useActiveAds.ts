@@ -38,7 +38,8 @@ export function useActiveAds() {
     const key = `${adId}:${kind}`;
     if (kind === 'view' && seen.has(key)) return;
     seen.add(key);
-    void (supabase as any).rpc('log_ad_event', { p_ad_id: adId, p_kind: kind, p_viewer: viewerKey() });
+    // The query only runs once awaited/then'd.
+    (supabase as any).rpc('log_ad_event', { p_ad_id: adId, p_kind: kind, p_viewer: viewerKey() }).then(() => {}, () => {});
   }, []);
 
   return { listAdByStore, banners, log };
