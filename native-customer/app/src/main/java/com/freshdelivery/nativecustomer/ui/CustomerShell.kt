@@ -4682,7 +4682,8 @@ private fun GooglePayMark() {
     Image(
         painter = painterResource(R.drawable.google_pay_mark),
         contentDescription = "Google Pay",
-        modifier = Modifier.padding(vertical = 4.dp).height(24.dp),
+        // 28dp tall; 6dp around it ≥ half the super-G height (Google's minimum clear space).
+        modifier = Modifier.padding(6.dp).height(28.dp),
     )
 }
 
