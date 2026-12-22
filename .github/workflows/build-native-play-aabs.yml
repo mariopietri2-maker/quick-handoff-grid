@@ -17,9 +17,9 @@ on:
         required: false
         default: "true"
       play_status:
-        description: "draft = waits in Play Console for you to press 'Send for review'; completed = sent for review automatically"
+        description: "completed = sent to Google review and published automatically when approved; draft = waits in Play Console for you"
         required: false
-        default: "draft"
+        default: "completed"
   push:
     paths:
       - ".github/trigger-native-aab"
@@ -230,5 +230,5 @@ jobs:
           packageName: com.freshdelivery.customer
           releaseFiles: store-bundles/fresh2go-customer-native-release.aab
           track: production
-          status: ${{ inputs.play_status || 'draft' }}
+          status: ${{ inputs.play_status || 'completed' }}
           releaseName: ${{ env.VERSION_NAME }} (${{ env.VERSION_CODE }})
