@@ -1,0 +1,6 @@
+[
+  {"name": "01_start", "do": [["wait", 25]]},
+  {"name": "02_after_scroll", "do": [["swipe_up", 900]]},
+  {"name": "03_store", "do": [["swipe_down"], ["wait", 2], ["tap_text", "Pizza Pan"], ["wait", 6]]},
+  {"name": "04_store_scroll", "do": [["swipe_up", 700]]}
+]
