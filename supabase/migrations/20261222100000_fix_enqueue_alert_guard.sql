@@ -1,0 +1,4 @@
+-- Applied in production on 2026-12-22 (fix_enqueue_alert_guard_and_wallet_fk).
+-- enqueue_alert only refuses a direct /rpc/enqueue_alert call by a non-admin; inside triggers and other
+-- server functions it always works (customers could not open a support chat; stores could not buy ads).
+-- store_wallets.store_id → stores(id) foreign key (NOT VALID: old wallets of deleted stores are kept).
