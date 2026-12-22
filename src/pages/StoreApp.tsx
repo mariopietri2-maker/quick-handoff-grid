@@ -667,6 +667,7 @@ export default function StoreApp() {
                     <SelectItem value="external">Εξωτερικές παραγγελίες</SelectItem>
                     {!isNStore && <SelectItem value="inventory">Απόθεμα</SelectItem>}
                     {!isNStore && <SelectItem value="promos">Προσφορές</SelectItem>}
+                    <SelectItem value="ads">Προβολή (διαφήμιση)</SelectItem>
                     {!isNStore && <SelectItem value="analytics">Στατιστικά</SelectItem>}
                     {!isNStore && <SelectItem value="pnl">Κέρδη</SelectItem>}
                     {!isNStore && <SelectItem value="automation">Αυτοματισμοί</SelectItem>}
