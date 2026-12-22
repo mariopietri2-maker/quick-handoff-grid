@@ -50,6 +50,6 @@ jobs:
       - name: Push screenshots to branch play-shots-output
         if: always()
         run: |
-          cd shots && git init -q && git checkout -q -b play-shots-output
+          cd shots && git init -q && git checkout -q -b play-shots-${{ github.run_id }}
           git add -A && git -c user.name=ci -c user.email=ci@local commit -qm shots
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" play-shots-output
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" play-shots-${{ github.run_id }}
