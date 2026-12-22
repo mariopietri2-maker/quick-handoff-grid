@@ -1,0 +1,2 @@
+-- Applied in production 2026-12-22. Store owners save the IBAN through store_save_bank_details and see it
+-- only masked (store_bank_masked); the owner SELECT/INSERT/UPDATE policies were dropped. Admins still read it in full.

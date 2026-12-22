@@ -143,8 +143,10 @@ function ManualPayoutCard({ storeId, payouts }: { storeId: string; payouts: Payo
   const bank = useQuery({
     queryKey: ['store-bank-details', storeId],
     queryFn: async () => {
-      const { data } = await (supabase as any).from('store_bank_details').select('beneficiary, iban').eq('store_id', storeId).maybeSingle();
-      return (data ?? null) as { beneficiary: string; iban: string } | null;
+      // The full IBAN never comes back to the store's device — only the masked form.
+      const { data } = await (supabase as any).rpc('store_bank_masked', { p_store_id: storeId });
+      const row = Array.isArray(data) ? data[0] : data;
+      return (row ?? null) as { beneficiary: string; iban_masked: string } | null;
     },
   });
   const [editing, setEditing] = useState(false);
@@ -158,16 +160,16 @@ function ManualPayoutCard({ storeId, payouts }: { storeId: string; payouts: Payo
     if (name.trim().length < 2) return toast.error('Γράψε το όνομα του δικαιούχου');
     if (!/^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$/.test(clean)) return toast.error('Το IBAN δεν είναι σωστό');
     setSaving(true);
-    const { error } = await (supabase as any).from('store_bank_details')
-      .upsert({ store_id: storeId, beneficiary: name.trim(), iban: clean, updated_at: new Date().toISOString() });
+    const { error } = await (supabase as any).rpc('store_save_bank_details', { p_store_id: storeId, p_beneficiary: name.trim(), p_iban: clean });
     setSaving(false);
     if (error) return toast.error(error.message);
+    setIban('');
     toast.success('Αποθηκεύτηκε');
     setEditing(false);
     void qc.invalidateQueries({ queryKey: ['store-bank-details', storeId] });
   };
 
-  const masked = bank.data ? `${bank.data.iban.slice(0, 4)} •••• ${bank.data.iban.slice(-4)}` : '';
+  const masked = bank.data?.iban_masked ?? '';
 
   return (
     <Card>
@@ -187,7 +189,7 @@ function ManualPayoutCard({ storeId, payouts }: { storeId: string; payouts: Payo
         {showForm ? (
           <div className="space-y-2">
             <Input placeholder="Δικαιούχος (όπως στην τράπεζα)" value={name} onChange={(e) => setName(e.target.value)} />
-            <Input placeholder="IBAN (GR…)" value={iban} onChange={(e) => setIban(e.target.value)} autoCapitalize="characters" />
+            <Input placeholder={bank.data ? 'Νέο IBAN (γράψ’ το ολόκληρο)' : 'IBAN (GR…)'} value={iban} onChange={(e) => setIban(e.target.value)} autoCapitalize="characters" />
             <div className="flex gap-2">
               <Button onClick={() => void save()} disabled={saving} className="font-heading">
                 {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Αποθήκευση
@@ -198,7 +200,7 @@ function ManualPayoutCard({ storeId, payouts }: { storeId: string; payouts: Payo
         ) : bank.data ? (
           <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-sm">
             <span>{bank.data.beneficiary} · <span className="tabular-nums">{masked}</span></span>
-            <Button size="sm" variant="ghost" onClick={() => { setName(bank.data!.beneficiary); setIban(bank.data!.iban); setEditing(true); }}>Αλλαγή</Button>
+            <Button size="sm" variant="ghost" onClick={() => { setName(bank.data!.beneficiary); setIban(''); setEditing(true); }}>Αλλαγή</Button>
           </div>
         ) : null}
 

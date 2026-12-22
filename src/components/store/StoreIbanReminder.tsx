@@ -10,8 +10,8 @@ export default function StoreIbanReminder({ storeId, onOpen }: { storeId: string
     queryFn: async () => {
       const { data: s } = await (supabase as any).from('stores').select('payout_method').eq('id', storeId).maybeSingle();
       if (s?.payout_method !== 'manual') return false;
-      const { data: b } = await (supabase as any).from('store_bank_details').select('iban').eq('store_id', storeId).maybeSingle();
-      return !b?.iban;
+      const { data: b } = await (supabase as any).rpc('store_bank_masked', { p_store_id: storeId });
+      return !(Array.isArray(b) ? b[0] : b);
     },
     staleTime: 60_000,
   });
