@@ -120,7 +120,9 @@ export default function AdminFinanceOverview({ onNavigate }: { onNavigate?: (id:
             </div>
             <p className="mb-2 text-xs text-muted-foreground">
               {m.settings?.store_auto_payouts_enabled
-                ? (m.settings?.store_payout_schedule ?? 'monthly') === 'monthly'
+                ? (m.settings?.store_payout_schedule ?? 'semimonthly') === 'semimonthly'
+                  ? 'Δύο φορές τον μήνα (1η και 16η).'
+                  : m.settings?.store_payout_schedule === 'monthly'
                   ? `Αυτόματα μία φορά τον μήνα (από την ${m.settings?.store_payout_day ?? 1}η).`
                   : `Αυτόματα κάθε ${m.settings?.store_payout_interval_days ?? 10} ημέρες.`
                 : 'Οι αυτόματες πληρωμές είναι απενεργοποιημένες.'}
