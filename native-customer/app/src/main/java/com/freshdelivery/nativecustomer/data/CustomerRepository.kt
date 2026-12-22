@@ -670,11 +670,27 @@ class CustomerRepository(
         val minOrder: Double = 0.0,
     )
 
+    // Parsed by hand (like the other defensive reads here): a typed decode silently came back empty in release builds.
     suspend fun fetchStoreTags(): List<StoreTag> =
-        client.postgrest.rpc("get_store_tags").decodeList<StoreTag>()
+        client.postgrest.rpc("get_store_tags").decodeList<JsonObject>().mapNotNull { o ->
+            val sid = o["store_id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            val label = o["label"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            StoreTag(store_id = sid, label = label, color = o["color"]?.jsonPrimitive?.contentOrNull ?: "orange")
+        }
 
     suspend fun fetchActiveAds(): List<ActiveAd> =
-        client.postgrest.rpc("get_active_ads").decodeList<ActiveAd>()
+        client.postgrest.rpc("get_active_ads").decodeList<JsonObject>().mapNotNull { o ->
+            val id = o["id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            val sid = o["store_id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            val product = o["product"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            ActiveAd(
+                id = id,
+                store_id = sid,
+                product = product,
+                headline = o["headline"]?.jsonPrimitive?.contentOrNull,
+                image_url = o["image_url"]?.jsonPrimitive?.contentOrNull,
+            )
+        }
 
     suspend fun logAdEvent(adId: String, kind: String, viewer: String) {
         client.postgrest.rpc("log_ad_event", buildJsonObject {
