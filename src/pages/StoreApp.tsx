@@ -23,6 +23,8 @@ import AutoAcceptRules from '@/components/store/AutoAcceptRules';
 import StoreExternalOrderIngest from '@/components/store/StoreExternalOrderIngest';
 import StoreWalletCard from '@/components/store/StoreWalletCard';
 import StoreStripePayouts from '@/components/store/StoreStripePayouts';
+import StoreReviews from '@/components/store/StoreReviews';
+import StoreIbanReminder from '@/components/store/StoreIbanReminder';
 import StoreStatements from '@/components/store/StoreStatements';
 import StoreOrderPnl from '@/components/store/StoreOrderPnl';
 import StoreOrderHistory from '@/components/store/StoreOrderHistory';
@@ -627,6 +629,7 @@ export default function StoreApp() {
               onEnableNotifications={handleEnableNotifications}
             />
             <AnnouncementsBanner audience="store_owners" />
+            <StoreIbanReminder storeId={store.id} onOpen={() => setActiveTab('settings')} />
             <Tabs value={activeTab} onValueChange={setActiveTab}>
               {/* Phones: the 3 things used all day + "More" for the rest */}
               <div className="md:hidden mb-3 flex gap-1 rounded-xl border border-border bg-muted/40 p-1">
@@ -668,7 +671,7 @@ export default function StoreApp() {
                     {!isNStore && <SelectItem value="inventory">Απόθεμα</SelectItem>}
                     {!isNStore && <SelectItem value="promos">Προσφορές</SelectItem>}
                     <SelectItem value="ads">Προβολή (διαφήμιση)</SelectItem>
-                    {!isNStore && <SelectItem value="analytics">Στατιστικά</SelectItem>}
+                    {!isNStore && <SelectItem value="analytics">Στατιστικά & αξιολογήσεις</SelectItem>}
                     {!isNStore && <SelectItem value="pnl">Κέρδη</SelectItem>}
                     {!isNStore && <SelectItem value="automation">Αυτοματισμοί</SelectItem>}
                     <SelectItem value="settings">Ρυθμίσεις & ήχος</SelectItem>
@@ -780,6 +783,7 @@ export default function StoreApp() {
                 <StoreHoursManager storeId={store.id} />
               </TabsContent>
               <TabsContent value="analytics">
+                <StoreReviews storeId={store.id} />
                 <StoreAnalyticsDashboard storeId={store.id} />
               </TabsContent>
               <TabsContent value="promos">
