@@ -1,0 +1,7 @@
+-- Applied in production on 2026-12-22 (migrations manual_store_payouts + admin_push_manual_payout_due).
+-- * store_payouts.method ('stripe'|'manual'), reference, recorded_by
+-- * stores.payout_method ('stripe'|'manual'); only admins can change it (guard_store_stripe_columns)
+-- * store_bank_details (store_id, beneficiary, iban): RLS owner + admin
+-- * admin_record_manual_payout(store, amount, reference): admin-only, lowers wallet, ledger 'payout', audit log
+-- * push_alert_to_admins also pushes 'store_manual_payout_due'
+-- * Los Andreas and Pizza Pan 1+1 set to payout_method = 'manual'

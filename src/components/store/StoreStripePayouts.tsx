@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Banknote, CheckCircle2, ExternalLink, Loader2, AlertTriangle } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 
@@ -13,7 +14,17 @@ export default function StoreStripePayouts({ storeId }: { storeId: string }) {
   const qc = useQueryClient();
   const [busy, setBusy] = useState<null | 'onboard' | 'dashboard'>(null);
 
+  const method = useQuery({
+    queryKey: ['store-payout-method', storeId],
+    queryFn: async () => {
+      const { data } = await (supabase as any).from('stores').select('payout_method').eq('id', storeId).maybeSingle();
+      return (data?.payout_method ?? 'stripe') as 'stripe' | 'manual';
+    },
+  });
+  const manual = method.data === 'manual';
+
   const status = useQuery({
+    enabled: method.isSuccess && !manual,
     queryKey: ['store-stripe-status', storeId],
     queryFn: async (): Promise<Status> => {
       const { data, error } = await supabase.functions.invoke('store-connect', { body: { store_id: storeId, action: 'status' } });
@@ -57,6 +68,9 @@ export default function StoreStripePayouts({ storeId }: { storeId: string }) {
   const s = status.data;
   const ready = !!s?.payouts_enabled;
 
+  if (method.isLoading) return null;
+  if (manual) return <ManualPayoutCard storeId={storeId} payouts={payouts.data ?? []} />;
+
   return (
     <Card>
       <CardContent className="p-4 space-y-3">
@@ -99,9 +113,18 @@ export default function StoreStripePayouts({ storeId }: { storeId: string }) {
           )}
         </div>
 
-        {(payouts.data?.length ?? 0) > 0 && (
+          {(payouts.data?.length ?? 0) > 0 && <PayoutList payouts={payouts.data!} />}
+      </CardContent>
+    </Card>
+  );
+}
+
+type PayoutRow = { id: string; amount: number; status: string; created_at: string; error: string | null };
+
+function PayoutList({ payouts }: { payouts: PayoutRow[] }) {
+  return (
           <div className="rounded-lg border border-border divide-y divide-border text-sm">
-            {payouts.data!.map((p) => (
+            {payouts.map((p) => (
               <div key={p.id} className="flex items-center justify-between px-3 py-2">
                 <span className="text-muted-foreground">{new Date(p.created_at).toLocaleDateString('el-GR')}</span>
                 <span className={p.status === 'paid' ? 'text-emerald-700' : p.status === 'failed' ? 'text-destructive' : 'text-amber-700'}>
@@ -111,7 +134,75 @@ export default function StoreStripePayouts({ storeId }: { storeId: string }) {
               </div>
             ))}
           </div>
-        )}
+  );
+}
+
+/** Store paid by bank transfer: it saves the IBAN once; Fresh2GO sends the money monthly. */
+function ManualPayoutCard({ storeId, payouts }: { storeId: string; payouts: PayoutRow[] }) {
+  const qc = useQueryClient();
+  const bank = useQuery({
+    queryKey: ['store-bank-details', storeId],
+    queryFn: async () => {
+      const { data } = await (supabase as any).from('store_bank_details').select('beneficiary, iban').eq('store_id', storeId).maybeSingle();
+      return (data ?? null) as { beneficiary: string; iban: string } | null;
+    },
+  });
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState('');
+  const [iban, setIban] = useState('');
+  const [saving, setSaving] = useState(false);
+  const showForm = editing || (bank.isSuccess && !bank.data);
+
+  const save = async () => {
+    const clean = iban.replace(/\s+/g, '').toUpperCase();
+    if (name.trim().length < 2) return toast.error('Γράψε το όνομα του δικαιούχου');
+    if (!/^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$/.test(clean)) return toast.error('Το IBAN δεν είναι σωστό');
+    setSaving(true);
+    const { error } = await (supabase as any).from('store_bank_details')
+      .upsert({ store_id: storeId, beneficiary: name.trim(), iban: clean, updated_at: new Date().toISOString() });
+    setSaving(false);
+    if (error) return toast.error(error.message);
+    toast.success('Αποθηκεύτηκε');
+    setEditing(false);
+    void qc.invalidateQueries({ queryKey: ['store-bank-details', storeId] });
+  };
+
+  const masked = bank.data ? `${bank.data.iban.slice(0, 4)} •••• ${bank.data.iban.slice(-4)}` : '';
+
+  return (
+    <Card>
+      <CardContent className="p-4 space-y-3">
+        <div className="flex items-start gap-3">
+          <span className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${bank.data ? 'bg-emerald-500/15 text-emerald-700' : 'bg-primary/10 text-primary'}`}>
+            {bank.data ? <CheckCircle2 className="h-5 w-5" /> : <Banknote className="h-5 w-5" />}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="font-heading font-bold">Πληρωμές στον λογαριασμό σου</p>
+            <p className="text-sm text-muted-foreground">
+              Η Fresh2GO σού στέλνει τα χρήματα από παραγγελίες με κάρτα με τραπεζική μεταφορά, μία φορά τον μήνα.
+            </p>
+          </div>
+        </div>
+
+        {showForm ? (
+          <div className="space-y-2">
+            <Input placeholder="Δικαιούχος (όπως στην τράπεζα)" value={name} onChange={(e) => setName(e.target.value)} />
+            <Input placeholder="IBAN (GR…)" value={iban} onChange={(e) => setIban(e.target.value)} autoCapitalize="characters" />
+            <div className="flex gap-2">
+              <Button onClick={() => void save()} disabled={saving} className="font-heading">
+                {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Αποθήκευση
+              </Button>
+              {bank.data && <Button variant="outline" onClick={() => setEditing(false)}>Άκυρο</Button>}
+            </div>
+          </div>
+        ) : bank.data ? (
+          <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-sm">
+            <span>{bank.data.beneficiary} · <span className="tabular-nums">{masked}</span></span>
+            <Button size="sm" variant="ghost" onClick={() => { setName(bank.data!.beneficiary); setIban(bank.data!.iban); setEditing(true); }}>Αλλαγή</Button>
+          </div>
+        ) : null}
+
+        {payouts.length > 0 && <PayoutList payouts={payouts} />}
       </CardContent>
     </Card>
   );

@@ -61,7 +61,7 @@ Deno.serve(async (req) => {
   const stripe = createStripeClient("live");
   const { data: stores } = await admin
     .from("stores")
-    .select("id, name, legal_name, afm, doy, address, stripe_account_id, payout_statement_required")
+    .select("id, name, legal_name, afm, doy, address, stripe_account_id, payout_statement_required, payout_method")
     .not("stripe_account_id", "is", null);
 
   // Platform money actually available to send (EUR, cents).
@@ -75,6 +75,10 @@ Deno.serve(async (req) => {
   const results: Record<string, unknown>[] = [];
 
   for (const s of stores ?? []) {
+    if (s.payout_method === "manual") {
+      results.push({ store: s.name, status: "manual" });
+      continue;
+    }
     // Refresh the store's Stripe status first.
     let ready = false;
     try {
@@ -197,6 +201,35 @@ Deno.serve(async (req) => {
       body: failed.map((f) => `${f.store}: ${f.error ?? f.status}`).join("\n"),
       dedupe_key: `store_payout_failed:${isoWeekKey(new Date())}`,
     }).catch(() => {});
+  }
+
+  // Stores paid by bank transfer: remind the admin once a month, from the payout day on.
+  if (!dryRun && monthly && athensDay >= payoutDay) {
+    const { data: manualStores } = await admin
+      .from("stores")
+      .select("id, name")
+      .eq("payout_method", "manual")
+      .eq("is_active", true);
+    const due: string[] = [];
+    for (const m of manualStores ?? []) {
+      const { data: w } = await admin.from("store_wallets").select("available_balance").eq("store_id", m.id).maybeSingle();
+      const owed = Number(w?.available_balance ?? 0);
+      if (owed < Math.max(minPayout, 1)) continue;
+      const { data: paid } = await admin.from("store_payouts").select("id").eq("store_id", m.id).neq("status", "failed")
+        .like("period_key", `${period.slice(0, 7)}%`).limit(1).maybeSingle();
+      if (paid) continue;
+      due.push(`${String(m.name ?? "").trim()}: €${owed.toFixed(2)}`);
+      results.push({ store: m.name, status: "manual_due", amount: owed });
+    }
+    if (due.length) {
+      await enqueueAlert(admin, {
+        event_type: "store_manual_payout_due",
+        severity: "warn",
+        title: "Fresh2GO: πλήρωσε τα καταστήματα με μεταφορά",
+        body: `${due.join("\n")}\nΜετά: admin → Οικονομικά → Πληρωμές καταστημάτων → «Καταχώριση πληρωμής που έκανα».`,
+        dedupe_key: `store_manual_payout_due:${period.slice(0, 7)}`,
+      }).catch(() => {});
+    }
   }
 
   return json({ ok: true, period, dry_run: dryRun, results });

@@ -21,6 +21,8 @@ const STATUS_LABEL: Record<string, string> = {
   already_paid_this_week: 'Πληρώθηκε ήδη',
   already_paid_today: 'Πληρώθηκε ήδη σήμερα',
   not_due: 'Δεν έχουν περάσει ακόμα οι ημέρες',
+  manual: 'Πληρώνεται με μεταφορά από εσένα',
+  manual_due: 'Πρέπει να πληρωθεί με μεταφορά',
   account_error: 'Σφάλμα λογαριασμού Stripe',
   held_no_statement: 'Σε αναμονή — δεν εκδόθηκε παραστατικό Epsilon',
 };
@@ -48,10 +50,20 @@ export default function AdminStorePayouts() {
     queryFn: async () => {
       const { data } = await (supabase as any)
         .from('stores')
-        .select('id, name, stripe_account_id, stripe_payouts_enabled, payout_statement_required')
+        .select('id, name, stripe_account_id, stripe_payouts_enabled, payout_statement_required, payout_method')
         .eq('is_active', true)
         .order('name');
-      return (data ?? []) as { id: string; name: string; stripe_account_id: string | null; stripe_payouts_enabled: boolean; payout_statement_required: boolean }[];
+      const rows = (data ?? []) as { id: string; name: string; stripe_account_id: string | null; stripe_payouts_enabled: boolean; payout_statement_required: boolean; payout_method: 'stripe' | 'manual' }[];
+      const ids = rows.map((r) => r.id);
+      const [w, b] = await Promise.all([
+        (supabase as any).from('store_wallets').select('store_id, available_balance').in('store_id', ids),
+        (supabase as any).from('store_bank_details').select('store_id, beneficiary, iban').in('store_id', ids),
+      ]);
+      return rows.map((r) => ({
+        ...r,
+        owed: Number((w.data ?? []).find((x: any) => x.store_id === r.id)?.available_balance ?? 0),
+        bank: ((b.data ?? []).find((x: any) => x.store_id === r.id) ?? null) as { beneficiary: string; iban: string } | null,
+      }));
     },
   });
 
@@ -60,7 +72,7 @@ export default function AdminStorePayouts() {
     queryFn: async () => {
       const { data } = await (supabase as any)
         .from('store_payouts')
-        .select('id, amount, status, created_at, error, stores(name)')
+        .select('id, amount, status, created_at, error, method, reference, stores(name)')
         .order('created_at', { ascending: false })
         .limit(10);
       return (data ?? []) as { id: string; amount: number; status: string; created_at: string; error: string | null; stores: { name: string } | null }[];
@@ -106,6 +118,20 @@ export default function AdminStorePayouts() {
     } finally {
       setRunning(null);
     }
+  };
+
+  const recordManual = async (storeId: string, name: string, owed: number) => {
+    const raw = window.prompt(`Πόσα έστειλες στο ${name.trim()}; (οφείλονται €${owed.toFixed(2)})`, owed.toFixed(2));
+    if (raw == null) return;
+    const amount = Math.round(Number(raw.replace(',', '.')) * 100) / 100;
+    if (!(amount > 0)) return toast.error('Λάθος ποσό');
+    const reference = window.prompt('Αριθμός συναλλαγής / σημείωση (προαιρετικό)', '') ?? '';
+    if (!window.confirm(`Να καταχωριστεί πληρωμή €${amount.toFixed(2)} στο ${name.trim()}; Το υπόλοιπο που οφείλεται θα μειωθεί.`)) return;
+    const { error } = await (supabase as any).rpc('admin_record_manual_payout', { p_store_id: storeId, p_amount: amount, p_reference: reference });
+    if (error) return toast.error(error.message);
+    toast.success('Η πληρωμή καταχωρίστηκε');
+    void stores.refetch();
+    void history.refetch();
   };
 
   const enabled = !!settings.data?.store_auto_payouts_enabled;
@@ -219,7 +245,8 @@ export default function AdminStorePayouts() {
 
         <div className="rounded-lg border border-border divide-y divide-border text-sm">
           {(stores.data ?? []).map((s) => (
-            <div key={s.id} className="flex items-center justify-between px-3 py-2">
+            <div key={s.id} className="px-3 py-2 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-medium flex-1">{s.name}</span>
               <label className="mr-3 flex items-center gap-1.5 text-xs text-muted-foreground">
                 Epsilon πρώτα
@@ -238,6 +265,44 @@ export default function AdminStorePayouts() {
               ) : (
                 <Badge variant="outline">Χωρίς τράπεζα</Badge>
               )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <select
+                className="h-7 rounded-md border border-input bg-background px-2 text-xs"
+                value={s.payout_method}
+                onChange={async (e) => {
+                  const { error } = await (supabase as any).from('stores').update({ payout_method: e.target.value }).eq('id', s.id);
+                  if (error) toast.error(error.message); else void stores.refetch();
+                }}
+              >
+                <option value="stripe">Αυτόματα μέσω Stripe</option>
+                <option value="manual">Τραπεζική μεταφορά από εμένα</option>
+              </select>
+              <span className="text-muted-foreground">Οφείλονται <b className="text-foreground tabular-nums">€{s.owed.toFixed(2)}</b></span>
+              {s.payout_method === 'manual' && (
+                s.bank ? (
+                  <button
+                    type="button"
+                    className="rounded-md border border-border px-2 py-1 font-mono hover:bg-muted"
+                    title="Αντιγραφή IBAN"
+                    onClick={() => { void navigator.clipboard?.writeText(s.bank!.iban); toast.success('Το IBAN αντιγράφηκε'); }}
+                  >
+                    {s.bank.beneficiary} · {s.bank.iban.replace(/(.{4})/g, '$1 ').trim()}
+                  </button>
+                ) : (
+                  <span className="text-amber-700">Δεν έχει δώσει IBAN ακόμα (εφαρμογή καταστήματος → Ρυθμίσεις)</span>
+                )
+              )}
+              <Button
+                size="sm"
+                variant="outline"
+                className="ml-auto h-7 text-xs"
+                disabled={s.owed <= 0}
+                onClick={() => void recordManual(s.id, s.name, s.owed)}
+              >
+                Καταχώριση πληρωμής που έκανα
+              </Button>
+            </div>
             </div>
           ))}
         </div>
@@ -286,7 +351,7 @@ export default function AdminStorePayouts() {
             {history.data!.map((p) => (
               <div key={p.id} className="flex items-center justify-between gap-2 px-3 py-2">
                 <span className="text-muted-foreground w-24">{new Date(p.created_at).toLocaleDateString('el-GR')}</span>
-                <span className="flex-1 truncate">{p.stores?.name ?? '—'}</span>
+                <span className="flex-1 truncate">{p.stores?.name ?? '—'}{(p as any).method === 'manual' ? ' · τράπεζα' : ''}{(p as any).reference ? ` · ${(p as any).reference}` : ''}</span>
                 <span className={p.status === 'paid' ? 'text-emerald-700' : p.status === 'failed' ? 'text-destructive' : 'text-amber-700'}>
                   {STATUS_LABEL[p.status] ?? p.status}
                 </span>
