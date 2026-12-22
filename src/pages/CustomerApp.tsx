@@ -342,6 +342,8 @@ const displayAddress = deliveryAddress
           .from('menu_items')
           .select('id, name, price, image_url, store_id')
           .eq('is_available', true)
+          // Only the stores' own offers section: never dress normal items up as deals.
+          .ilike('category', '%προσφορ%')
           .eq('is_snoozed', false)
           .not('image_url', 'is', null)
           .limit(40),
@@ -430,8 +432,6 @@ const displayAddress = deliveryAddress
         ...o,
         store_rating_avg: ratings[o.store_id]?.avg,
         store_rating_count: ratings[o.store_id]?.count,
-        original_price: +(o.price * 1.2).toFixed(2),
-        badge: '1+1',
       }));
   }, [offerItems, stores, ratings]);
 
