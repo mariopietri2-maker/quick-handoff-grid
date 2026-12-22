@@ -2,36 +2,38 @@ package com.freshdelivery.nativeadmin.data
 
 import android.content.Context
 
-/** Remembers last successful admin email + password for faster re-login. */
+/**
+ * Remembers only the last admin email. The password is never stored: the Supabase session already
+ * keeps the admin signed in between launches. Older versions saved the password in plain text, so
+ * [forgetLegacyPassword] wipes it on startup.
+ */
 object LoginPrefs {
     private const val PREFS = "admin_login_prefs"
     private const val KEY_EMAIL = "email"
-    private const val KEY_PASSWORD = "password"
+    private const val KEY_LEGACY_PASSWORD = "password"
     private const val KEY_REMEMBER = "remember"
 
-    fun save(context: Context, email: String, password: String, remember: Boolean = true) {
+    private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
+
+    fun save(context: Context, email: String, remember: Boolean = true) {
+        prefs(context).edit()
             .putBoolean(KEY_REMEMBER, remember)
             .putString(KEY_EMAIL, if (remember) email.trim() else "")
-            .putString(KEY_PASSWORD, if (remember) password else "")
+            .remove(KEY_LEGACY_PASSWORD)
             .apply()
     }
 
-    fun loadEmail(context: Context): String =
-        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_EMAIL, "") ?: ""
+    fun loadEmail(context: Context): String = prefs(context).getString(KEY_EMAIL, "") ?: ""
 
-    fun loadPassword(context: Context): String =
-        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_PASSWORD, "") ?: ""
+    fun isRemember(context: Context): Boolean = prefs(context).getBoolean(KEY_REMEMBER, true)
 
-    fun isRemember(context: Context): Boolean =
-        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getBoolean(KEY_REMEMBER, true)
+    fun forgetLegacyPassword(context: Context) {
+        val p = prefs(context)
+        if (p.contains(KEY_LEGACY_PASSWORD)) p.edit().remove(KEY_LEGACY_PASSWORD).apply()
+    }
 
     fun clear(context: Context) {
-        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().clear().apply()
+        prefs(context).edit().clear().apply()
     }
 }

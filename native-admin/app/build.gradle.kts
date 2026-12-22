@@ -16,8 +16,8 @@ android {
         applicationId = "com.freshdelivery.admin"
         minSdk = 26
         targetSdk = 35
-        versionCode = 100
-        versionName = "1.0.0"
+        versionCode = 101
+        versionName = "1.0.1"
 
         buildConfigField(
             "String",

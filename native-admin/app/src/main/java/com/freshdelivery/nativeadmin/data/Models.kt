@@ -1,5 +1,6 @@
 package com.freshdelivery.nativeadmin.data
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -34,14 +35,26 @@ data class OrderRow(
     val status: String,
     val store_id: String? = null,
     val driver_id: String? = null,
-    val total: Double? = null,
+    // The orders table calls it total_amount (there is no `total` column).
+    @SerialName("total_amount") val total: Double? = null,
     val delivery_address: String? = null,
     val created_at: String? = null,
     val source: String? = null,
-    val customer_name: String? = null,
     val customer_phone: String? = null,
     val notes: String? = null,
+    val payment_method: String? = null,
+    val payment_status: String? = null,
 )
+
+/** order_status values that still need attention (everything except delivered / cancelled). */
+val OPEN_ORDER_STATUSES = listOf("pending", "placed", "accepted", "preparing", "ready", "arrived", "picked_up")
+val KITCHEN_STATUSES = setOf("pending", "placed", "accepted", "preparing", "ready")
+val ROAD_STATUSES = setOf("arrived", "picked_up")
+
+/** Not cash: the customer may already have been charged, so cancelling may need a refund. */
+fun OrderRow.isCardOrder(): Boolean = payment_method?.lowercase()?.let { it.isNotEmpty() && it != "cash" } == true
+
+fun OrderRow.isMarkedPaid(): Boolean = payment_status?.lowercase() == "paid"
 
 @Serializable
 data class StoreRow(

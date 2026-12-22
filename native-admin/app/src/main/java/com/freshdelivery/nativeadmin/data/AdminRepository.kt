@@ -4,6 +4,7 @@ import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.postgrest.rpc
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -48,19 +49,16 @@ class AdminRepository {
     }
 
     suspend fun loadDrivers(): List<DriverUi> {
-        val states = runCatching {
-            sb.from("driver_state").select().decodeList<DriverStateRow>()
-        }.getOrDefault(emptyList())
-        val profiles = runCatching {
-            sb.from("driver_profiles").select().decodeList<DriverProfileRow>()
-        }.getOrDefault(emptyList())
-        val names = runCatching {
-            sb.from("profiles").select().decodeList<ProfileRow>()
-        }.getOrDefault(emptyList()).associateBy { it.user_id }
+        // Errors are not swallowed: a failed load must show an error, not "0 drivers".
+        val states = sb.from("driver_state").select().decodeList<DriverStateRow>()
+        val profiles = sb.from("driver_profiles").select().decodeList<DriverProfileRow>()
+        val ids = (profiles.map { it.user_id } + states.map { it.driver_id }).distinct()
+        val names = if (ids.isEmpty()) emptyMap() else sb.from("profiles").select {
+            filter { isIn("user_id", ids) }
+        }.decodeList<ProfileRow>().associateBy { it.user_id }
 
         val byId = profiles.associateBy { it.user_id }
         val stateBy = states.associateBy { it.driver_id }
-        val ids = (byId.keys + stateBy.keys).distinct()
         return ids.map { id ->
             val st = stateBy[id]
             val dp = byId[id]
@@ -85,35 +83,23 @@ class AdminRepository {
         )
     }
 
-    suspend fun loadOpenOrders(): List<OrderRow> {
-        return runCatching {
-            sb.from("orders").select().decodeList<OrderRow>()
-                .filter {
-                    it.status in setOf(
-                        "placed", "accepted", "preparing", "ready",
-                        "picked_up", "delivering", "cancelled",
-                    )
-                }
-                .sortedByDescending { it.created_at }
-                .take(120)
-        }.getOrDefault(emptyList())
-    }
+    /** Orders that still need attention, filtered on the server (delivered / cancelled excluded). */
+    suspend fun loadOpenOrders(): List<OrderRow> =
+        sb.from("orders").select {
+            filter { isIn("status", OPEN_ORDER_STATUSES) }
+            order("created_at", Order.DESCENDING)
+            limit(120)
+        }.decodeList<OrderRow>()
 
-    suspend fun loadStores(): List<StoreRow> {
-        return runCatching {
-            sb.from("stores").select().decodeList<StoreRow>()
-                .sortedBy { it.name }
-        }.getOrDefault(emptyList())
-    }
+    suspend fun loadStores(): List<StoreRow> =
+        sb.from("stores").select().decodeList<StoreRow>().sortedBy { it.name }
 
-    suspend fun loadStoreCalls(): List<StoreCallRow> {
-        return runCatching {
-            sb.from("store_driver_calls").select().decodeList<StoreCallRow>()
-                .filter { it.status in setOf("open", "accepted") }
-                .sortedByDescending { it.created_at }
-                .take(50)
-        }.getOrDefault(emptyList())
-    }
+    suspend fun loadStoreCalls(): List<StoreCallRow> =
+        sb.from("store_driver_calls").select {
+            filter { isIn("status", listOf("open", "accepted")) }
+            order("created_at", Order.DESCENDING)
+            limit(50)
+        }.decodeList<StoreCallRow>()
 
     fun snapshot(
         drivers: List<DriverUi>,
@@ -121,22 +107,14 @@ class AdminRepository {
         stores: List<StoreRow>,
         calls: List<StoreCallRow>,
     ): OpsSnapshot {
-        val liveOrders = orders.filter { it.status != "cancelled" }
         return OpsSnapshot(
-            openOrders = liveOrders.count { it.status in setOf("placed", "accepted", "preparing", "ready") },
+            openOrders = orders.count { it.status in KITCHEN_STATUSES },
             onlineDrivers = drivers.count { it.online && !it.onBreak },
             onBreakDrivers = drivers.count { it.online && it.onBreak },
             activeStores = stores.count { it.is_active == true },
-            onRoadOrders = liveOrders.count { it.status in setOf("picked_up", "delivering") },
+            onRoadOrders = orders.count { it.status in ROAD_STATUSES },
             openStoreCalls = calls.count { it.status == "open" },
             acceptedStoreCalls = calls.count { it.status == "accepted" },
-        )
-    }
-
-    suspend fun forceEndShift(driverId: String) {
-        sb.postgrest.rpc(
-            "admin_force_end_driver_shift",
-            buildJsonObject { put("p_driver_id", driverId) },
         )
     }
 
@@ -144,7 +122,8 @@ class AdminRepository {
         sb.postgrest.rpc(
             "admin_set_driver_active",
             buildJsonObject {
-                put("p_driver_id", driverId)
+                // The database function's parameter is p_user_id (p_driver_id made every call fail).
+                put("p_user_id", driverId)
                 put("p_active", active)
             },
         )
@@ -167,13 +146,6 @@ class AdminRepository {
                 put("p_order_id", orderId)
                 put("p_driver_id", driverId)
             },
-        )
-    }
-
-    suspend fun closeStoreCall(callId: String) {
-        sb.postgrest.rpc(
-            "close_store_driver_call",
-            buildJsonObject { put("p_call_id", callId) },
         )
     }
 }
