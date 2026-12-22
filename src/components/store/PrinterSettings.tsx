@@ -64,7 +64,7 @@ export function PrinterSettings({ storeName, storeId }: PrinterSettingsProps) {
       const detail = (e as CustomEvent<PrinterPrefs>).detail;
       setPrefs(detail);
       if (detail && detail.mode === 'direct' && detail.lastDevice?.kind === 'usb') {
-        void tryRestorePrinter();
+        void tryRestorePrinter(storeId);
       }
     };
     window.addEventListener('printer-prefs-changed', handler);
@@ -73,13 +73,13 @@ export function PrinterSettings({ storeName, storeId }: PrinterSettingsProps) {
       window.removeEventListener('printer-prefs-changed', handler);
       unsubscribe();
     };
-  }, []);
+  }, [storeId]);
 
   const directReady = prefs.mode === 'direct';
 
   useEffect(() => {
     if (prefs.enabled && directReady && prefs.lastDevice?.kind === 'usb') {
-      void tryRestorePrinter();
+      void tryRestorePrinter(storeId);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prefs.enabled, directReady]);
@@ -92,7 +92,7 @@ export function PrinterSettings({ storeName, storeId }: PrinterSettingsProps) {
   const handleModeChange = (mode: PrinterMode) => {
     update({ mode });
     if (mode === 'direct') {
-      void tryRestorePrinter();
+      void tryRestorePrinter(storeId);
     }
   };
 
@@ -117,7 +117,7 @@ export function PrinterSettings({ storeName, storeId }: PrinterSettingsProps) {
         driverCode: 'DRV 7',
         customerName: 'Πελάτης δοκιμής',
         customerPhone: '69xxxxxxx',
-      });
+      }, storeId);
       if (res.direct) toast.success('Εκτυπώθηκε στον εκτυπωτή');
       else toast.success('Εστάλη δοκιμαστική εκτύπωση — επέλεξε τον εκτυπωτή στον διάλογο');
     } catch (e) {
@@ -253,7 +253,7 @@ export function PrinterSettings({ storeName, storeId }: PrinterSettingsProps) {
                   variant="outline"
                   className="h-9"
                   disabled={!printerSupport.usb}
-                  onClick={() => void connectUsbPrinter()}
+                  onClick={() => void connectUsbPrinter(storeId)}
                 >
                   <Usb className="h-3.5 w-3.5 mr-1.5" />
                   {printerSupport.usb ? 'USB' : 'USB n/a'}
@@ -263,7 +263,7 @@ export function PrinterSettings({ storeName, storeId }: PrinterSettingsProps) {
                   variant="outline"
                   className="h-9"
                   disabled={!printerSupport.ble}
-                  onClick={() => void connectBlePrinter()}
+                  onClick={() => void connectBlePrinter(storeId)}
                 >
                   <Bluetooth className="h-3.5 w-3.5 mr-1.5" />
                   {printerSupport.ble ? 'Bluetooth' : 'BT n/a'}
