@@ -209,6 +209,8 @@ data class CustomerUiState(
     val invite: InviteStatus? = null,
     /** Paid placements live now (sponsored stores + home banners). */
     val activeAds: List<com.freshdelivery.nativecustomer.data.ActiveAd> = emptyList(),
+    /** Admin-made labels per store id (admin → Διαφημίσεις → Ετικέτες). */
+    val storeTags: Map<String, List<com.freshdelivery.nativecustomer.data.StoreTag>> = emptyMap(),
     val applyingInvite: Boolean = false,
     val adminOpen: Boolean = false,
     // Live support chat (live_chat_messages, customer channel)
@@ -2341,10 +2343,12 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                 val shown = if (q.isBlank()) list else filterStoresLocal(list, q)
                 val ratings = runCatching { repo.fetchStoreRatings() }.getOrDefault(_state.value.storeRatings)
                 val ads = runCatching { repo.fetchActiveAds() }.getOrDefault(_state.value.activeAds)
+                val tags = runCatching { repo.fetchStoreTags().groupBy { it.store_id } }.getOrDefault(_state.value.storeTags)
                 _state.value = _state.value.copy(
                     stores = shown,
                     storeRatings = ratings,
                     activeAds = ads,
+                    storeTags = tags,
                 )
             }.onFailure { e ->
                 // Background catalogue refresh — never spam Home with a snackbar.

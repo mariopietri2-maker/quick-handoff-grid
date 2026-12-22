@@ -670,6 +670,9 @@ class CustomerRepository(
         val minOrder: Double = 0.0,
     )
 
+    suspend fun fetchStoreTags(): List<StoreTag> =
+        client.postgrest.rpc("get_store_tags").decodeList<StoreTag>()
+
     suspend fun fetchActiveAds(): List<ActiveAd> =
         client.postgrest.rpc("get_active_ads").decodeList<ActiveAd>()
 

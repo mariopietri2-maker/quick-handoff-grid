@@ -1,0 +1,4 @@
+-- Applied in production on 2026-12-22 (store_tags, get_active_ads_app_fields).
+-- * store_tags (label, color, active, ends_at, sort) + store_tag_links (tag_id, store_id): admin-only RLS
+-- * get_store_tags(): store_id, label, color for active, unexpired tags (anon + authenticated)
+-- * get_active_ads() returns only id, store_id, product, headline, image_url (the Android app decodes exactly these)

@@ -43,6 +43,7 @@ import { useDeliveryEta } from '@/hooks/useDeliveryEta';
 import { useStoreEtas } from '@/hooks/useStoreEtas';
 import { isStoreOpenNow, nextOpeningLabel } from '@/lib/store-hours';
 import { useActiveAds } from '@/hooks/useActiveAds';
+import { useStoreTags, StoreTagPills, type StoreTag } from '@/hooks/useStoreTags';
 import { isNativeShell } from '@/lib/pwa';
 import CustomerWebTopNav from '@/components/customer/CustomerWebTopNav';
 
@@ -557,6 +558,7 @@ const displayAddress = deliveryAddress
   );
 
   const { sponsored: adCards, log: logAd } = useActiveAds();
+  const tagsByStore = useStoreTags();
   const displayStores = useMemo(() => {
     const rank = new Map(recentStoreIds.map((id, i) => [id, i]));
     const fav = new Set(favoriteStoreIds ?? []);
@@ -1256,6 +1258,7 @@ const displayAddress = deliveryAddress
                       <AdBannerCard
                         key={ad.id}
                         label={ad.product === 'new_store' ? 'Νέο στο Fresh2GO' : 'Χορηγούμενο'}
+                        tags={tagsByStore.get(st.id)}
                         title={(ad.product === 'home_banner' && ad.headline) || st.name}
                         storeName={(ad.product === 'home_banner' && ad.headline) ? st.name : (st.tagline || 'Παράγγειλε τώρα')}
                         closedLabel={stOpen ? null : opens ? `Κλειστό · ${opens}` : 'Κλειστό'}
@@ -1361,6 +1364,7 @@ const displayAddress = deliveryAddress
                         )}
                         {cfg.sections.show_store_badges && (
                           <div className="absolute bottom-2.5 right-2.5 flex flex-wrap gap-1.5 justify-end max-w-[60%]">
+                            <StoreTagPills tags={tagsByStore.get(store.id)} className="justify-end" />
                             {store.promo_badge && (
                               <span className="text-[10px] font-extrabold uppercase tracking-wide text-white bg-[hsl(var(--c-accent))] px-2 py-0.5 rounded-md shadow">
                                 {store.promo_badge}
@@ -1465,8 +1469,8 @@ const displayAddress = deliveryAddress
   );
 }
 
-function AdBannerCard({ label, title, storeName, closedLabel, image, onShow, onClick }: {
-  label: string; title: string; storeName: string; closedLabel: string | null; image: string | null; onShow: () => void; onClick: () => void;
+function AdBannerCard({ label, tags, title, storeName, closedLabel, image, onShow, onClick }: {
+  label: string; tags?: StoreTag[]; title: string; storeName: string; closedLabel: string | null; image: string | null; onShow: () => void; onClick: () => void;
 }) {
   useEffect(() => { onShow(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
@@ -1482,6 +1486,7 @@ function AdBannerCard({ label, title, storeName, closedLabel, image, onShow, onC
         <span className="absolute top-2 right-2 rounded-md bg-black/75 px-2 py-0.5 text-[10px] font-extrabold text-white">{closedLabel}</span>
       )}
       <div className="absolute bottom-2.5 left-3 right-3">
+        <StoreTagPills tags={tags} max={2} className="mb-1" />
         <p className="text-white font-heading font-extrabold text-base leading-tight line-clamp-2">{title}</p>
         <p className="text-white/80 text-xs">{storeName}</p>
       </div>

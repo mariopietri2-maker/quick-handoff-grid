@@ -6,6 +6,7 @@ import { SEO } from '@/components/SEO';
 import { supabase } from '@/integrations/supabase/client';
 import { isStoreOpenNow, nextOpeningLabel } from '@/lib/store-hours';
 import { useActiveAds } from '@/hooks/useActiveAds';
+import { useStoreTags, StoreTagPills } from '@/hooks/useStoreTags';
 
 const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.freshdelivery.customer';
 
@@ -36,6 +37,7 @@ const Index = () => {
   const { user, isAdmin, isSupport } = useAuth();
   const [stores, setStores] = useState<PublicStore[]>([]);
   const { sponsored: adCards, log: logAd } = useActiveAds();
+  const tagsByStore = useStoreTags();
   // Every store keeps its own card in the list; paid placements get a separate «Χορηγούμενα» row.
   const shownStores = [...stores].sort((a, b) => Number(isOpen(b)) - Number(isOpen(a)));
   const liveAds = adCards
@@ -162,6 +164,7 @@ const Index = () => {
                     </span>
                   )}
                   <div className="absolute left-4 right-4 bottom-3 text-white">
+                    <StoreTagPills tags={tagsByStore.get(store.id)} max={2} className="mb-1" />
                     <p className="text-xl font-extrabold leading-tight">{isBanner ? ad.headline : store.name}</p>
                     <p className="text-sm opacity-90">{isBanner ? store.name : (store.tagline || 'Παράγγειλε τώρα')}</p>
                   </div>
@@ -191,6 +194,7 @@ const Index = () => {
                       {opensAt ? `Κλειστό · ${opensAt}` : 'Κλειστό'}
                     </span>
                   )}
+                  <StoreTagPills tags={tagsByStore.get(s.id)} className="absolute right-3 bottom-3 justify-end max-w-[70%]" />
                 </div>
                 <div className="px-5 py-4 flex flex-col gap-1">
                   <p className="text-xl font-extrabold">{s.name}</p>
