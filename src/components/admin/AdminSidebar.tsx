@@ -68,7 +68,7 @@ export const NAV_SECTIONS = [
       { id: 'store_registry', label: 'Μητρώο' },
       { id: 'platform_mode', label: 'Παράδοση & ETA' },
       { id: 'store_photos', label: 'Φωτογραφίες' },
-      { id: 'promotions', label: 'Προωθήσεις' },
+      { id: 'promotions', label: 'Διαφημίσεις' },
       { id: 'reviews', label: 'Κριτικές' },
     ],
   },

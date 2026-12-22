@@ -207,6 +207,8 @@ data class CustomerUiState(
     /** Order for later: ISO time, or null for "as soon as possible". */
     val scheduledFor: String? = null,
     val invite: InviteStatus? = null,
+    /** Paid placements live now (sponsored stores + home banners). */
+    val activeAds: List<com.freshdelivery.nativecustomer.data.ActiveAd> = emptyList(),
     val applyingInvite: Boolean = false,
     val adminOpen: Boolean = false,
     // Live support chat (live_chat_messages, customer channel)
@@ -2338,9 +2340,11 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                 val q = _state.value.searchQuery.trim()
                 val shown = if (q.isBlank()) list else filterStoresLocal(list, q)
                 val ratings = runCatching { repo.fetchStoreRatings() }.getOrDefault(_state.value.storeRatings)
+                val ads = runCatching { repo.fetchActiveAds() }.getOrDefault(_state.value.activeAds)
                 _state.value = _state.value.copy(
                     stores = shown,
                     storeRatings = ratings,
+                    activeAds = ads,
                 )
             }.onFailure { e ->
                 // Background catalogue refresh — never spam Home with a snackbar.
@@ -2448,6 +2452,14 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Pickup / order-for-later / invite-a-friend actions from the UI. */
+    private val loggedAdViews = mutableSetOf<String>()
+    private fun adViewerKey(): String {
+        val prefs = getApplication<Application>().getSharedPreferences("fresh_customer", Context.MODE_PRIVATE)
+        return prefs.getString("ad_viewer", null) ?: java.util.UUID.randomUUID().toString().also {
+            prefs.edit().putString("ad_viewer", it).apply()
+        }
+    }
+
     fun onGrowth(action: GrowthAction) {
         when (action) {
             is GrowthAction.SetFulfilment ->
@@ -2455,6 +2467,11 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             is GrowthAction.SetSchedule ->
                 _state.value = _state.value.copy(scheduledFor = action.iso)
             GrowthAction.RefreshInvite -> refreshLoyalty()
+            is GrowthAction.AdEvent -> {
+                val key = action.adId + ":" + action.kind
+                if (action.kind == "view" && !loggedAdViews.add(key)) return
+                viewModelScope.launch { runCatching { repo.logAdEvent(action.adId, action.kind, adViewerKey()) } }
+            }
             is GrowthAction.ApplyInvite -> {
                 val code = action.code.trim()
                 if (code.isEmpty() || _state.value.applyingInvite) return

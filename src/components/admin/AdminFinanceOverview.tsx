@@ -58,14 +58,15 @@ export default function AdminFinanceOverview({ onNavigate }: { onNavigate?: (id:
     const discounts = sum(delivered, (o) => o.discount_amount ?? 0);
     const commissions = sum(delivered, (o) => o.platform_profit ?? 0);
     const cardFeesFromStores = -sum(d.ledger.filter((l) => l.type === 'card_fee'), (l) => l.amount);
+    const adRevenue = -sum(d.ledger.filter((l) => l.type === 'ad_charge' || l.type === 'ad_refund'), (l) => l.amount);
     const owed = sum(d.wallets, (w) => Math.max(0, Number(w.available_balance) || 0));
-    const result = commissions + cardFeesFromStores - stripeFees - discounts;
+    const result = commissions + cardFeesFromStores + adRevenue - stripeFees - discounts;
     const storeName = new Map(d.stores.map((s) => [s.id, String(s.name ?? '').trim()]));
     const perStore = d.wallets
       .map((w) => ({ id: w.store_id, name: storeName.get(w.store_id) ?? '—', owed: Number(w.available_balance) || 0,
         connected: !!d.stores.find((s) => s.id === w.store_id)?.stripe_payouts_enabled }))
       .sort((a, b) => b.owed - a.owed);
-    return { cardSales, cashSales, stripeFees, refunds, discounts, commissions, cardFeesFromStores, owed, result,
+    return { cardSales, cashSales, stripeFees, refunds, discounts, commissions, cardFeesFromStores, adRevenue, owed, result,
       cardCount: card.length, cashCount: cash.length, perStore, settings: d.settings, payouts: d.payouts, storeName };
   }, [data.data]);
 
@@ -100,6 +101,7 @@ export default function AdminFinanceOverview({ onNavigate }: { onNavigate?: (id:
             <p className="mb-2 text-sm font-bold">Αποτέλεσμα Fresh2GO</p>
             <Row label="Προμήθειες από καταστήματα" value={eur(m.commissions)} />
             <Row label="Χρεώσεις κάρτας που πλήρωσαν τα καταστήματα" value={eur(m.cardFeesFromStores)} />
+            <Row label="Διαφημίσεις καταστημάτων" value={eur(m.adRevenue)} />
             <Row label="Χρεώσεις Stripe" value={`−${eur(m.stripeFees)}`} />
             <Row label="Εκπτώσεις που πλήρωσε η Fresh2GO (κωδικοί)" value={`−${eur(m.discounts)}`} />
             <div className="mt-2 flex items-center justify-between border-t pt-2">
