@@ -65,7 +65,16 @@ export async function getStoreWebPushState(userId?: string | null): Promise<WebP
   if (Notification.permission !== 'granted') return 'available';
   try {
     const reg = await getRegistration();
-    const sub = await reg?.pushManager.getSubscription();
+    let sub = await reg?.pushManager.getSubscription();
+    // Permission was given earlier but the browser never subscribed (or the subscription was lost):
+    // subscribe now — no tap is needed once permission is granted.
+    if (!sub && reg) {
+      await navigator.serviceWorker.ready;
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(WEB_PUSH_PUBLIC_KEY),
+      });
+    }
     if (!sub) return 'available';
     const uid = userId ?? (await currentUserId());
     if (uid) await saveSubscription(uid, sub);
