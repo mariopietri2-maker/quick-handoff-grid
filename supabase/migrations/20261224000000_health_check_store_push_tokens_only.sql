@@ -1,0 +1,2 @@
+-- Applied in production 2026-12-24. system_health_check: a store counts as reachable only with a push token
+-- from the store app (push_tokens.app = 'store'), not the owner's customer/driver app tokens.

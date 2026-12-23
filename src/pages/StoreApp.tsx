@@ -80,8 +80,13 @@ export default function StoreApp() {
 
   // Keep this browser's push subscription saved/fresh while the store page is used,
   // so new-order pushes reach the owner with the page closed.
+  const [webPush, setWebPush] = useState<string>('checking');
   useEffect(() => {
-    void getStoreWebPushState().catch(() => {});
+    const check = () => void getStoreWebPushState().then(setWebPush).catch(() => setWebPush('available'));
+    check();
+    const onVis = () => { if (document.visibilityState === 'visible') check(); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
   }, []);
 
   // Keep the bell in sync when the user grants/blocks from browser settings and comes back.
@@ -104,9 +109,10 @@ export default function StoreApp() {
       setNotifPermission('granted');
       // Browser push: new-order alerts even when this page/tab is closed.
       try {
-        await enableStoreWebPush();
+        setWebPush(await enableStoreWebPush());
       } catch (e) {
         console.warn('web push subscribe failed', e);
+        toast.error('Οι ειδοποιήσεις δεν ενεργοποιήθηκαν σε αυτή τη συσκευή — δοκίμασε από Chrome.');
       }
       toast.success('Ειδοποιήσεις ενεργές');
       // Proof it works — real OS notification, not just a toast.
@@ -629,6 +635,20 @@ export default function StoreApp() {
               onEnableNotifications={handleEnableNotifications}
             />
             <AnnouncementsBanner audience="store_owners" />
+            {(webPush === 'available' || webPush === 'denied') && (
+              <div className="mb-3 flex items-center gap-3 rounded-xl border-2 border-destructive/50 bg-destructive/10 px-3 py-3">
+                <Bell className="h-6 w-6 text-destructive shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-heading font-bold">Δεν θα μάθεις για νέες παραγγελίες με κλειστή την εφαρμογή</p>
+                  <p className="text-xs text-muted-foreground">
+                    {webPush === 'denied'
+                      ? 'Είναι μπλοκαρισμένες: πάτα το λουκέτο δίπλα στη διεύθυνση → Ειδοποιήσεις → Να επιτρέπονται, και ξαναπάτα.'
+                      : 'Πάτα «Ενεργοποίηση» και μετά «Να επιτρέπεται». Χρειάζεται μία φορά σε κάθε συσκευή.'}
+                  </p>
+                </div>
+                <Button size="sm" onClick={handleEnableNotifications} className="shrink-0 font-heading">Ενεργοποίηση</Button>
+              </div>
+            )}
             <StoreIbanReminder storeId={store.id} onOpen={() => setActiveTab('settings')} />
             <Tabs value={activeTab} onValueChange={setActiveTab}>
               {/* Phones: the 3 things used all day + "More" for the rest */}
