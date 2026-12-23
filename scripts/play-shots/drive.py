@@ -1,6 +1,6 @@
 """Drives the customer app on an emulator with adb and saves raw screenshots + UI dumps.
 Steps come from steps.json: [{"name": "...", "do": [["tap_text","Pizza Pan 1+1"],["wait",3],["swipe_up"],["back"]]}]"""
-import json, subprocess, sys, time, re, os
+import json, subprocess, sys, time, re, os, shlex
 OUT = sys.argv[2]; os.makedirs(OUT, exist_ok=True)
 def sh(*a): return subprocess.run(["adb", "shell", *a], capture_output=True, text=True).stdout
 def dump():
@@ -37,5 +37,8 @@ for st in steps:
         elif k == "swipe_down": sh("input", "swipe", "540", "700", "540", "1800", "400")
         elif k == "back": sh("input", "keyevent", "4")
         elif k == "type": sh("input", "text", act[1].replace(" ", "%s"))
+        # Text from an environment variable (GitHub secret), never written to the logs.
+        elif k == "type_env": sh("input", "text", shlex.quote(os.environ.get(act[1], "")))
+        elif k == "tap_text_exact": tap_text(act[1], contains=False)
     time.sleep(2)
     if st.get("name"): shot(st["name"]); print("shot", st["name"])

@@ -1,0 +1,138 @@
+[
+ {
+  "name": "01_login",
+  "do": [
+   [
+    "wait",
+    20
+   ],
+   [
+    "tap_text",
+    "Email"
+   ],
+   [
+    "type_env",
+    "PLAY_SHOTS_EMAIL"
+   ],
+   [
+    "tap_text",
+    "Code"
+   ],
+   [
+    "type_env",
+    "PLAY_SHOTS_PASSWORD"
+   ],
+   [
+    "back"
+   ],
+   [
+    "tap_text_exact",
+    "Sign in"
+   ],
+   [
+    "wait",
+    15
+   ]
+  ]
+ },
+ {
+  "name": "02_home",
+  "do": [
+   [
+    "wait",
+    5
+   ]
+  ]
+ },
+ {
+  "name": "03_store",
+  "do": [
+   [
+    "tap_text",
+    "Pizza Pan"
+   ],
+   [
+    "wait",
+    8
+   ]
+  ]
+ },
+ {
+  "name": "04_item",
+  "do": [
+   [
+    "tap_text",
+    "Μαργαρίτα 30cm"
+   ],
+   [
+    "wait",
+    5
+   ]
+  ]
+ },
+ {
+  "name": "05_added",
+  "do": [
+   [
+    "tap_text",
+    "Add"
+   ],
+   [
+    "wait",
+    4
+   ]
+  ]
+ },
+ {
+  "name": "06_cart",
+  "do": [
+   [
+    "tap_text",
+    "Cart"
+   ],
+   [
+    "wait",
+    5
+   ]
+  ]
+ },
+ {
+  "name": "07_checkout",
+  "do": [
+   [
+    "swipe_up",
+    700
+   ],
+   [
+    "wait",
+    3
+   ]
+  ]
+ },
+ {
+  "name": "08_card",
+  "do": [
+   [
+    "tap_text_exact",
+    "Card"
+   ],
+   [
+    "wait",
+    3
+   ]
+  ]
+ },
+ {
+  "name": "09_more",
+  "do": [
+   [
+    "swipe_up",
+    900
+   ],
+   [
+    "wait",
+    3
+   ]
+  ]
+ }
+]
