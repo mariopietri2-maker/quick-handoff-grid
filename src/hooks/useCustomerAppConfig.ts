@@ -134,7 +134,7 @@ export const DEFAULT_CONFIG: CustomerAppConfig = {
   ],
   promos: [
     { tag: '−10%', title: '10% έκπτωση', subtitle: 'Γράψε τον κωδικό WELCOME στο καλάθι', code: 'WELCOME', gradient: 'dark', enabled: false, image_url: null },
-    { tag: 'PIZZA PAN 1+1', title: 'Πίτσα 30cm', subtitle: '+ αναψυκτικό 330ml ΔΩΡΟ', code: '', gradient: 'hero', enabled: true, store_id: '6f1bd04b-5092-41a7-b68f-e3f40d63d904', image_url: '/brand/promos/pizza30-drink-v2.jpg' },
+    { tag: 'PIZZA PAN 1+1', title: 'Πίτσα 30cm', subtitle: '+ αναψυκτικό 330ml ΔΩΡΟ', code: '', gradient: 'hero', enabled: true, store_id: '6f1bd04b-5092-41a7-b68f-e3f40d63d904', image_url: '/brand/promos/pizza30-drink-v3.jpg' },
   ],
   hero_cards: [],
   games: {
