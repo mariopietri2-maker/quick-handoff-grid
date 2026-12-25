@@ -333,13 +333,10 @@ export default function AuthPage() {
             await applyDriverRole();
             toast.success('Η αίτηση οδηγού καταχωρήθηκε. Αναμονή έγκρισης.');
           } else {
-            toast.success('Συνδεθήκατε! Επιβεβαίωσε το κινητό με SMS.');
+            toast.success('Καλώς ήρθες στο Fresh2GO!');
           }
-          if (phone.trim()) {
-            setMode('phone_sms');
-            setSubmitting(false);
-            return;
-          }
+          // SMS verification is off until an SMS provider is set up — the step used to ask for a
+          // code that never arrived. The phone is still saved on the profile.
         } else {
           toast.error('Η εγγραφή ολοκληρώθηκε αλλά η σύνδεση απέτυχε. Δοκιμάστε Σύνδεση με τον ίδιο κωδικό.');
           setMode('login');
