@@ -4,8 +4,9 @@
  * copy. Admin only. The image_url change goes through admin_set_menu_item_image
  * with the caller's own JWT, so the admin-only image guard stays in force.
  *
- * POST { store_ids?: string[], fill?: { item_id: string, url: string }[] }
+ * POST { store_ids?: string[], fill?: { item_id: string, url: string }[], stores?: boolean }
  *   fill: photos for items that have none yet (downloaded the same way).
+ *   stores: also copy store logos and covers (stores.image_url / cover_image_url).
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.101.1";
 import { getAuthedUser, hasCronSecret, unauthorized } from "../_shared/auth.ts";
@@ -17,7 +18,7 @@ const corsHeaders = {
 
 const BUCKET = "item-images";
 const MAX_BYTES = 6 * 1024 * 1024;
-const ALLOWED_HOSTS = ["imageproxy.wolt.com", "wolt-menu-images-cdn.wolt.com"];
+const ALLOWED_HOSTS = ["imageproxy.wolt.com", "wolt-menu-images-cdn.wolt.com", "cdn.e-food.gr"];
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -40,6 +41,7 @@ Deno.serve(async (req) => {
   const body = await req.json().catch(() => ({}));
   const storeIds: string[] | undefined = Array.isArray(body.store_ids) ? body.store_ids : undefined;
   const fill: { item_id: string; url: string }[] = Array.isArray(body.fill) ? body.fill : [];
+  const withStores = body.stores === true;
 
   let q = admin.from("menu_items").select("id, store_id, image_url").not("image_url", "is", null);
   if (storeIds?.length) q = q.in("store_id", storeIds);
@@ -63,23 +65,49 @@ Deno.serve(async (req) => {
   let copied = 0;
   const copiedUrls: { id: string; url: string }[] = [];
   const failed: { id: string; reason: string }[] = [];
+
+  // Download one outside photo and store it in our bucket; returns our public URL.
+  const copyOne = async (src: string, pathNoExt: string): Promise<string> => {
+    const res = await fetch(jpegSource(src), { headers: { Accept: "image/webp,image/jpeg,image/png" } });
+    if (!res.ok) throw new Error(`download ${res.status}`);
+    const type = (res.headers.get("content-type") ?? "image/jpeg").split(";")[0].trim();
+    if (!["image/jpeg", "image/png", "image/webp"].includes(type)) throw new Error(`unsupported image (${type})`);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    if (bytes.byteLength === 0 || bytes.byteLength > MAX_BYTES) throw new Error(`size ${bytes.byteLength}`);
+    const ext = type === "image/png" ? "png" : type === "image/webp" ? "webp" : "jpg";
+    const path = `${pathNoExt}.${ext}`;
+    const up = await admin.storage.from(BUCKET).upload(path, bytes, { contentType: type, upsert: true, cacheControl: "31536000" });
+    if (up.error) throw new Error(`upload ${up.error.message}`);
+    return admin.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+  };
+
+  // Store logos and covers.
+  const storeUrls: { id: string; field: "image_url" | "cover_image_url"; url: string }[] = [];
+  if (withStores) {
+    let sq = admin.from("stores").select("id, image_url, cover_image_url");
+    if (storeIds?.length) sq = sq.in("id", storeIds);
+    const { data: stores } = await sq;
+    for (const st of stores ?? []) {
+      for (const field of ["image_url", "cover_image_url"] as const) {
+        const src = String(st[field] ?? "");
+        if (!isExternal(src)) continue;
+        try {
+          const publicUrl = await copyOne(src, `stores/${st.id}/${field === "image_url" ? "logo" : "cover"}`);
+          if (!cronMode) {
+            const { error: e } = await admin.from("stores").update({ [field]: publicUrl }).eq("id", st.id);
+            if (e) throw new Error(`save ${e.message}`);
+          }
+          storeUrls.push({ id: st.id, field, url: publicUrl });
+        } catch (e) {
+          failed.push({ id: `${st.id}:${field}`, reason: e instanceof Error ? e.message : String(e) });
+        }
+      }
+    }
+  }
+
   for (const job of jobs) {
     try {
-      const res = await fetch(job.src, { headers: { Accept: "image/webp,image/jpeg,image/png,*/*" } });
-      if (!res.ok) throw new Error(`download ${res.status}`);
-      const type = (res.headers.get("content-type") ?? "image/jpeg").split(";")[0].trim();
-      if (!type.startsWith("image/")) throw new Error(`not an image (${type})`);
-      const bytes = new Uint8Array(await res.arrayBuffer());
-      if (bytes.byteLength === 0 || bytes.byteLength > MAX_BYTES) throw new Error(`size ${bytes.byteLength}`);
-      const ext = type === "image/png" ? "png" : type === "image/webp" ? "webp" : "jpg";
-      const path = `menu/${job.store_id}/${job.id}.${ext}`;
-      const up = await admin.storage.from(BUCKET).upload(path, bytes, {
-        contentType: type,
-        upsert: true,
-        cacheControl: "31536000",
-      });
-      if (up.error) throw new Error(`upload ${up.error.message}`);
-      const publicUrl = admin.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+      const publicUrl = await copyOne(job.src, `menu/${job.store_id}/${job.id}`);
       if (cronMode) { copiedUrls.push({ id: job.id, url: publicUrl }); copied++; continue; }
       const { error: setErr } = await asCaller.rpc("admin_set_menu_item_image", {
         p_item_id: job.id,
@@ -92,7 +120,7 @@ Deno.serve(async (req) => {
     }
   }
 
-  return json({ ok: true, found: jobs.length, copied, failed, copiedUrls });
+  return json({ ok: true, found: jobs.length, copied, failed, copiedUrls, storeUrls });
 });
 
 function isExternal(src: string): boolean {
@@ -102,6 +130,17 @@ function isExternal(src: string): boolean {
   } catch {
     return false;
   }
+}
+
+// efood serves AVIF by default, which Android can't show: ask its image CDN for JPEG.
+function jpegSource(src: string): string {
+  try {
+    const u = new URL(src);
+    if (u.hostname === "cdn.e-food.gr" && !u.pathname.startsWith("/cdn-cgi/")) {
+      return `https://cdn.e-food.gr/cdn-cgi/image/format=jpeg${u.pathname}${u.search}`;
+    }
+  } catch { /* fall through */ }
+  return src;
 }
 
 function json(body: unknown, status = 200) {
