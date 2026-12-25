@@ -1,3 +1,4 @@
+import { reportError } from '@/lib/report-error';
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Banknote, CheckCircle2, ExternalLink, Loader2, AlertTriangle } from 'lucide-react';
@@ -56,7 +57,14 @@ export default function StoreStripePayouts({ storeId }: { storeId: string }) {
     setBusy(action);
     try {
       const { data, error } = await supabase.functions.invoke('store-connect', { body: { store_id: storeId, action } });
-      if (error) throw error;
+      if (error) {
+        // Show Stripe's real reason instead of "non-2xx status code", and keep it for support.
+        let body: { error?: string; hint?: string } | null = null;
+        try { body = await (error as { context?: Response }).context?.json(); } catch { /* no body */ }
+        const reason = body?.hint || body?.error || error.message;
+        void reportError('store_connect_failed', `${action}: ${body?.error ?? error.message}`);
+        throw new Error(reason);
+      }
       if (data?.url) window.location.href = data.url;
       else throw new Error(data?.hint || data?.error || 'Αποτυχία');
     } catch (e) {
