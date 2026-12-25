@@ -24,7 +24,7 @@ export default function ImportMenuPhotos() {
     setBusy(true);
     setResult(null);
     try {
-      const { data, error } = await supabase.functions.invoke('import-menu-images', { body: { fill: FILL } });
+      const { data, error } = await supabase.functions.invoke('import-menu-images', { body: { fill: FILL, stores: true } });
       if (error) throw error;
       const failed = Array.isArray(data?.failed) ? data.failed.length : 0;
       const msg = `Αντιγράφηκαν ${data?.copied ?? 0} από ${data?.found ?? 0} φωτογραφίες${failed ? ` · ${failed} απέτυχαν` : ''}`;
