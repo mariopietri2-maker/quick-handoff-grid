@@ -21,6 +21,12 @@ function money(n: number | null | undefined) {
   return formatMoneyPlain(n).replace('.', ',');
 }
 
+// Store logo for the top of the receipt, remembered when the store app loads the store.
+const storeLogos = new Map<string, string>();
+export function rememberStoreLogo(storeId: string | null | undefined, url: string | null | undefined) {
+  if (storeId && url) storeLogos.set(storeId, url);
+}
+
 /** Professional 80mm kitchen / delivery receipt for Fresh2GO.GR. */
 export function printOrderTicket(
   order: OrderWithItems,
@@ -38,6 +44,7 @@ export function printOrderTicket(
   if (!win) return false;
   const e = escapeHtml;
   const orderNo = formatOrderNumber(order);
+  const logoUrl = storeId ? storeLogos.get(storeId) ?? null : null;
   const orderNoPlain = formatOrderNumber(order, { hash: false });
   const created = new Date(order.created_at).toLocaleString('el-GR', {
     day: '2-digit',
@@ -83,7 +90,7 @@ export function printOrderTicket(
       return `
         <div class="item">
           <div class="row-main">
-            <span class="name"><span class="idx">#${idx + 1}</span> <span class="qty">${qty}×</span> ${e(shownName)}</span>
+            <span class="name"><span class="qty">${qty}×</span> ${e(shownName)}</span>
             <span class="price">${money(line)}&#8364;</span>
           </div>
           ${unitHint ? `<div class="row-sub">${unitHint}</div>` : ''}
@@ -117,6 +124,7 @@ export function printOrderTicket(
       <div class="title">ΔΕΛΤΙΟ ΠΑΡΑΓΓΕΛΙΑΣ</div>
       ${hasFiscal ? '' : `<div class="not-legal">${NOT_FISCAL_LINE}</div>`}
       <div class="brand">FRESH2GO.GR</div>
+      ${logoUrl ? `<div class="logo"><img src="${e(logoUrl)}" alt="" /></div>` : ''}
       <div class="store">${e(storeName || 'Κατάστημα')}</div>
       <div class="when">${e(created)}</div>
       ${readyMin ? `<div class="prep">Ετοιμασία ~${readyMin}'</div>` : ''}
@@ -201,6 +209,8 @@ export function printOrderTicket(
           font-weight: 700;
           margin: 0 0 6px;
         }
+        .logo { text-align: center; margin: 4px 0 2px; }
+        .logo img { max-width: 60%; max-height: 22mm; object-fit: contain; filter: grayscale(1) contrast(1.4); }
         .brand {
           text-align: center;
           letter-spacing: 0.18em;

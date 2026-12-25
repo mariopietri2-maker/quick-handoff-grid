@@ -8,7 +8,7 @@
  *   fill: photos for items that have none yet (downloaded the same way).
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.101.1";
-import { getAuthedUser, unauthorized } from "../_shared/auth.ts";
+import { getAuthedUser, hasCronSecret, unauthorized } from "../_shared/auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -21,9 +21,14 @@ const ALLOWED_HOSTS = ["imageproxy.wolt.com", "wolt-menu-images-cdn.wolt.com"];
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  const user = await getAuthedUser(req);
-  if (!user) return unauthorized(corsHeaders);
-  if (!user.isAdmin) return json({ error: "forbidden" }, 403);
+  // Server-side runs (cron secret) copy the files only and return the new URLs; an admin then
+  // saves them, so the admin-only image guard still decides who changes images.
+  const cronMode = hasCronSecret(req);
+  if (!cronMode) {
+    const user = await getAuthedUser(req);
+    if (!user) return unauthorized(corsHeaders);
+    if (!user.isAdmin) return json({ error: "forbidden" }, 403);
+  }
 
   const url = Deno.env.get("SUPABASE_URL")!;
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -56,6 +61,7 @@ Deno.serve(async (req) => {
   }
 
   let copied = 0;
+  const copiedUrls: { id: string; url: string }[] = [];
   const failed: { id: string; reason: string }[] = [];
   for (const job of jobs) {
     try {
@@ -74,6 +80,7 @@ Deno.serve(async (req) => {
       });
       if (up.error) throw new Error(`upload ${up.error.message}`);
       const publicUrl = admin.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+      if (cronMode) { copiedUrls.push({ id: job.id, url: publicUrl }); copied++; continue; }
       const { error: setErr } = await asCaller.rpc("admin_set_menu_item_image", {
         p_item_id: job.id,
         p_image_url: publicUrl,
@@ -85,7 +92,7 @@ Deno.serve(async (req) => {
     }
   }
 
-  return json({ ok: true, found: jobs.length, copied, failed });
+  return json({ ok: true, found: jobs.length, copied, failed, copiedUrls });
 });
 
 function isExternal(src: string): boolean {
