@@ -181,7 +181,7 @@ export default function AdminApp() {
     const bump = () => {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
-        void supabase.auth.signOut().then(() => {
+        void supabase.auth.signOut({ scope: 'local' }).then(() => {
           window.location.href = '/auth?reason=idle';
         });
       }, ADMIN_IDLE_MS);

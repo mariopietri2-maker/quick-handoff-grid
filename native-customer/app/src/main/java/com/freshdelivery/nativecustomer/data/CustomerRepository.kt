@@ -66,7 +66,8 @@ class CustomerRepository(
     }
 
     suspend fun signOut() {
-        client.auth.signOut()
+        // Only this phone: a global sign-out would also log the user out on the website and other devices.
+        client.auth.signOut(io.github.jan.supabase.auth.SignOutScope.LOCAL)
     }
 
     suspend fun loadProfile(userId: String): ProfileRow? =
