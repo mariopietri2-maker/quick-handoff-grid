@@ -164,7 +164,9 @@ try {
       writeFileSync(
         resolve(ROOT, 'dist', 'native-versions.json'),
         JSON.stringify({
-          customerNative: entry(customerNative, 'fresh2go-customer-native-debug.apk'),
+          // The customer app is on Google Play: Play does the updates. Self-update (APK download)
+          // is against Play policy and fails on Play installs, so no version is announced here.
+          customerNative: { version: '', url: '' },
           driverNative: entry(driverNative, 'fresh2go-driver-native-debug.apk'),
           // Admin ops app self-update (native-admin AdminUpdater reads this key).
           ...(adminNative ? { adminNative: entry(adminNative, 'fresh2go-admin-native-debug.apk') } : {}),

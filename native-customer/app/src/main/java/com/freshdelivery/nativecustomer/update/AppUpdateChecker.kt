@@ -107,6 +107,11 @@ class AppUpdateChecker(
     }
 
     suspend fun check() {
+        // Play builds are updated by Google Play only (Play policy: no self-update outside Play).
+        if (!com.freshdelivery.nativecustomer.BuildConfig.DEBUG) {
+            _state.value = UpdateUiState.Idle
+            return
+        }
         val cur = _state.value
         if (cur is UpdateUiState.Downloading || cur is UpdateUiState.Installing) return
         _state.value = UpdateUiState.Checking
