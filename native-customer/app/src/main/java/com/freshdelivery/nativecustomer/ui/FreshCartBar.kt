@@ -22,6 +22,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -42,6 +45,17 @@ internal fun FreshCartBar(
     minOrder: Double = 0.0,
 ) {
     val needMore = minOrder > 0 && total < minOrder
+    // Little bounce every time something is added to the cart.
+    val bump = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(1f) }
+    var lastCount by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(count) }
+    androidx.compose.runtime.LaunchedEffect(count) {
+        if (count > lastCount) {
+            bump.snapTo(1f)
+            bump.animateTo(1.12f, androidx.compose.animation.core.tween(110))
+            bump.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.35f, stiffness = 500f))
+        }
+        lastCount = count
+    }
     val progress = if (minOrder > 0) (total / minOrder).toFloat().coerceIn(0f, 1f) else 1f
     Column(
         Modifier
@@ -87,6 +101,7 @@ internal fun FreshCartBar(
             Modifier
                 .fillMaxWidth()
                 .height(54.dp)
+                .graphicsLayer { val k = 1f + (bump.value - 1f) * 0.4f; scaleX = k; scaleY = k }
                 .shadow(10.dp, RoundedCornerShape(14.dp))
                 .clip(RoundedCornerShape(14.dp))
                 .background(FreshGreen)
@@ -101,6 +116,7 @@ internal fun FreshCartBar(
                 Box(
                     Modifier
                         .size(34.dp)
+                        .graphicsLayer { scaleX = bump.value; scaleY = bump.value }
                         .clip(RoundedCornerShape(8.dp))
                         .background(FreshSurface),
                     contentAlignment = Alignment.Center,

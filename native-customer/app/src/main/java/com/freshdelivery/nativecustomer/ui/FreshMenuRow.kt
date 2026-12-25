@@ -50,7 +50,7 @@ import com.freshdelivery.nativecustomer.ui.theme.FreshViolet
 private val MenuAddGradient = Brush.horizontalGradient(listOf(FreshGreen, FreshViolet))
 
 @Composable
-internal fun FreshMenuRow(item: MenuItemRow, highlightOffer: Boolean = false, highlighted: Boolean = false, onAdd: () -> Unit) {
+internal fun FreshMenuRow(item: MenuItemRow, highlightOffer: Boolean = false, highlighted: Boolean = false, onOpen: (() -> Unit)? = null, onAdd: () -> Unit) {
     val available = item.is_available != false
     Row(
         Modifier
@@ -60,7 +60,7 @@ internal fun FreshMenuRow(item: MenuItemRow, highlightOffer: Boolean = false, hi
             .shadow(3.dp, RoundedCornerShape(20.dp))
             .clip(RoundedCornerShape(20.dp))
             .background(FreshSurface)
-            .clickable(enabled = available, onClick = onAdd)
+            .clickable(enabled = available, onClick = onOpen ?: onAdd)
             .padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
