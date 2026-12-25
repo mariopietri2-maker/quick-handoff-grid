@@ -24,7 +24,10 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   // Server-side runs (cron secret) copy the files only and return the new URLs; an admin then
   // saves them, so the admin-only image guard still decides who changes images.
-  const cronMode = hasCronSecret(req);
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  const authHeader = req.headers.get("Authorization") ?? "";
+  const bearer = authHeader.toLowerCase().startsWith("bearer ") ? authHeader.slice(7).trim() : "";
+  const cronMode = hasCronSecret(req) || (Boolean(serviceKey) && bearer === serviceKey);
   if (!cronMode) {
     const user = await getAuthedUser(req);
     if (!user) return unauthorized(corsHeaders);
