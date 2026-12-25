@@ -657,7 +657,11 @@ private fun HomeTab(
             .sortedBy { order[it.product] ?: 3 }
     }
     val growthAct = LocalGrowth.current
-    val stores = remember(filter, base, hasLocation, state.deliveryLat, state.deliveryLng, state.favoriteStoreIds, cuisine) {
+    val homeItemsByStore = remember(state.searchItems) { state.searchItems.groupBy { it.store_id } }
+    val homeCategories = remember(base, homeItemsByStore) {
+        BROWSE_CATEGORIES.filter { cat -> base.any { storeMatchesCategory(it, cat, homeItemsByStore[it.id]) } }
+    }
+    val stores = remember(filter, base, hasLocation, state.deliveryLat, state.deliveryLng, state.favoriteStoreIds, cuisine, homeItemsByStore) {
         val open = base.filter { isStoreOpenNow(it) }
         val near = if (hasLocation) {
             base.sortedBy { storeDistanceKm(state.deliveryLat!!, state.deliveryLng!!, it) }
@@ -685,7 +689,12 @@ private fun HomeTab(
                 (state.storeRatings[s.id]?.avg ?: 0.0) >= 4.0
             }.sortedByDescending { state.storeRatings[it.id]?.avg ?: 0.0 }
         }.let { list ->
-            if (cuisine == null) list else list.filter { storeMatchesCuisine(it, cuisine) }
+            val cat = BROWSE_CATEGORIES.firstOrNull { it.id == cuisine }
+            when {
+                cuisine == null -> list
+                cat != null -> list.filter { storeMatchesCategory(it, cat, homeItemsByStore[it.id]) }
+                else -> list.filter { storeMatchesCuisine(it, cuisine) }
+            }
         }
     }
     val listState = rememberLazyListState()
@@ -1122,6 +1131,20 @@ Row(
         val liveBanners = adCards.mapNotNull { ad ->
             state.stores.firstOrNull { it.id == ad.store_id }?.let { ad to it }
         }
+        // Round photo categories (only the ones some store actually sells)
+        if (showDiscovery && homeCategories.size >= 2) {
+            item(key = "photo-categories") {
+                CategoryPhotoRow(
+                    categories = homeCategories,
+                    selectedId = cuisine,
+                    onSelect = { id ->
+                        cuisine = if (cuisine == id) null else id
+                        filter = HomeFilter.All
+                        onSearch("")
+                    },
+                )
+            }
+        }
         if (showDiscovery && liveBanners.isNotEmpty()) {
             item(key = "ad-banners") {
                 Text(
@@ -1348,57 +1371,6 @@ Row(
                 }
             }
 
-            item {
-                DiscoverSectionHeader(title = tr("Τι θα φας σήμερα;"), action = null, onAction = {})
-            }
-            item {
-                val cuisineHints = listOf(
-                    tr("Σουβλάκι") to "🥙",
-                    tr("Πίτσα") to "🍕",
-                    "Burger" to "🍔",
-                    tr("Κρέπα") to "🥞",
-                    tr("Καφές") to "☕",
-                    tr("Γλυκό") to "🍰",
-                    tr("Σαλάτα") to "🥗",
-                    tr("Ζυμαρικά") to "🍝",
-                )
-                Row(
-                    Modifier
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    cuisineHints.forEach { (label, emoji) ->
-                        val cuisineKey = when (label) {
-                            "Burger" -> tr("Μπέργκερ")
-                            "Γλυκό" -> tr("Γλυκά")
-                            "Σαλάτα" -> tr("Υγιεινό")
-                            "Ζυμαρικά" -> tr("Πίτσα")
-                            else -> label
-                        }
-                        val sel = cuisine == cuisineKey || cuisine == label
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.clickable {
-                                cuisine = if (sel) null else cuisineKey
-                                filter = HomeFilter.All
-                                onSearch("")
-                            },
-                        ) {
-                            Box(
-                                Modifier
-                                    .size(56.dp)
-                                    .shadow(if (sel) 6.dp else 3.dp, CircleShape)
-                                    .clip(CircleShape)
-                                    .background(if (sel) FreshGreenSoft else Color.White),
-                                contentAlignment = Alignment.Center,
-                            ) { Text(emoji, fontSize = 26.sp) }
-                            Spacer(Modifier.height(4.dp))
-                            Text(label, style = MaterialTheme.typography.labelMedium, color = FreshInk, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
-            }
 
         }
         item(key = "store-list-header") {
@@ -1501,6 +1473,26 @@ Row(
                 }
             }
         }
+        if (state.searchQuery.isBlank() && stores.isNotEmpty() && stores.none { isStoreOpenNow(it) }) {
+            item(key = "all-closed") {
+                val firstHints = stores.mapNotNull { st -> nextOpenHint(st)?.let { (st.name ?: "") to it } }.take(3)
+                Surface(
+                    color = Color(0xFF2A1A12),
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                ) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text("🌙  " + tr("Όλα τα καταστήματα είναι κλειστά τώρα"), color = Color.White, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(4.dp))
+                        Text(tr("Δες τα μενού και παράγγειλε μόλις ανοίξουν."), color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyMedium)
+                        firstHints.forEach { (name, hint) ->
+                            Spacer(Modifier.height(6.dp))
+                            Text("• $name — $hint", color = Color(0xFFFFD233), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
+        }
         items(stores, key = { it.id }) { store ->
             FreshStoreCard(
                 store = store,
@@ -1518,7 +1510,7 @@ Row(
         ) {
             item {
                 Text(
-                    tr("Κλειστά τώρα"),
+                    tr("Ανοίγουν αργότερα"),
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -1813,7 +1805,7 @@ private fun FreshStoreCard(
                 Surface(
                     color = Color(0xFFEA580C),
                     shape = RoundedCornerShape(9.dp),
-                    modifier = Modifier.align(Alignment.BottomStart).padding(start = 60.dp, bottom = 12.dp, end = 10.dp),
+                    modifier = Modifier.align(Alignment.BottomStart).padding(start = 68.dp, bottom = 14.dp, end = 10.dp),
                 ) {
                     Text(
                         "🔥 $badge",
@@ -1860,14 +1852,14 @@ private fun FreshStoreCard(
                 Surface(
                     shape = CircleShape,
                     color = FreshSurface,
-                    shadowElevation = 2.dp,
-                    modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).size(36.dp),
+                    shadowElevation = 4.dp,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(10.dp).size(48.dp),
                 ) {
                     AsyncImage(
                         model = logo,
                         contentDescription = store.name,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize().clip(CircleShape),
+                        modifier = Modifier.fillMaxSize().padding(2.dp).clip(CircleShape),
                     )
                 }
             }
@@ -2171,6 +2163,7 @@ private fun MenuScreen(
         else menuGroups.filter { it.first == selectedCategory }
     }
     var showStoreInfo by remember(store?.id) { mutableStateOf(false) }
+    var detailItem by remember(store?.id) { mutableStateOf<MenuItemRow?>(null) }
     Box(Modifier.fillMaxSize().background(FreshBg)) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             // Fixed top bar: back + store name (always visible / tappable)
@@ -2409,6 +2402,7 @@ private fun MenuScreen(
                             item = item,
                             highlightOffer = category == "Προσφορές" || category.lowercase().contains("προσφορ") || category.lowercase().contains("offer"),
                             highlighted = item.id == state.highlightMenuItemId,
+                            onOpen = { detailItem = item },
                             onAdd = {
                                 if (item.is_available != false) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onAdd(item) }
                             },
@@ -2439,6 +2433,16 @@ private fun MenuScreen(
                 store = store,
                 rating = state.storeRatings[store.id],
                 onClose = { showStoreInfo = false },
+            )
+        }
+        detailItem?.let { item ->
+            ItemDetailSheet(
+                item = item,
+                onClose = { detailItem = null },
+                onAdd = {
+                    detailItem = null
+                    if (item.is_available != false) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onAdd(item) }
+                },
             )
         }
     }
@@ -4759,6 +4763,15 @@ private fun OrderStatusTimeline(status: String) {
         else -> status
     }
     val idx = TRACK_STEPS.indexOfFirst { it.first == normalized }.coerceAtLeast(0)
+    val pulseT = androidx.compose.animation.core.rememberInfiniteTransition(label = "track")
+    val pulse by pulseT.animateFloat(
+        initialValue = 1f, targetValue = 1.9f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.tween(1100), androidx.compose.animation.core.RepeatMode.Restart,
+        ),
+        label = "pulse",
+    )
+    val isFinal = normalized == "delivered" || normalized == "cancelled"
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         TRACK_STEPS.forEachIndexed { i, (_, label) ->
             val done = i <= idx
@@ -4774,6 +4787,15 @@ private fun OrderStatusTimeline(status: String) {
                         Box(
                             Modifier.weight(1f).height(3.dp)
                                 .background(if (i == TRACK_STEPS.lastIndex) Color.Transparent else if (i < idx) FreshGreen else FreshChip),
+                        )
+                    }
+                    if (active && !isFinal) {
+                        Box(
+                            Modifier
+                                .size(18.dp)
+                                .graphicsLayer { scaleX = pulse; scaleY = pulse; alpha = (1.9f - pulse) / 0.9f * 0.45f }
+                                .clip(CircleShape)
+                                .background(FreshGreen),
                         )
                     }
                     Box(
@@ -6112,6 +6134,68 @@ private fun StoreTagRow(tags: List<com.freshdelivery.nativecustomer.data.StoreTa
                     style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                )
+            }
+        }
+    }
+}
+
+private const val CAT_IMG = "https://ojkesspghyqmjmupybva.supabase.co/storage/v1/object/public/item-images/menu/"
+private val CATEGORY_PHOTOS = mapOf(
+    "pizza" to CAT_IMG + "6f1bd04b-5092-41a7-b68f-e3f40d63d904/c95e9d66-835d-4dbc-b52d-d09550f30e02.jpg",
+    "crepe" to CAT_IMG + "3712ed58-0b5a-45f9-b944-2ba9f4a39a9a/a4354457-2521-4de0-aa0e-853f5b1613f9.webp",
+    "sweet" to CAT_IMG + "3712ed58-0b5a-45f9-b944-2ba9f4a39a9a/a72995e9-a026-4115-b7d6-84a473e72a6e.jpg",
+    "healthy" to CAT_IMG + "6f1bd04b-5092-41a7-b68f-e3f40d63d904/5eeb49a8-06ba-4ac4-9aa2-5416f09788ab.webp",
+)
+
+/** efood/Wolt-style row of round food photos under the offers; tap again to clear. */
+@Composable
+private fun CategoryPhotoRow(categories: List<BrowseCategory>, selectedId: String?, onSelect: (String) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        categories.forEach { cat ->
+            val sel = cat.id == selectedId
+            val scale by androidx.compose.animation.core.animateFloatAsState(if (sel) 1.08f else 1f, label = "cat")
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .width(70.dp)
+                    .clickable { onSelect(cat.id) },
+            ) {
+                Box(
+                    Modifier
+                        .size(64.dp)
+                        .graphicsLayer { scaleX = scale; scaleY = scale }
+                        .shadow(if (sel) 6.dp else 3.dp, CircleShape)
+                        .clip(CircleShape)
+                        .background(Color.White)
+                        .then(if (sel) Modifier.border(3.dp, Color(0xFFEA580C), CircleShape) else Modifier),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val photo = CATEGORY_PHOTOS[cat.id]
+                    if (photo != null) {
+                        AsyncImage(
+                            model = photo,
+                            contentDescription = cat.label,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize().clip(CircleShape),
+                        )
+                    } else {
+                        Text(cat.emoji, fontSize = 28.sp)
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    cat.label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (sel) Color(0xFFEA580C) else FreshInk,
+                    fontWeight = if (sel) FontWeight.ExtraBold else FontWeight.SemiBold,
+                    maxLines = 1,
                 )
             }
         }
