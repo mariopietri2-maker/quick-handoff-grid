@@ -250,7 +250,7 @@ export function buildOrderEscPos(
       const itemName = choices.length ? fullName.replace(/\s*\([^)]*\)\s*$/, '') : fullName;
       // Name wraps over as many lines as it needs; the price sits on the last line.
       const priceTxt = `${money(lineAmt)}€`;
-      const words = `#${idx + 1} ${qty}x ${itemName}`.split(/\s+/);
+      const words = `${qty}x ${itemName}`.split(/\s+/);
       const nameLines: string[] = [];
       let cur = '';
       for (const w of words) {

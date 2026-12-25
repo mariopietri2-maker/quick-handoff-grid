@@ -1,3 +1,4 @@
+import { rememberStoreLogo } from './PrintOrderTicket';
 import { useEffect, useMemo, useState } from 'react';
 import {
   TrendingUp, Eye, EyeOff, Ban, Clock, Volume2,
@@ -33,10 +34,11 @@ export default function StoreDashboard({
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const { data } = await supabase.from('stores').select('busy_mode, fulfilment_mode, commission_pct').eq('id', storeId).maybeSingle();
+      const { data } = await supabase.from('stores').select('busy_mode, fulfilment_mode, commission_pct, image_url').eq('id', storeId).maybeSingle();
       if (cancelled || !data) return;
       setBusyModeLocal(!!(data as { busy_mode?: boolean }).busy_mode);
       setFulfilmentMode((data as { fulfilment_mode?: string }).fulfilment_mode === 'store' ? 'store' : 'platform');
+      rememberStoreLogo(storeId, (data as { image_url?: string | null }).image_url);
       const pct = (data as { commission_pct?: number | null }).commission_pct;
       setCommissionPct(pct == null ? 7 : Number(pct));
     })();
