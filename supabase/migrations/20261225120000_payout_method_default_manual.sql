@@ -1,0 +1,2 @@
+-- Applied in production 2026-12-25: every store is paid by bank transfer for now (IBAN only).
+-- ALTER TABLE stores ALTER COLUMN payout_method SET DEFAULT 'manual'; UPDATE stores SET payout_method='manual';

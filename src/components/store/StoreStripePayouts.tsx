@@ -1,4 +1,6 @@
 import { reportError } from '@/lib/report-error';
+
+const IBAN_ONLY = true;
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Banknote, CheckCircle2, ExternalLink, Loader2, AlertTriangle } from 'lucide-react';
@@ -77,7 +79,9 @@ export default function StoreStripePayouts({ storeId }: { storeId: string }) {
   const ready = !!s?.payouts_enabled;
 
   if (method.isLoading) return null;
-  if (manual) return <ManualPayoutCard storeId={storeId} payouts={payouts.data ?? []} />;
+  // For now every store is paid by bank transfer: the store only writes its IBAN.
+  // (Stripe Connect onboarding below stays in the code for later.)
+  if (manual || IBAN_ONLY) return <ManualPayoutCard storeId={storeId} payouts={payouts.data ?? []} />;
 
   return (
     <Card>
