@@ -4,6 +4,7 @@ import com.freshdelivery.nativecustomer.i18n.trf
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.Json
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -328,6 +329,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                     is SessionStatus.Authenticated -> {
                         val uid = status.session.user?.id
                         if (uid != null) rememberUserId(uid)
+                        saveSessionBackup(status.session)
                         _state.value = _state.value.copy(
                             bootstrapping = false,
                             signedIn = true,
@@ -370,16 +372,16 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                                 }
                                 viewModelScope.launch {
                                     kotlinx.coroutines.delay(800)
-                                    runCatching { SupabaseModule.client.auth.refreshCurrentSession() }
+                                    runCatching { safeRefresh() }
                                     kotlinx.coroutines.delay(2000)
-                                    runCatching { SupabaseModule.client.auth.refreshCurrentSession() }
+                                    runCatching { safeRefresh() }
                                     kotlinx.coroutines.delay(4000)
-                                    runCatching { SupabaseModule.client.auth.refreshCurrentSession() }
+                                    runCatching { safeRefresh() }
                                 }
                             } else if (_state.value.bootstrapping) {
                                 viewModelScope.launch {
                                     kotlinx.coroutines.delay(1200)
-                                    runCatching { SupabaseModule.client.auth.refreshCurrentSession() }
+                                    runCatching { safeRefresh() }
                                     kotlinx.coroutines.delay(2500)
                                     val still = SupabaseModule.client.auth.currentSessionOrNull()
                                     if (still == null && _state.value.bootstrapping && lastKnownUserId() == null) {
@@ -392,7 +394,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                                             userId = uid,
                                         )
                                         kotlinx.coroutines.delay(8000)
-                                        runCatching { SupabaseModule.client.auth.refreshCurrentSession() }
+                                        runCatching { safeRefresh() }
                                     }
                                 }
                             }
@@ -403,7 +405,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                         viewModelScope.launch {
                             repeat(5) {
                                 kotlinx.coroutines.delay(1500L * (it + 1))
-                                runCatching { SupabaseModule.client.auth.refreshCurrentSession() }
+                                runCatching { safeRefresh() }
                             }
                         }
                     }
@@ -884,7 +886,49 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         sessionPrefs().getString("last_user_id", null)?.takeIf { it.isNotBlank() }
 
     private fun clearSessionPrefs() {
-        sessionPrefs().edit().remove("last_user_id").apply()
+        sessionPrefs().edit().remove("last_user_id").remove("session_backup").apply()
+    }
+
+    // ── Keep the customer signed in ──────────────────────────────────────────────
+    // Only one session refresh at a time, and never two within 15 s: parallel refreshes with the same
+    // refresh token collided (11:36 on 25/12: one 200, one 500) and the app lost its login.
+    // A copy of the last good session is kept so a failed refresh (timeout, no signal, server error)
+    // can restore it instead of signing the user out. Only «Αποσύνδεση» clears it.
+    private val refreshMutex = kotlinx.coroutines.sync.Mutex()
+    @Volatile private var lastRefreshAt = 0L
+    @Volatile private var restoreAttempts = 0
+
+    private fun saveSessionBackup(session: io.github.jan.supabase.auth.user.UserSession) {
+        runCatching {
+            val json = Json.encodeToString(io.github.jan.supabase.auth.user.UserSession.serializer(), session)
+            sessionPrefs().edit().putString("session_backup", json).apply()
+            restoreAttempts = 0
+        }
+    }
+
+    private suspend fun safeRefresh() {
+        val auth = SupabaseModule.client.auth
+        if (auth.currentSessionOrNull() == null) {
+            val json = sessionPrefs().getString("session_backup", null) ?: return
+            if (restoreAttempts >= 4) return
+            restoreAttempts++
+            val backup = runCatching {
+                Json { ignoreUnknownKeys = true }.decodeFromString(io.github.jan.supabase.auth.user.UserSession.serializer(), json)
+            }.getOrNull() ?: return
+            refreshMutex.withLock {
+                if (auth.currentSessionOrNull() == null) {
+                    // importSession refreshes it by itself when it has expired.
+                    auth.importSession(backup, autoRefresh = true)
+                    lastRefreshAt = System.currentTimeMillis()
+                }
+            }
+            return
+        }
+        refreshMutex.withLock {
+            if (System.currentTimeMillis() - lastRefreshAt < 15_000) return
+            lastRefreshAt = System.currentTimeMillis()
+            auth.refreshCurrentSession()
+        }
     }
 
         fun deleteAccount() {
