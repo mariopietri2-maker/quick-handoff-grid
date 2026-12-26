@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { gzipSync } from 'node:zlib';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -193,9 +194,13 @@ const server = http.createServer(async (req, res) => {
     if (pathname.endsWith('/')) pathname += 'index.html';
     const filePath = normalize(join(DIST, pathname));
     if (!filePath.startsWith(normalize(DIST + sep))) throw new Error('escape');
-    const body = await readFile(filePath);
+    let body = await readFile(filePath);
     const ext = extname(filePath).toLowerCase();
-    const immutable = pathname.startsWith('/assets/');
+    // Animated offer cards (Lottie): versioned file names, big but very compressible.
+    const cardAnimation = pathname.startsWith('/brand/promos/') && ext === '.json';
+    const zip = cardAnimation && /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''));
+    if (zip) body = gzipSync(body);
+    const immutable = pathname.startsWith('/assets/') || cardAnimation;
     const longCacheMedia = [
       '.png', '.jpg', '.jpeg', '.webp', '.avif', '.gif', '.svg', '.ico',
       '.woff', '.woff2', '.ttf', '.mp4', '.webm',
@@ -210,6 +215,7 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, {
       'content-type': MIME[ext] ?? 'application/octet-stream',
       'cache-control': cacheControl,
+      ...(cardAnimation ? { vary: 'accept-encoding', ...(zip ? { 'content-encoding': 'gzip' } : {}) } : {}),
       ...cors,
     });
     res.end(body);

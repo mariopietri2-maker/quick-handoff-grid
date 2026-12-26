@@ -1096,6 +1096,10 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
     /** App back in the foreground: stores (open/closed, photos) and the open menu may have changed. */
     fun onAppResumed() {
         refreshStores(force = true)
+        // New or ended offer cards show up without restarting the app.
+        if (_state.value.signedIn) viewModelScope.launch {
+            repo.fetchAppConfigOrNull()?.let { cfg -> _state.value = _state.value.copy(appConfig = cfg) }
+        }
         val open = _state.value.selectedStore ?: return
         viewModelScope.launch {
             runCatching { repo.fetchStoreById(open.id) }.getOrNull()?.let { fresh ->
@@ -2394,6 +2398,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                     activeAds = ads,
                     storeTags = tags,
                 )
+                loadSearchItems() // dishes also decide which food categories home shows
             }.onFailure { e ->
                 // Background catalogue refresh — never spam Home with a snackbar.
                 android.util.Log.w("CustomerVM", "refreshStores failed", e)

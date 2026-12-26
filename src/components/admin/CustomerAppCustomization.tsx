@@ -8,7 +8,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Trash2, Plus, Eye, Rocket, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
-import { DEFAULT_CONFIG, type CustomerAppConfig } from '@/hooks/useCustomerAppConfig';
+import { promoIsLive, DEFAULT_CONFIG, type CustomerAppConfig } from '@/hooks/useCustomerAppConfig';
+import PromoCard from '@/components/PromoCard';
 
 type Row = {
   draft_config: CustomerAppConfig;
@@ -125,7 +126,7 @@ export default function CustomerAppCustomization() {
             {row?.published_at && <> · Τελευταία δημοσίευση: {new Date(row.published_at).toLocaleString('el-GR')}</>}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={revert} disabled={!row}>
             <RotateCcw className="h-4 w-4 mr-1.5" /> Επαναφορά
           </Button>
@@ -139,7 +140,7 @@ export default function CustomerAppCustomization() {
       </div>
 
       <Tabs defaultValue="branding">
-        <TabsList className="grid grid-cols-5 w-full max-w-3xl">
+        <TabsList className="grid h-auto w-full max-w-3xl grid-cols-3 sm:grid-cols-6">
           <TabsTrigger value="branding">Branding</TabsTrigger>
           <TabsTrigger value="tiles">Πλακίδια</TabsTrigger>
           <TabsTrigger value="promos">Promo banners</TabsTrigger>
@@ -327,8 +328,11 @@ export default function CustomerAppCustomization() {
                     <Input placeholder="Κωδικός κουπονιού" value={p.code} onChange={e => { const promos = [...draft.promos]; promos[i] = { ...p, code: e.target.value }; setDraft({ ...draft, promos }); }} />
                     <Input className="col-span-2" placeholder="Τίτλος" value={p.title} onChange={e => { const promos = [...draft.promos]; promos[i] = { ...p, title: e.target.value }; setDraft({ ...draft, promos }); }} />
                     <Input className="col-span-2" placeholder="Υπότιτλος" value={p.subtitle} onChange={e => { const promos = [...draft.promos]; promos[i] = { ...p, subtitle: e.target.value }; setDraft({ ...draft, promos }); }} />
+                    <Label className="text-[11px] text-muted-foreground">Εμφάνιση από (προαιρετικό)</Label>
+                    <Label className="text-[11px] text-muted-foreground">έως και (μετά κρύβεται μόνη της)</Label>
                     <Input type="date" value={(p as any).starts_at?.slice?.(0, 10) ?? ''} onChange={e => { const promos = [...draft.promos]; promos[i] = { ...p, starts_at: e.target.value || null }; setDraft({ ...draft, promos }); }} />
                     <Input type="date" value={(p as any).ends_at?.slice?.(0, 10) ?? ''} onChange={e => { const promos = [...draft.promos]; promos[i] = { ...p, ends_at: e.target.value || null }; setDraft({ ...draft, promos }); }} />
+                    <Input className="col-span-2" maxLength={12} placeholder="Αυτοκόλλητο που κινείται, π.χ. ΔΩΡΟ ή −20% (προαιρετικό)" value={p.sticker ?? ''} onChange={e => { const promos = [...draft.promos]; promos[i] = { ...p, sticker: e.target.value || null }; setDraft({ ...draft, promos }); }} />
                     <div className="col-span-2 space-y-2" data-promo-upload>
                       <Label className="text-xs">Εικόνα banner (upload ή URL)</Label>
                       <Input
@@ -349,14 +353,46 @@ export default function CustomerAppCustomization() {
                         }}
                       />
                       <Input className="col-span-2" placeholder="ή επικόλλησε URL εικόνας" value={p.image_url ?? ''} onChange={e => { const promos = [...draft.promos]; promos[i] = { ...p, image_url: e.target.value || null }; setDraft({ ...draft, promos }); }} />
+                      {p.image_url && (
+                        <Button size="sm" variant="secondary" className="h-7 text-xs" onClick={() => { const promos = [...draft.promos]; promos[i] = { ...p, image_url: null }; setDraft({ ...draft, promos }); }}>Αφαίρεση εικόνας</Button>
+                      )}
+                    <div className="rounded-lg border border-dashed p-2 space-y-1.5">
+                      <Label className="text-xs">Κίνηση</Label>
+                      <p className="text-[11px] text-muted-foreground">Με απλή φωτογραφία η κάρτα κινείται μόνη της (αργό ζουμ). Για ειδική κίνηση ανέβασε αρχείο Lottie (.json, 1200×400).</p>
+                      <Input
+                        type="file"
+                        accept="application/json,.json"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          try {
+                            const doc = JSON.parse(await file.text());
+                            if (!Array.isArray(doc?.layers) || !doc.w || !doc.h) throw new Error('bad');
+                          } catch {
+                            toast.error('Αυτό δεν είναι αρχείο κίνησης Lottie (.json)');
+                            return;
+                          }
+                          const path = `promo-${Date.now()}-${i}.json`;
+                          const { error: upErr } = await supabase.storage.from('app-branding').upload(path, file, { cacheControl: '31536000', upsert: false, contentType: 'application/json' });
+                          if (upErr) { toast.error('Upload: ' + upErr.message); return; }
+                          const { data: pub } = supabase.storage.from('app-branding').getPublicUrl(path);
+                          const promos = [...draft.promos];
+                          promos[i] = { ...p, animation_url: pub.publicUrl };
+                          setDraft({ ...draft, promos });
+                          toast.success('Η κίνηση ανέβηκε — Δημοσίευση για live');
+                        }}
+                      />
+                      {p.animation_url && (
+                        <Button size="sm" variant="secondary" className="h-7 text-xs" onClick={() => { const promos = [...draft.promos]; promos[i] = { ...p, animation_url: null }; setDraft({ ...draft, promos }); }}>Αφαίρεση κίνησης</Button>
+                      )}
+                    </div>
                     <Input className="col-span-2" placeholder="Σύνδεση καταστήματος: store_id ή όνομα (π.χ. Pizza Pan)" value={(p as any).store_id ?? ''} onChange={e => { const promos = [...draft.promos]; promos[i] = { ...p, store_id: e.target.value || null }; setDraft({ ...draft, promos }); }} />
                     <p className="col-span-2 text-[11px] text-muted-foreground">Αν συμπληρωθεί, το κλικ στο promo ανοίγει αυτό το κατάστημα στην εφαρμογή.</p>
-                      {p.image_url && (
-                        <div className="h-24 rounded-lg overflow-hidden border bg-muted/30 relative">
-                          <img src={p.image_url} alt="" className="w-full h-full object-cover" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
-                          <Button size="sm" variant="secondary" className="absolute top-1 right-1 h-7 text-xs" onClick={() => { const promos = [...draft.promos]; promos[i] = { ...p, image_url: null }; setDraft({ ...draft, promos }); }}>Αφαίρεση</Button>
-                        </div>
-                      )}
+                      <Label className="text-xs block pt-1">Προεπισκόπηση (όπως στο κινητό)</Label>
+                      <div className="relative h-[136px] w-full max-w-[343px] overflow-hidden rounded-[24px] border">
+                        <PromoCard promo={p} active phone />
+                      </div>
+                      {!promoIsLive(p) && <p className="text-[11px] text-amber-700">Τώρα δεν φαίνεται στους πελάτες (ανενεργή ή εκτός ημερομηνιών).</p>}
                     </div>
                   </div>
                 </div>
