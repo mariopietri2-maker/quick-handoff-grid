@@ -40,6 +40,9 @@ data class StoreRow(
     val pause_until: String? = null,
     /** Used for automatic «Νέο» badge (first 30 days). */
     val created_at: String? = null,
+    /** How far the store delivers (km); [delivery_area] (GeoJSON Polygon) wins when set. */
+    val delivery_radius_km: Double? = null,
+    val delivery_area: kotlinx.serialization.json.JsonElement? = null,
 )
 
 @Serializable

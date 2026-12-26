@@ -31,6 +31,28 @@ internal fun storeDistanceKm(lat: Double, lng: Double, store: StoreRow): Double 
     return EARTH_RADIUS_KM * 2 * atan2(sqrt(a), sqrt(1 - a))
 }
 
+/** Does the store deliver to (lat,lng)? Drawn area first, then its km radius (default 7). Same rule as the server. */
+internal fun storeDeliversTo(lat: Double, lng: Double, store: StoreRow): Boolean {
+    val ring = runCatching {
+        store.delivery_area?.jsonObject?.get("coordinates")?.let { it as kotlinx.serialization.json.JsonArray }?.get(0) as? kotlinx.serialization.json.JsonArray
+    }.getOrNull()
+    if (ring != null && ring.size >= 4) {
+        var inside = false
+        var j = ring.size - 1
+        for (i in ring.indices) {
+            val pi = ring[i] as kotlinx.serialization.json.JsonArray
+            val pj = ring[j] as kotlinx.serialization.json.JsonArray
+            val xi = pi[0].jsonPrimitive.content.toDouble(); val yi = pi[1].jsonPrimitive.content.toDouble()
+            val xj = pj[0].jsonPrimitive.content.toDouble(); val yj = pj[1].jsonPrimitive.content.toDouble()
+            if ((yi > lat) != (yj > lat) && lng < (xj - xi) * (lat - yi) / ((yj - yi).takeIf { it != 0.0 } ?: 1e-12) + xi) inside = !inside
+            j = i
+        }
+        return inside
+    }
+    if (store.latitude == null || store.longitude == null) return true
+    return storeDistanceKm(lat, lng, store) <= (store.delivery_radius_km ?: 7.0)
+}
+
 /** A store is open if the owner didn't force an override and it has no holiday
  *  today and today's opening_hours window covers the current time. */
 private fun parseInstant(s: String?): java.time.Instant? =

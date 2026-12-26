@@ -13,7 +13,7 @@ import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 import { Input } from '@/components/ui/input';
-import { Shield, Store, ShoppingBag, LogOut, Search, Bell, Menu, TrendingUp, Bike, Wallet, Activity, MoreVertical, MessageSquare, Ban, RotateCcw, Plus, Minus, X, Trash2 } from 'lucide-react';
+import { Shield, Store, ShoppingBag, LogOut, Search, Bell, Menu, TrendingUp, Bike, Wallet, Activity, MoreVertical, MessageSquare, Ban, RotateCcw, Plus, Minus, X, Trash2, MapPin } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import AdminSidebar, { findParentSection, getTabsForSection, NAV_SECTIONS } from '@/components/admin/AdminSidebar';
 import AdminDashboard from '@/components/admin/AdminDashboard';
@@ -80,6 +80,7 @@ const CloudUsagePanel        = lazy(() => import('@/components/admin/CloudUsageP
 const PlatformCostPanel      = lazy(() => import('@/components/admin/PlatformCostPanel'));
 const AdminLoyaltyPanel      = lazy(() => import('@/components/admin/AdminLoyaltyPanel'));
 const AdminRouletteStoresPanel = lazy(() => import('@/components/admin/AdminRouletteStoresPanel'));
+const DeliveryZoneEditorLazy = lazy(() => import('@/components/store/DeliveryZoneEditor'));
 const AdminOpsAssistant    = lazy(() => import('@/components/admin/AdminOpsAssistant'));
 const AdminClientEvents    = lazy(() => import('@/components/admin/AdminClientEvents'));
 const AdminAppHealth       = lazy(() => import('@/components/admin/AdminAppHealth'));
@@ -96,6 +97,7 @@ import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { useQueryClient } from '@tanstack/react-query';
 import { Star } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useAdminPermissions, ADMIN_SECTION_CAPABILITY } from '@/hooks/useAdminPermissions';
 import { useAlertAlerts } from '@/hooks/useAlertAlerts';
 import { useOrderNotifications } from '@/hooks/useOrderNotifications';
@@ -1051,6 +1053,7 @@ function OrdersSection({ orders, profiles, stores, statusColors, statusLabels, o
 }
 
 function StoresSection({ stores, allStores, storeWallets, filter, setFilter, onToggle, onDelete, onSetStatus }: any) {
+  const [zoneStore, setZoneStore] = useState<{ id: string; name: string } | null>(null);
   const openNow = (st: any) =>
     ['open', 'force_open'].includes(String(st.status_override ?? '')) &&
     (!st.auto_close_at || new Date(st.auto_close_at).getTime() > Date.now());
@@ -1126,7 +1129,15 @@ function StoresSection({ stores, allStores, storeWallets, filter, setFilter, onT
                       )}
                     </td>
                     <td className="text-[11.5px] text-muted-foreground tabular-nums">{format(new Date(store.created_at), 'dd MMM yyyy')}</td>
-                    <td className="text-right">
+                    <td className="text-right whitespace-nowrap">
+                      <button
+                        type="button"
+                        title="Περιοχή διανομής"
+                        onClick={() => setZoneStore({ id: store.id, name: store.name })}
+                        className="inline-flex h-7 items-center gap-1 rounded-md border px-2 text-[11px] font-medium hover:bg-muted mr-1"
+                      >
+                        <MapPin className="h-3.5 w-3.5" /> {store.delivery_area ? 'Περιοχή' : `${Number(store.delivery_radius_km ?? 7)} km`}{store.delivery_zone_locked ? ' 🔒' : ''}
+                      </button>
                       <button
                         type="button"
                         title="Διαγραφή καταστήματος"
@@ -1154,6 +1165,16 @@ function StoresSection({ stores, allStores, storeWallets, filter, setFilter, onT
           </table>
         </div>
       </div>
+      <Dialog open={!!zoneStore} onOpenChange={(o) => !o && setZoneStore(null)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader><DialogTitle>Περιοχή διανομής · {zoneStore?.name}</DialogTitle></DialogHeader>
+          {zoneStore && (
+            <Suspense fallback={null}>
+              <DeliveryZoneEditorLazy storeId={zoneStore.id} admin />
+            </Suspense>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

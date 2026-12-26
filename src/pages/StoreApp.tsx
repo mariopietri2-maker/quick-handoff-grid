@@ -25,6 +25,7 @@ import StoreWalletCard from '@/components/store/StoreWalletCard';
 import StoreStripePayouts from '@/components/store/StoreStripePayouts';
 import StoreReviews from '@/components/store/StoreReviews';
 import StoreIbanReminder from '@/components/store/StoreIbanReminder';
+import DeliveryZoneEditor from '@/components/store/DeliveryZoneEditor';
 import StoreStatements from '@/components/store/StoreStatements';
 import StoreOrderPnl from '@/components/store/StoreOrderPnl';
 import StoreOrderHistory from '@/components/store/StoreOrderHistory';
@@ -823,6 +824,7 @@ export default function StoreApp() {
                 <StoreStatements storeId={store.id} />
                 <StoreWalletCard storeId={store.id} />
                 <StoreSettings storeId={store.id} />
+                <DeliveryZoneEditor storeId={store.id} />
                 <PrinterSettings storeName={store.name} storeId={store.id} />
               </TabsContent>
               </Tabs>

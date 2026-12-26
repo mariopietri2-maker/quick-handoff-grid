@@ -275,7 +275,7 @@ data class CustomerUiState(
             val lat = deliveryLat
             val lng = deliveryLng
             if (lat == null || lng == null) return base
-            val nearby = base.filter { storeDistanceKm(lat, lng, it) <= 15.0 }
+            val nearby = base.filter { storeDeliversTo(lat, lng, it) }
             return nearby.ifEmpty { base }
         }
     val activeOrders: List<OrderUi>

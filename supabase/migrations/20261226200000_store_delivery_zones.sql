@@ -1,0 +1,3 @@
+-- Applied to production via MCP (store_delivery_zones): per-store delivery radius/area,
+-- store_delivers_to(), store_set_delivery_zone() RPC, guard trigger, order trigger uses the store zone,
+-- stores_public exposes delivery_radius_km + delivery_area.

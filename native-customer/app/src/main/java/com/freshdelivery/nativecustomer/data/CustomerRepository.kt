@@ -255,7 +255,7 @@ class CustomerRepository(
             "image_url", "cover_image_url", "tagline", "promo_badge", "highlight_color",
             "covers_delivery_fee", "delivery_fee", "delivery_free_min", "min_order_amount",
             "prep_buffer_minutes", "busy_mode", "opening_hours", "holiday_dates",
-            "fulfilment_mode", "status_override", "created_at", "menu_category_order", "pickup_enabled", "auto_close_at", "pause_until",
+            "fulfilment_mode", "status_override", "created_at", "menu_category_order", "pickup_enabled", "auto_close_at", "pause_until", "delivery_radius_km", "delivery_area",
         )
         val legacy = listOf(
             "id", "name", "address", "latitude", "longitude", "is_active",
@@ -884,7 +884,7 @@ class CustomerRepository(
             "image_url", "cover_image_url", "tagline", "promo_badge", "highlight_color",
             "covers_delivery_fee", "delivery_fee", "delivery_free_min", "min_order_amount",
             "prep_buffer_minutes", "busy_mode", "opening_hours", "holiday_dates",
-            "fulfilment_mode", "status_override", "created_at", "menu_category_order", "pickup_enabled", "auto_close_at", "pause_until",
+            "fulfilment_mode", "status_override", "created_at", "menu_category_order", "pickup_enabled", "auto_close_at", "pause_until", "delivery_radius_km", "delivery_area",
         )
         return runCatching {
             client.from("stores_public")
@@ -901,7 +901,7 @@ class CustomerRepository(
             "image_url", "cover_image_url", "tagline", "promo_badge", "highlight_color",
             "covers_delivery_fee", "delivery_fee", "delivery_free_min", "min_order_amount",
             "prep_buffer_minutes", "busy_mode", "opening_hours", "holiday_dates",
-            "fulfilment_mode", "status_override", "created_at", "menu_category_order", "pickup_enabled", "auto_close_at", "pause_until",
+            "fulfilment_mode", "status_override", "created_at", "menu_category_order", "pickup_enabled", "auto_close_at", "pause_until", "delivery_radius_km", "delivery_area",
         )
         val legacy = listOf(
             "id", "name", "address", "latitude", "longitude", "is_active",
