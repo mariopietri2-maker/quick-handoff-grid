@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 import PromoCard from '@/components/PromoCard';
 import { promoIsLive, useCustomerAppConfig } from '@/hooks/useCustomerAppConfig';
 import promoHero1 from '@/assets/promo-hero-1.jpg';
@@ -34,11 +35,23 @@ export default function PromoBannerCarousel() {
 
   if (promos.length === 0) return null;
 
+  /** A card with a code copies it; a card of a store opens the store. */
+  const open = (code: string, storeId: string) => {
+    if (code) {
+      navigator.clipboard?.writeText(code).then(
+        () => toast.success(`Ο κωδικός ${code} αντιγράφηκε. Βάλε τον στο καλάθι.`),
+        () => toast.info(`Γράψε τον κωδικό ${code} στο καλάθι.`),
+      );
+    }
+    if (storeId) navigate(`/restaurant/${storeId}`);
+  };
+
   return (
     <div className="-mx-2 pt-3 sm:mx-0 sm:px-4">
       <div className="relative h-[140px] overflow-hidden rounded-[24px] shadow-[0_10px_30px_-12px_hsl(0_0%_0%/0.25)] ring-1 ring-black/5 sm:h-[200px]">
         {promos.map((p, i) => {
-          const storeId = p.store_id?.trim() ?? '';
+          const storeId = UUID.test(p.store_id?.trim() ?? '') ? p.store_id!.trim() : '';
+          const code = p.code?.trim() ?? '';
           return (
             <div
               key={i}
@@ -50,7 +63,7 @@ export default function PromoBannerCarousel() {
                 fallbackImage={HERO_IMAGES[i % HERO_IMAGES.length]}
                 active={i === current}
                 load={i === current || i === (current + 1) % promos.length}
-                onClick={UUID.test(storeId) ? () => navigate(`/restaurant/${storeId}`) : undefined}
+                onClick={code || storeId ? () => open(code, storeId) : undefined}
               />
             </div>
           );

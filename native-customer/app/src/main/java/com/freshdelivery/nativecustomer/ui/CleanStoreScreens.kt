@@ -327,10 +327,12 @@ internal fun CleanHomeTab(
                     // Offers carousel (admin-managed)
                     if (showDiscovery && promos.isNotEmpty()) {
                         item(key = "promos") {
+                            val act = LocalGrowth.current
                             Box(Modifier.padding(top = if (categories.size > 1) 2.dp else 12.dp)) {
                                 PromoCarousel(
                                     promos = promos,
                                     onPromoClick = { promo ->
+                                        if (promo.code.isNotBlank()) act(com.freshdelivery.nativecustomer.data.GrowthAction.UseCode(promo.code.trim()))
                                         val sid = promo.storeId?.trim().orEmpty()
                                         val q = sid.ifBlank { promo.title }.lowercase()
                                         val store = state.stores.firstOrNull { it.id == sid }

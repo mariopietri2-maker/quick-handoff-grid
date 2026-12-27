@@ -123,6 +123,8 @@ sealed interface GrowthAction {
     data class SetSchedule(val iso: String?) : GrowthAction
     data class ApplyInvite(val code: String) : GrowthAction
     data object RefreshInvite : GrowthAction
+    /** Offer card with a code: put it in the cart. */
+    data class UseCode(val code: String) : GrowthAction
     /** kind = "view" | "click" */
     data class AdEvent(val adId: String, val kind: String) : GrowthAction
 }

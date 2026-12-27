@@ -1,12 +1,14 @@
 package com.freshdelivery.nativecustomer.ui.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -164,8 +166,11 @@ fun FreshTheme(content: @Composable () -> Unit) {
         colorScheme = freshColors(),
         typography = FreshType,
         shapes = FreshShapes,
-        content = content,
-    )
+    ) {
+        // Texts and icons without their own colour follow light / dark mode. Without this they are black
+        // on every screen that isn't inside a Surface or Scaffold (cart, address, support ...).
+        CompositionLocalProvider(LocalContentColor provides FreshInk, content = content)
+    }
 }
 
 /** Alias kept for MainActivity (expects FreshCustomerTheme). */
