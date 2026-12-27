@@ -17,6 +17,15 @@ fun trf(template: String, vararg args: Any?): String =
 
 private val EN: Map<String, String> by lazy {
     hashMapOf(
+        "Δεν φόρτωσαν οι επιλογές. Έλεγξε τη σύνδεση και δοκίμασε ξανά." to "The options didn't load. Check your connection and try again.",
+        "Δεν φόρτωσε η παραγγελία. Έλεγξε τη σύνδεση και δοκίμασε ξανά." to "The order didn't load. Check your connection and try again.",
+        "Δεν υπάρχει πια στο μενού: %s" to "No longer on the menu: %s",
+        "Άλλαξαν οι επιλογές, έλεγξέ τες: %s" to "Options changed, please check: %s",
+        "Διάλεξε ξανά για: %s" to "Choose again for: %s",
+        "Νέο καλάθι · %s (το προηγούμενο καθαρίστηκε)" to "New cart · %s (the previous one was cleared)",
+        "κατάστημα" to "store",
+        "Πλήρωσε %s" to "Pay %s",
+        "Παράγγειλε %s" to "Order %s",
         "Έχεις κουπόνι −€%s · πάτα για χρήση" to "You have a −€%s coupon · tap to use",
         "%s πόντοι · εξαργύρωσε για €%s" to "%s points · redeem for €%s",
         "%s πόντοι · %s = €%s" to "%s points · %s = €%s",
