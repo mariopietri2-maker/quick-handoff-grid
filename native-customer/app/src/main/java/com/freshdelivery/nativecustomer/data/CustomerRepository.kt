@@ -10,6 +10,7 @@ import io.ktor.client.statement.bodyAsText
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
+import io.github.jan.supabase.postgrest.query.Count
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.postgrest.query.filter.FilterOperator
 import io.github.jan.supabase.realtime.PostgresAction
@@ -409,16 +410,29 @@ class CustomerRepository(
             }.decodeList<MenuItemRow>()
     }
 
+    /**
+     * Every option (sizes, extras) of these dishes. The database sends a limited number of rows per
+     * request (1000) and one menu can have more (Mama Mia: 1700), so read on until all are here:
+     * a cut list hid the 2nd pizza of an offer. Throws when a request fails.
+     */
     suspend fun fetchModifiers(menuItemIds: List<String>): List<MenuModifierRow> {
         if (menuItemIds.isEmpty()) return emptyList()
-        return runCatching {
-            client.from("menu_item_modifiers")
+        val all = mutableListOf<MenuModifierRow>()
+        while (true) {
+            val from = all.size.toLong()
+            val result = client.from("menu_item_modifiers")
                 .select(Columns.list("id", "menu_item_id", "group_name", "option_name", "price_delta", "is_required", "is_multi", "sort_order")) {
+                    count(Count.EXACT)
                     filter { isIn("menu_item_id", menuItemIds) }
                     order("sort_order", Order.ASCENDING)
-                    limit(1000L)
-                }.decodeList<MenuModifierRow>()
-        }.getOrElse { emptyList() }
+                    order("id", Order.ASCENDING)
+                    range(from, from + 999L)
+                }
+            val rows = result.decodeList<MenuModifierRow>()
+            all += rows
+            val total = result.countOrNull()
+            if (rows.isEmpty() || (total != null && all.size >= total)) return all.sortedBy { it.sort_order }
+        }
     }
 
     /**
@@ -841,12 +855,17 @@ class CustomerRepository(
                                 buildJsonObject {
                                     put("menu_item_id", line.menuItemId)
                                     put("quantity", line.quantity)
-                                    if (line.modifierOptionNames.isNotEmpty()) {
+                                    if (line.options.isNotEmpty()) {
                                         put(
                                             "modifiers",
                                             buildJsonArray {
-                                                line.modifierOptionNames.forEach { name ->
-                                                    add(buildJsonObject { put("option_name", name) })
+                                                line.options.forEach { option ->
+                                                    add(
+                                                        buildJsonObject {
+                                                            put("group_name", option.group)
+                                                            put("option_name", option.name)
+                                                        },
+                                                    )
                                                 }
                                             },
                                         )
@@ -990,14 +1009,25 @@ class CustomerRepository(
             }
         }
     }
-    suspend fun fetchOrderItems(orderId: String): List<OrderItemRow> {
-        return runCatching {
-            client.from("order_items")
-                .select(Columns.list("id", "order_id", "menu_item_id", "name", "quantity", "unit_price")) { // order_items has no "price" column; asking for it failed the whole read
-                    filter { eq("order_id", orderId) }
-                    limit(100L)
-                }.decodeList<OrderItemRow>()
-        }.getOrDefault(emptyList())
+    suspend fun fetchOrderItems(orderId: String): List<OrderItemRow> =
+        runCatching { loadOrderItems(orderId) }.getOrDefault(emptyList())
+
+    /** Throws when it can't be read (order again must not take a bad connection for an empty order). */
+    suspend fun loadOrderItems(orderId: String): List<OrderItemRow> =
+        client.from("order_items")
+            .select(Columns.list("id", "order_id", "menu_item_id", "name", "quantity", "unit_price")) { // order_items has no "price" column; asking for it failed the whole read
+                filter { eq("order_id", orderId) }
+                limit(100L)
+            }.decodeList<OrderItemRow>()
+
+    /** Sizes and extras of past order lines. */
+    suspend fun loadOrderItemOptions(orderItemIds: List<String>): List<OrderItemOptionRow> {
+        if (orderItemIds.isEmpty()) return emptyList()
+        return client.from("order_item_modifiers")
+            .select(Columns.list("order_item_id", "group_name", "option_name")) {
+                filter { isIn("order_item_id", orderItemIds) }
+                limit(1000L)
+            }.decodeList<OrderItemOptionRow>()
     }
 
     suspend fun fetchOrders(userId: String): List<OrderUi> {
@@ -1233,14 +1263,13 @@ class CustomerRepository(
 
 
 private fun buildOrderNotes(notes: String?, items: List<CartLine>): String? {
-    // Cart name embeds choices after an em-dash. Print base name + choices only once.
+    // One line per dish, "name: group: option · group: option": receipts print it under the dish.
     val modLines = items.mapNotNull { line ->
-        val baseName = Regex("\\s+[\\u2014\\u2013\\-]\\s+").split(line.name, limit = 2).first().trim().ifBlank { line.name }
         val parts = listOfNotNull(
             line.modifierLabel.takeIf { it.isNotBlank() },
-            line.note.takeIf { it.isNotBlank() }?.let { "Note: $it" },
+            line.note.takeIf { it.isNotBlank() }?.let { "Σημείωση: $it" },
         )
-        if (parts.isEmpty()) null else "$baseName: ${parts.joinToString(" | ")}"
+        if (parts.isEmpty()) null else "${line.name.trim()}: ${parts.joinToString(" | ")}"
     }
     val parts = listOfNotNull(notes?.takeIf { it.isNotBlank() }, modLines.takeIf { it.isNotEmpty() }?.joinToString("\n"))
     return parts.takeIf { it.isNotEmpty() }?.joinToString("\n")

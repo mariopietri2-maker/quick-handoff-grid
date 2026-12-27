@@ -65,6 +65,14 @@ data class OrderItemRow(
     val price: Double? = null,
 )
 
+/** Option of a past order line. */
+@Serializable
+data class OrderItemOptionRow(
+    val order_item_id: String,
+    val group_name: String? = null,
+    val option_name: String? = null,
+)
+
 @Serializable
 data class MenuItemRow(
     val id: String,
@@ -141,19 +149,28 @@ data class MenuModifierRow(
     val sort_order: Int = 0,
 )
 
+/** One chosen option. The group goes to the server too: the same name can be in two groups
+ *  ("mozzarella" on the 1st and on the 2nd pizza, "φράουλα" as jam and as syrup) at different prices. */
+data class CartOption(val group: String, val name: String)
+
 data class CartLine(
     val menuItemId: String,
+    /** Dish name without its options (those are in [modifierLabel]). */
     val name: String,
     val price: Double,
     val quantity: Int,
-    /** Human-readable selected options (shown to kitchen via notes / name suffix). */
+    /** Human-readable selected options (shown in the basket and, via the order notes, in the kitchen). */
     val modifierLabel: String = "",
     val selectedModifierIds: List<String> = emptyList(),
-    /** Option names sent to place_order so server adds price_delta. */
-    val modifierOptionNames: List<String> = emptyList(),
+    /** Options sent to place_order, so the server adds their price. */
+    val options: List<CartOption> = emptyList(),
     /** Per-line kitchen note e.g. χωρίς κρεμμύδι */
     val note: String = "",
-)
+) {
+    /** The same dish with other options is another line. */
+    val key: String
+        get() = if (selectedModifierIds.isEmpty()) menuItemId else menuItemId + "|" + selectedModifierIds.sorted().joinToString(",")
+}
 
 @Serializable
 data class OrderRow(

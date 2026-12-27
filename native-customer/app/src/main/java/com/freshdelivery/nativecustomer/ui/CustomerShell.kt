@@ -156,6 +156,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.freshdelivery.nativecustomer.data.isCustomBuild
+import com.freshdelivery.nativecustomer.data.modifierGroupNeeds
+import com.freshdelivery.nativecustomer.data.modifierGroupTitle
 import com.freshdelivery.nativecustomer.data.CustomerTab
 import com.freshdelivery.nativecustomer.data.MenuItemRow
 import com.freshdelivery.nativecustomer.data.OrderUi
@@ -306,7 +309,14 @@ fun CustomerShell(
         val raw = state.error ?: state.info
         val msg = raw?.let { userFacingMessage(it) }?.trim().orEmpty()
         if (msg.isNotBlank()) {
-            snackbar.showSnackbar(msg)
+            snackbar.showSnackbar(
+                msg,
+                duration = if (msg.length > 60) {
+                    androidx.compose.material3.SnackbarDuration.Long
+                } else {
+                    androidx.compose.material3.SnackbarDuration.Short
+                },
+            )
         }
         // Always clear so a failed background refresh cannot re-fire the banner.
         if (raw != null) onClearMessages()
@@ -403,18 +413,17 @@ fun CustomerShell(
 
     // Modifier picker above store menu (was after early return → only showed after exit)
     state.modifierPickerItem?.let { item ->
-        ModifierPickerDialog(
-            item = item,
-            modifiers = state.menuModifiers[item.id].orEmpty().let { mods ->
-                val blob = "${'$'}{item.category.orEmpty()} ${'$'}{item.name}".lowercase()
-                val offer = blob.contains("προσφορ") || blob.contains("offer") || blob.contains("1+1") ||
-                    blob.contains("έκπτ") || blob.contains("promo")
-                if (offer) mods.filterNot { it.group_name.lowercase().let { g -> g.contains("μέγεθος") || g.contains("size") } }
-                else mods
-            },
-            onDismiss = onDismissModifiers,
-            onConfirm = { selected -> onConfirmModifiers(item, selected) },
-        )
+        // A new window for every dish of an old order that needs a choice.
+        androidx.compose.runtime.key(item.id, state.reorderPicks.size) {
+            ModifierPickerDialog(
+                item = item,
+                modifiers = state.menuModifiers[item.id].orEmpty(),
+                preselected = state.reorderPicks.firstOrNull()?.options.orEmpty(),
+                quantity = state.reorderPicks.firstOrNull()?.quantity ?: 1,
+                onDismiss = onDismissModifiers,
+                onConfirm = { selected -> onConfirmModifiers(item, selected) },
+            )
+        }
     }
 
     if (state.adminOpen) {
@@ -926,6 +935,10 @@ private fun PaymentMethodsScreen(
     }
 }
 
+/** "Επίλεξε 1η πίτσα 30cm: BBQ · Πρόσθεσε τυριά: φέτα" → "1η πίτσα 30cm: BBQ · τυριά: φέτα". */
+private fun shortOptions(label: String): String =
+    label.replace(Regex("(^|· )(Επίλεξε|Διάλεξε|Πρόσθεσε)\\s+"), "$1")
+
 @Composable
 private fun CartCheckoutScreen(
     state: CustomerUiState,
@@ -1055,7 +1068,8 @@ private fun CartCheckoutScreen(
                     TextButton(onClick = onClearCart) { Text(tr("Άδειασμα"), color = FreshMuted) }
                 }
             }
-            items(state.cart, key = { it.menuItemId }) { line ->
+            // The key must be unique: the same pizza in two sizes used to crash the basket.
+            items(state.cart, key = { it.key }) { line ->
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -1068,7 +1082,12 @@ private fun CartCheckoutScreen(
                     Column(Modifier.weight(1f)) {
                         Text(line.name, fontWeight = FontWeight.SemiBold)
                         if (line.modifierLabel.isNotBlank()) {
-                            Text(line.modifierLabel, style = MaterialTheme.typography.labelSmall, color = FreshMuted)
+                            Text(
+                                shortOptions(line.modifierLabel),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = FreshMuted,
+                                modifier = Modifier.padding(vertical = 2.dp),
+                            )
                         }
                         Text(
                             "€" + "%.2f".format(line.price * line.quantity),
@@ -1079,7 +1098,7 @@ private fun CartCheckoutScreen(
                         Spacer(Modifier.height(6.dp))
                         OutlinedTextField(
                             value = line.note,
-                            onValueChange = { onSetCartLineNote(line.menuItemId, it) },
+                            onValueChange = { onSetCartLineNote(line.key, it) },
                             placeholder = { Text(tr("Σημείωση (π.χ. χωρίς κρεμμύδι)"), style = MaterialTheme.typography.labelSmall) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
@@ -1094,14 +1113,14 @@ private fun CartCheckoutScreen(
                             .padding(horizontal = 4.dp),
                     ) {
                         IconButton(
-                            onClick = { onUpdateQty(line.menuItemId, line.quantity - 1) },
+                            onClick = { onUpdateQty(line.key, line.quantity - 1) },
                             modifier = Modifier.size(34.dp),
                         ) {
                             Icon(Icons.Outlined.Remove, contentDescription = "-", tint = FreshGreen)
                         }
                         Text("${line.quantity}", fontWeight = FontWeight.Bold, modifier = Modifier.width(22.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                         IconButton(
-                            onClick = { onUpdateQty(line.menuItemId, line.quantity + 1) },
+                            onClick = { onUpdateQty(line.key, line.quantity + 1) },
                             modifier = Modifier.size(34.dp),
                         ) {
                             Icon(Icons.Outlined.Add, contentDescription = "+", tint = FreshGreen)
@@ -1599,6 +1618,8 @@ item {
             } // end else non-empty cart
         }
 
+        // Messages right above the button: without this a refused order looked like nothing happened.
+        SnackbarHost(snackbar)
         // Sticky place-order bar — sits above system nav (gesture / 3-button)
         if (state.cart.isNotEmpty()) {
             val cartStoreSticky = state.stores.find { it.id == state.cartStoreId } ?: state.selectedStore
@@ -1621,7 +1642,7 @@ item {
                 !pinned -> tr("Επίλεξε σημείο στον χάρτη / εύρεση")
                 !minOk -> tr("Ακόμα €") + "%.2f".format(cartMinSticky - state.cartSubtotal) + tr(" για ελάχιστη")
                 !storeOpen -> tr("Το κατάστημα είναι κλειστό")
-                else -> if (state.paymentMethod == "card") "Πλήρωσε $amtLabel" else "Παράγγειλε $amtLabel"
+                else -> if (state.paymentMethod == "card") trf("Πλήρωσε %s", amtLabel) else trf("Παράγγειλε %s", amtLabel)
             }
             Column(
                 Modifier
@@ -2608,7 +2629,8 @@ private fun OrdersTab(
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     StatusPill(item.order.status)
-                        item.order.total_amount?.let {
+                    Spacer(Modifier.width(10.dp))
+                    item.order.total_amount?.let {
                         Text("€" + "%.2f".format(it), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                     }
                 }
@@ -2618,7 +2640,6 @@ private fun OrdersTab(
                     Spacer(Modifier.height(8.dp))
                     Text(tr("Λεπτομέρειες"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
                     Spacer(Modifier.height(4.dp))
-                    Text("Status: ${item.order.status}", style = MaterialTheme.typography.bodySmall, color = FreshMuted)
                     item.order.delivery_address?.takeIf { it.isNotBlank() }?.let {
                         Text(trf("Διεύθυνση: %s", it), style = MaterialTheme.typography.bodySmall, color = FreshMuted)
                     }
@@ -3940,18 +3961,13 @@ private fun PointsCard(
 }
 
 
-/** "Δώρο αναψυκτικό 330ml (με 30cm)" → "30cm": the option that must be picked first. */
-private fun modifierGroupNeeds(groupName: String): String? =
-    Regex("""\(με\s+([^)]+)\)\s*$""", RegexOption.IGNORE_CASE).find(groupName)?.groupValues?.get(1)?.trim()?.lowercase()
-
-/** Group title without the "(με …)" condition. */
-private fun modifierGroupTitle(groupName: String): String =
-    groupName.replace(Regex("""\s*\(με\s+[^)]+\)\s*$""", RegexOption.IGNORE_CASE), "").trim().ifEmpty { groupName }
-
 @Composable
 private fun ModifierPickerDialog(
     item: MenuItemRow,
     modifiers: List<com.freshdelivery.nativecustomer.data.MenuModifierRow>,
+    /** Choices of an old order that still exist. */
+    preselected: List<com.freshdelivery.nativecustomer.data.MenuModifierRow> = emptyList(),
+    quantity: Int = 1,
     onDismiss: () -> Unit,
     onConfirm: (List<com.freshdelivery.nativecustomer.data.MenuModifierRow>) -> Unit,
 ) {
@@ -3961,6 +3977,7 @@ private fun ModifierPickerDialog(
         .sortedBy { (_, opts) -> opts.minOfOrNull { it.sort_order } ?: 0 }
     val selected = remember {
         mutableStateMapOf<String, com.freshdelivery.nativecustomer.data.MenuModifierRow>()
+            .apply { preselected.forEach { put(it.id, it) } }
     }
     // A group named "… (με 30cm)" only shows once the option "30cm" is picked
     // (the free drink comes with a 30cm pizza only).
@@ -3984,19 +4001,19 @@ private fun ModifierPickerDialog(
     }
     val filledRequired = requiredGroups.count { (_, opts) -> opts.any { selected.containsKey(it.id) } }
     // "Build your own" items: no category is mandatory, but the order needs at least one ingredient.
-    val isCustomBuild = run {
-        val n = item.name.lowercase()
-        n.contains("φτιάξε") || n.contains("φτιαξε") || n.contains("δική σου") || n.contains("δικό σου")
-    }
     val ingredientCount = selected.values.count { it.group_name !in autoGroups }
-    val needsIngredient = isCustomBuild && ingredientCount == 0
+    val needsIngredient = isCustomBuild(item.name) && ingredientCount == 0
     val missing = requiredGroups.any { (_, opts) -> opts.none { selected.containsKey(it.id) } } || needsIngredient
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Column {
-                Text(item.name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    if (quantity > 1) "$quantity× ${item.name}" else item.name,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium,
+                )
                 if (isOffer) {
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -4063,7 +4080,8 @@ private fun ModifierPickerDialog(
             TextButton(
                 onClick = {
                     if (missing) return@TextButton
-                    onConfirm(selected.values.filter { it.group_name in visibleNames })
+                    // In the order they are shown: 1st pizza, 2nd pizza, extras (the kitchen reads them like that).
+                    onConfirm(groups.flatMap { (_, opts) -> opts.filter { selected.containsKey(it.id) } })
                 },
                 enabled = !missing,
             ) {
@@ -4071,7 +4089,8 @@ private fun ModifierPickerDialog(
                     when {
                         needsIngredient -> tr("Διάλεξε τουλάχιστον 1 υλικό")
                         missing -> tr("Συμπλήρωσε τις υποχρεωτικές επιλογές")
-                        else -> tr("Προσθήκη")
+                        else -> tr("Προσθήκη") + " · €" +
+                            "%.2f".format((item.price + selected.values.sumOf { it.price_delta }) * quantity)
                     },
                 )
             }
@@ -4087,7 +4106,6 @@ private fun ReviewStarsRow(onSubmit: (Int, String) -> Unit) {
     var rating by remember { mutableIntStateOf(0) }
     var comment by remember { mutableStateOf("") }
     Column(Modifier.fillMaxWidth()) {
-        Text(tr("Βαθμολόγησε"), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             (1..5).forEach { star ->
                 Icon(

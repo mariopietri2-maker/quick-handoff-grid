@@ -27,6 +27,10 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.freshdelivery.nativecustomer.data.CachedSuggestionRow
+import com.freshdelivery.nativecustomer.data.PastItem
+import com.freshdelivery.nativecustomer.data.PastOption
+import com.freshdelivery.nativecustomer.data.cartLineOf
+import com.freshdelivery.nativecustomer.data.rebuildOrder
 import com.freshdelivery.nativecustomer.data.CartLine
 import com.freshdelivery.nativecustomer.data.CustomerRepository
 import com.freshdelivery.nativecustomer.data.CustomerTab
@@ -142,7 +146,11 @@ data class CustomerUiState(
     val paymentMethod: String = "card",
     /** Modifiers for current store menu (keyed by menu_item_id). */
     val menuModifiers: Map<String, List<com.freshdelivery.nativecustomer.data.MenuModifierRow>> = emptyMap(),
+    /** The options of the open menu could not be read: ask again before a dish goes in the basket. */
+    val menuOptionsFailed: Boolean = false,
     val modifierPickerItem: com.freshdelivery.nativecustomer.data.MenuItemRow? = null,
+    /** "Order again": dishes that still need a choice; the first one is in the options window. */
+    val reorderPicks: List<com.freshdelivery.nativecustomer.data.ReorderLine> = emptyList(),
     /** Stripe PaymentSheet launch request (consumed by MainActivity). */
     val paymentSheetRequest: PaymentSheetRequest? = null,
     val reviewedOrderIds: Set<String> = emptySet(),
@@ -1015,7 +1023,9 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             selectedStore = null,
             menu = emptyList(),
             menuModifiers = emptyMap(),
+            menuOptionsFailed = false,
             modifierPickerItem = null,
+            reorderPicks = emptyList(),
             error = null,
             searchQuery = nextQuery,
             trackingOrder = trackOrder,
@@ -1043,12 +1053,11 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             }
             _state.value = _state.value.copy(selectedStore = fresh, busy = true, error = null, recentStoreIds = recent)
             runCatching {
-                val menu = repo.fetchMenu(fresh.id)
-                val mods = repo.fetchModifiers(menu.map { it.id })
-                val byItem = mods.groupBy { it.menu_item_id }
+                val menu = loadMenu(fresh.id)
                 _state.value = _state.value.copy(
-                    menu = menu,
-                    menuModifiers = byItem,
+                    menu = menu.items,
+                    menuModifiers = menu.options,
+                    menuOptionsFailed = menu.optionsFailed,
                     busy = false,
                 )
                 startMenuLive(fresh.id)
@@ -1093,12 +1102,30 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private class LoadedMenu(
+        val items: List<MenuItemRow>,
+        val options: Map<String, List<com.freshdelivery.nativecustomer.data.MenuModifierRow>>,
+        val optionsFailed: Boolean,
+    )
+
+    /** A menu always comes with its options (or with a note that they are missing). */
+    private suspend fun loadMenu(storeId: String): LoadedMenu {
+        val items = repo.fetchMenu(storeId)
+        val options = runCatching { repo.fetchModifiers(items.map { it.id }) }
+        options.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it }
+        return LoadedMenu(items, options.getOrDefault(emptyList()).groupBy { it.menu_item_id }, options.isFailure)
+    }
+
     private suspend fun reloadMenuSilently(storeId: String) {
         runCatching {
-            val menu = repo.fetchMenu(storeId)
-            val mods = repo.fetchModifiers(menu.map { it.id }).groupBy { it.menu_item_id }
-            if (_state.value.selectedStore?.id == storeId) {
-                _state.value = _state.value.copy(menu = menu, menuModifiers = mods)
+            val menu = loadMenu(storeId)
+            val s = _state.value
+            if (s.selectedStore?.id == storeId) {
+                _state.value = if (menu.optionsFailed) {
+                    s.copy(menu = menu.items, menuOptionsFailed = true)
+                } else {
+                    s.copy(menu = menu.items, menuModifiers = menu.options, menuOptionsFailed = false)
+                }
             }
         }
     }
@@ -1123,7 +1150,10 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun closeStore() {
-        _state.value = _state.value.copy(selectedStore = null, menu = emptyList(), menuModifiers = emptyMap(), modifierPickerItem = null)
+        _state.value = _state.value.copy(
+            selectedStore = null, menu = emptyList(), menuModifiers = emptyMap(), menuOptionsFailed = false,
+            modifierPickerItem = null, reorderPicks = emptyList(),
+        )
         stopMenuLive()
     }
 
@@ -1146,80 +1176,70 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }
-        val mods = _state.value.menuModifiers[item.id].orEmpty()
-        val offer = isOfferItem(item)
-        val usable = if (offer) {
-            val pizza = mods.filter { it.group_name.contains("Πίτσα", ignoreCase = true) }
-            if (pizza.isNotEmpty()) {
-                pizza + mods.filterNot { isSizeGroup(it.group_name) || it.group_name.contains("Πίτσα", ignoreCase = true) }
-            } else {
-                mods.filterNot { isSizeGroup(it.group_name) }
+        if (_state.value.menuModifiers[item.id].orEmpty().isNotEmpty()) {
+            _state.value = _state.value.copy(modifierPickerItem = item, reorderPicks = emptyList())
+            return
+        }
+        if (_state.value.menuOptionsFailed) {
+            // The options never arrived (bad connection). Ask again for this dish: adding it as it is
+            // would send the store a pizza without its size.
+            viewModelScope.launch {
+                runCatching { repo.fetchModifiers(listOf(item.id)) }
+                    .onSuccess { options ->
+                        if (options.isEmpty()) {
+                            addToCartWithModifiers(item, emptyList())
+                        } else {
+                            _state.value = _state.value.copy(
+                                menuModifiers = _state.value.menuModifiers + (item.id to options),
+                                modifierPickerItem = item,
+                                reorderPicks = emptyList(),
+                            )
+                        }
+                    }
+                    .onFailure {
+                        _state.value = _state.value.copy(error = tr("Δεν φόρτωσαν οι επιλογές. Έλεγξε τη σύνδεση και δοκίμασε ξανά."))
+                        scheduleBannerClear()
+                    }
             }
-        } else mods
-        if (usable.isNotEmpty()) {
-            _state.value = _state.value.copy(modifierPickerItem = item)
             return
         }
         addToCartWithModifiers(item, emptyList())
     }
 
-    private fun isOfferItem(item: MenuItemRow): Boolean {
-        val blob = "${'$'}{item.category.orEmpty()} ${'$'}{item.name}".lowercase()
-        return blob.contains("προσφορ") || blob.contains("offer") || blob.contains("1+1") ||
-            blob.contains("έκπτ") || blob.contains("promo") || blob.contains("deal")
-    }
-
-    private fun isSizeGroup(name: String): Boolean {
-        val n = name.lowercase()
-        return n.contains("μέγεθος") || n.contains("μεγεθος") || n.contains("size")
-    }
-
-    fun dismissModifierPicker() {
-        _state.value = _state.value.copy(modifierPickerItem = null)
-    }
+    fun dismissModifierPicker() = nextReorderPick()
 
     fun confirmModifiers(item: MenuItemRow, selected: List<com.freshdelivery.nativecustomer.data.MenuModifierRow>) {
-        addToCartWithModifiers(item, selected)
-        _state.value = _state.value.copy(modifierPickerItem = null)
+        addToCartWithModifiers(item, selected, _state.value.reorderPicks.firstOrNull()?.quantity ?: 1)
+        nextReorderPick()
+    }
+
+    /** Closes the options window, or shows the next dish of an old order that needs a choice; the basket opens after the last one. */
+    private fun nextReorderPick() {
+        val s = _state.value
+        val left = s.reorderPicks.drop(1)
+        _state.value = s.copy(
+            modifierPickerItem = left.firstOrNull()?.item,
+            reorderPicks = left,
+            showCart = s.showCart || (s.reorderPicks.isNotEmpty() && left.isEmpty() && s.cart.isNotEmpty()),
+        )
     }
 
     private fun addToCartWithModifiers(
         item: MenuItemRow,
         selected: List<com.freshdelivery.nativecustomer.data.MenuModifierRow>,
+        quantity: Int = 1,
     ) {
         val s = _state.value
         val storeId = s.selectedStore?.id ?: return
         // Switching store starts a fresh cart (efood-style) instead of hard-blocking
-        val baseCart = if (s.cartStoreId != null && s.cartStoreId != storeId) emptyList() else s.cart
-        val switched = s.cartStoreId != null && s.cartStoreId != storeId
-        val switchInfo = if (switched) "Το προηγούμενο καλάθι καθαρίστηκε — νέο κατάστημα." else null
-        val extra = selected.sumOf { it.price_delta }
-        val label = selected.joinToString(" · ") { sel ->
-            val g = sel.group_name.trim()
-            if (g.isNotEmpty()) "$g: ${sel.option_name}" else sel.option_name
-        }
-        val name = if (label.isBlank()) item.name else "${item.name} — $label"
-        val unit = item.price + extra
-        val keyIds = selected.map { it.id }.sorted()
-        val existing = baseCart.indexOfFirst {
-            it.menuItemId == item.id && it.selectedModifierIds.sorted() == keyIds
-        }
-        val next = baseCart.toMutableList()
+        val switched = s.cart.isNotEmpty() && s.cartStoreId != null && s.cartStoreId != storeId
+        val next = (if (switched) emptyList() else s.cart).toMutableList()
+        val line = cartLineOf(item, selected, quantity)
+        val existing = next.indexOfFirst { it.key == line.key }
         if (existing >= 0) {
-            val line = next[existing]
-            next[existing] = line.copy(quantity = line.quantity + 1)
+            next[existing] = next[existing].copy(quantity = next[existing].quantity + quantity)
         } else {
-            next.add(
-                CartLine(
-                    menuItemId = item.id,
-                    name = name,
-                    price = unit,
-                    quantity = 1,
-                    modifierLabel = label,
-                    selectedModifierIds = keyIds,
-                    modifierOptionNames = selected.map { it.option_name },
-                ),
-            )
+            next.add(line)
         }
         _state.value = s.copy(
             cart = next,
@@ -1227,7 +1247,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             cartStoreName = s.selectedStore?.name,
             error = null,
             info = if (switched) {
-                "Νέο καλάθι · ${s.selectedStore?.name ?: "κατάστημα"} (το προηγούμενο καθαρίστηκε)"
+                trf("Νέο καλάθι · %s (το προηγούμενο καθαρίστηκε)", s.selectedStore?.name?.trim() ?: tr("κατάστημα"))
             } else {
                 null
             },
@@ -1236,13 +1256,12 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         scheduleBannerClear()
     }
 
-    fun updateQty(menuItemId: String, qty: Int) {
+    /** [lineKey] is [CartLine.key]: the same pizza in two sizes is two lines, and only the tapped one changes. */
+    fun updateQty(lineKey: String, qty: Int) {
         val next = if (qty <= 0) {
-            _state.value.cart.filter { it.menuItemId != menuItemId }
+            _state.value.cart.filter { it.key != lineKey }
         } else {
-            _state.value.cart.map {
-                if (it.menuItemId == menuItemId) it.copy(quantity = qty) else it
-            }
+            _state.value.cart.map { if (it.key == lineKey) it.copy(quantity = qty) else it }
         }
         _state.value = _state.value.copy(
             cart = next,
@@ -1274,63 +1293,66 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private var reorderJob: kotlinx.coroutines.Job? = null
+
+    /** Old order → basket, against today's menu and prices, with the sizes and extras it had. */
     fun reorderOrder(orderId: String, storeId: String) {
-        viewModelScope.launch {
+        if (reorderJob?.isActive == true) return
+        reorderJob = viewModelScope.launch {
             runCatching {
-                val store = _state.value.stores.firstOrNull { it.id == storeId }
+                val store = runCatching { repo.fetchStoreById(storeId) }.getOrNull()
+                    ?: _state.value.stores.firstOrNull { it.id == storeId }
                     ?: allStoresCache.firstOrNull { it.id == storeId }
-                    ?: return@runCatching
-                val items = repo.fetchOrderItems(orderId)
-                val menu = repo.fetchMenu(storeId)
-                val byId = menu.associateBy { it.id }
-                val byName = menu.associateBy { it.name.lowercase() }
-                val lines = mutableListOf<CartLine>()
-                for (oi in items) {
-                    val mi = oi.menu_item_id?.let { byId[it] }
-                        ?: oi.name?.let { byName[it.lowercase()] }
-                        ?: continue
-                    if (mi.is_available == false) continue
-                    val qty = oi.quantity.coerceAtLeast(1)
-                    val existing = lines.indexOfFirst { it.menuItemId == mi.id }
-                    if (existing >= 0) {
-                        lines[existing] = lines[existing].copy(quantity = lines[existing].quantity + qty)
-                    } else {
-                        lines.add(
-                            CartLine(
-                                menuItemId = mi.id,
-                                name = mi.name,
-                                price = mi.price,
-                                quantity = qty,
-                            ),
-                        )
-                    }
-                }
-                val skipped = items.size - lines.size
-                if (lines.isEmpty()) {
-                    _state.value = _state.value.copy(
-                        selectedStore = store,
-                        menu = menu,
-                        info = trf("Κανένα είδος διαθέσιμο από την παλιά παραγγελία (%s μη διαθέσιμα)", items.size),
-                        tab = com.freshdelivery.nativecustomer.data.CustomerTab.Home,
-                    )
+                if (store == null || store.is_active == false) {
+                    _state.value = _state.value.copy(error = tr("Το κατάστημα δεν δέχεται παραγγελίες"))
                     scheduleBannerClear()
                     return@runCatching
                 }
+                if (!isStoreOpenNow(store)) {
+                    _state.value = _state.value.copy(error = "${store.name?.trim().orEmpty()}: ${storeClosedLabel(store)}")
+                    scheduleBannerClear()
+                    return@runCatching
+                }
+                val items = repo.loadOrderItems(orderId)
+                val options = repo.loadOrderItemOptions(items.mapNotNull { it.id }).groupBy { it.order_item_id }
+                val menu = repo.fetchMenu(storeId)
+                val modifiers = repo.fetchModifiers(menu.map { it.id }).groupBy { it.menu_item_id }
+                val past = items.map { oi ->
+                    PastItem(
+                        menuItemId = oi.menu_item_id,
+                        name = oi.name.orEmpty(),
+                        quantity = oi.quantity,
+                        options = options[oi.id].orEmpty().map { PastOption(it.group_name.orEmpty(), it.option_name.orEmpty()) },
+                    )
+                }
+                val order = rebuildOrder(past, menu, modifiers)
+                val lines = order.lines.map { cartLineOf(it.item, it.options, it.quantity) }
+                val note = listOfNotNull(
+                    order.missing.takeIf { it.isNotEmpty() }?.let { trf("Δεν υπάρχει πια στο μενού: %s", it.joinToString(", ")) },
+                    order.changed.takeIf { it.isNotEmpty() }?.let { trf("Άλλαξαν οι επιλογές, έλεγξέ τες: %s", it.joinToString(", ")) },
+                    order.picks.takeIf { it.isNotEmpty() }?.let { p -> trf("Διάλεξε ξανά για: %s", p.joinToString(", ") { it.item.name }) },
+                ).joinToString("\n").ifBlank { null }
+                val empty = lines.isEmpty() && order.picks.isEmpty()
                 _state.value = _state.value.copy(
                     selectedStore = store,
                     menu = menu,
-                    cart = lines,
-                    cartStoreId = storeId,
-                    cartStoreName = store.name,
-                    showCart = true,
-                    info = buildString {
-                        append("Προστέθηκαν ${lines.sumOf { it.quantity }} είδη")
-                        if (skipped > 0) append(" · $skipped μη διαθέσιμα παραλείφθηκαν")
-                    },
+                    menuModifiers = modifiers,
+                    menuOptionsFailed = false,
+                    // Nothing left of the old order: show the menu and leave the current basket alone.
+                    cart = if (empty) _state.value.cart else lines,
+                    cartStoreId = if (empty) _state.value.cartStoreId else storeId,
+                    cartStoreName = if (empty) _state.value.cartStoreName else store.name,
+                    tab = com.freshdelivery.nativecustomer.data.CustomerTab.Home,
+                    showCart = lines.isNotEmpty() && order.picks.isEmpty(),
+                    reorderPicks = order.picks,
+                    modifierPickerItem = order.picks.firstOrNull()?.item,
+                    error = null,
+                    info = if (empty) trf("Κανένα είδος διαθέσιμο από την παλιά παραγγελία (%s μη διαθέσιμα)", items.size) else note,
                 )
-                scheduleBannerClear()
-            }.onFailure { e ->
-                _state.value = _state.value.copy(error = e.message ?: "Αποτυχία επαναπαραγγελίας")
+                startMenuLive(storeId)
+                scheduleBannerClear(9000)
+            }.onFailure {
+                _state.value = _state.value.copy(error = tr("Δεν φόρτωσε η παραγγελία. Έλεγξε τη σύνδεση και δοκίμασε ξανά."))
                 scheduleBannerClear()
             }
         }
@@ -1353,11 +1375,13 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                 val store = _state.value.stores.firstOrNull { it.id == storeId }
                     ?: allStoresCache.firstOrNull { it.id == storeId }
                     ?: return@runCatching
-                val menu = repo.fetchMenu(storeId)
+                val menu = loadMenu(storeId)
                 val recent = (listOf(storeId) + _state.value.recentStoreIds).distinct().take(5)
                 _state.value = _state.value.copy(
                     selectedStore = store,
-                    menu = menu,
+                    menu = menu.items,
+                    menuModifiers = menu.options,
+                    menuOptionsFailed = menu.optionsFailed,
                     highlightMenuItemId = menuItemId,
                     showCart = false,
                     tab = com.freshdelivery.nativecustomer.data.CustomerTab.Home,
@@ -1372,9 +1396,9 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         _state.value = _state.value.copy(highlightMenuItemId = null)
     }
 
-    fun setCartLineNote(menuItemId: String, note: String) {
+    fun setCartLineNote(lineKey: String, note: String) {
         val cart = _state.value.cart.map {
-            if (it.menuItemId == menuItemId) it.copy(note = note.take(80)) else it
+            if (it.key == lineKey) it.copy(note = note.take(80)) else it
         }
         _state.value = _state.value.copy(cart = cart)
     }
