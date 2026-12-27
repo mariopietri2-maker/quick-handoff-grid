@@ -2137,9 +2137,9 @@ private fun BrowseTab(
                         onClick = onBackToHome,
                         modifier = Modifier
                             .size(40.dp)
+                            .shadow(3.dp, RoundedCornerShape(14.dp))
                             .clip(RoundedCornerShape(14.dp))
-                            .background(FreshSurface)
-                            .shadow(3.dp, RoundedCornerShape(14.dp)),
+                            .background(FreshSurface),
                     ) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = tr("Αρχική"), tint = FreshInk)
                     }
@@ -2486,9 +2486,9 @@ private fun OrdersTab(
                         onClick = onBackToHome,
                         modifier = Modifier
                             .size(40.dp)
+                            .shadow(3.dp, RoundedCornerShape(14.dp))
                             .clip(RoundedCornerShape(14.dp))
-                            .background(FreshSurface)
-                            .shadow(3.dp, RoundedCornerShape(14.dp)),
+                            .background(FreshSurface),
                     ) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = tr("Αρχική"), tint = FreshInk)
                     }
@@ -2499,9 +2499,9 @@ private fun OrdersTab(
                     onClick = onRefresh,
                     modifier = Modifier
                         .size(40.dp)
+                        .shadow(3.dp, RoundedCornerShape(14.dp))
                         .clip(RoundedCornerShape(14.dp))
-                        .background(FreshSurface)
-                        .shadow(3.dp, RoundedCornerShape(14.dp)),
+                        .background(FreshSurface),
                 ) {
                     Icon(Icons.Outlined.Receipt, contentDescription = tr("Ανανέωση"), tint = FreshGreen)
                 }
@@ -3545,9 +3545,9 @@ private fun ProfileTab(
                 onClick = onBackToHome,
                 modifier = Modifier
                     .size(40.dp)
+                    .shadow(3.dp, RoundedCornerShape(14.dp))
                     .clip(RoundedCornerShape(14.dp))
-                    .background(FreshSurface)
-                    .shadow(3.dp, RoundedCornerShape(14.dp)),
+                    .background(FreshSurface),
             ) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = tr("Αρχική"), tint = FreshInk)
             }
