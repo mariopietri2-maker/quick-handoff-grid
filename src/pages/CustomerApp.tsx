@@ -1059,29 +1059,30 @@ const displayAddress = deliveryAddress
                             <Utensils className="h-8 w-8 text-[hsl(var(--c-text-muted))]" />
                           </div>
                         )}
-                        {!open && (
-                          <span className="absolute top-2 left-2 text-[10px] font-extrabold uppercase tracking-wide text-white bg-neutral-600/95 px-2 py-0.5 rounded-md shadow">
-                            Κλειστό{closedLabel ? ` · ${closedLabel}` : ''}
-                          </span>
-                        )}
-{open && (
-                          <span className="absolute bottom-2 right-2 text-[10px] font-extrabold c-ink bg-white/95 px-2 py-0.5 rounded-md shadow">
-                            {etaLow}–{etaHigh}′
-                          </span>
-                        )}
-                        <div className="absolute top-2 right-2">
+                        {/* One row that wraps, so the opening time is never covered on small phones. */}
+                        <div className="absolute top-2 inset-x-2 flex flex-wrap items-center gap-1">
+                          {!open && (
+                            <span className="text-[10px] font-extrabold uppercase tracking-wide text-white bg-neutral-600/95 px-2 py-0.5 rounded-md shadow">
+                              Κλειστό{closedLabel ? ` · ${closedLabel}` : ''}
+                            </span>
+                          )}
                           {ratings[store.id]?.count > 0 ? (
-                            <span className="inline-flex items-center gap-0.5 rounded-md bg-white/95 px-1.5 py-0.5 text-[10px] font-extrabold text-[hsl(var(--c-accent-dark))] shadow">
+                            <span className="ml-auto inline-flex items-center gap-0.5 rounded-md bg-white/95 px-1.5 py-0.5 text-[10px] font-extrabold text-[hsl(var(--c-accent-dark))] shadow">
                               <Star className="h-2.5 w-2.5 fill-[hsl(var(--c-accent))] text-[hsl(var(--c-accent))]" />
                               {ratings[store.id].avg.toFixed(1)}
                               <span className="font-bold text-[hsl(var(--c-text-muted))]">({ratings[store.id].count})</span>
                             </span>
                           ) : (
-                            <span className="inline-flex items-center rounded-md bg-white/95 px-1.5 py-0.5 text-[10px] font-extrabold text-[hsl(var(--c-accent-dark))] shadow">
+                            <span className="ml-auto inline-flex items-center rounded-md bg-white/95 px-1.5 py-0.5 text-[10px] font-extrabold text-[hsl(var(--c-accent-dark))] shadow">
                               Νέο
                             </span>
                           )}
                         </div>
+                        {open && (
+                          <span className="absolute bottom-2 right-2 text-[10px] font-extrabold c-ink bg-white/95 px-2 py-0.5 rounded-md shadow">
+                            {etaLow}–{etaHigh}′
+                          </span>
+                        )}
                         {cfg.sections.show_store_badges && store.promo_badge && (
                           <span className="absolute bottom-2 left-2 text-[10px] font-extrabold uppercase tracking-wide text-white bg-[hsl(var(--c-accent))] px-2 py-0.5 rounded-md shadow">
                             {store.promo_badge}

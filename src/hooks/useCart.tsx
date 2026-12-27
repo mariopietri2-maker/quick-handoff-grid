@@ -9,6 +9,8 @@ export interface CartModifier {
 export interface CartItem {
   menuItemId: string;
   name: string;
+  /** Dish name without the chosen options (order notes and receipts use it) */
+  baseName?: string;
   price: number;
   quantity: number;
   /** Selected modifiers (custom crepe, extras, etc.) */
@@ -25,8 +27,17 @@ interface CartContextType {
   removeItem: (menuItemId: string, lineKey?: string) => void;
   updateQuantity: (menuItemId: string, quantity: number, lineKey?: string) => void;
   clearCart: () => void;
+  /** Replaces the whole basket (order again). */
+  replaceCart: (storeId: string, storeName: string, items: CartItem[]) => void;
   total: number;
   itemCount: number;
+}
+
+/** Basket line key: the same dish with other options is another line. The group is part of it,
+ *  because "mozzarella" on the 1st pizza is not "mozzarella" on the 2nd. */
+export function cartLineKey(menuItemId: string, modifiers: { groupName: string; optionName: string }[]): string {
+  if (modifiers.length === 0) return menuItemId;
+  return `${menuItemId}::${modifiers.map((m) => `${m.groupName}:${m.optionName}`).join('|')}`;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
@@ -92,11 +103,17 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setStoreName(null);
   }, []);
 
+  const replaceCart = useCallback((newStoreId: string, newStoreName: string, newItems: CartItem[]) => {
+    setItems(newItems.map((i) => ({ ...i, lineKey: i.lineKey ?? i.menuItemId })));
+    setStoreId(newItems.length ? newStoreId : null);
+    setStoreName(newItems.length ? newStoreName : null);
+  }, []);
+
   const total = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
   const itemCount = items.reduce((sum, i) => sum + i.quantity, 0);
 
   return (
-    <CartContext.Provider value={{ items, storeId, storeName, addItem, removeItem, updateQuantity, clearCart, total, itemCount }}>
+    <CartContext.Provider value={{ items, storeId, storeName, addItem, removeItem, updateQuantity, clearCart, replaceCart, total, itemCount }}>
       {children}
     </CartContext.Provider>
   );

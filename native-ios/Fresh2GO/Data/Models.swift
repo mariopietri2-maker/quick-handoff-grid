@@ -129,7 +129,8 @@ struct CartLine: Identifiable, Hashable {
 
     var unitPrice: Double { item.price + options.reduce(0) { $0 + $1.priceDelta } }
     var total: Double { unitPrice * Double(quantity) }
-    var optionsLabel: String { options.map(\.optionName).joined(separator: ", ") }
+    /// "group: option · group: option", as in the other apps: receipts print it under the dish.
+    var optionsLabel: String { options.map { "\($0.groupName): \($0.optionName)" }.joined(separator: " · ") }
 }
 
 struct PlatformSettings: Decodable {

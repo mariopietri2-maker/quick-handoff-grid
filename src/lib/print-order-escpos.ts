@@ -244,9 +244,7 @@ export function buildOrderEscPos(
       const unit = parseMoney(item?.unit_price ?? item?.price ?? item?.unitPrice);
       const lineAmt = lineTotal(unit, qty);
       const fullName = String(item?.name ?? item?.product_name ?? item?.title ?? 'Προϊόν').trim();
-      const choices = (noteParts.itemChoices[fullName] ?? [])
-        .slice()
-        .sort((a, b) => (parseInt(a, 10) || 99) - (parseInt(b, 10) || 99));
+      const choices = noteParts.choices[idx] ?? [];
       const itemName = choices.length ? fullName.replace(/\s*\([^)]*\)\s*$/, '') : fullName;
       // Name wraps over as many lines as it needs; the price sits on the last line.
       const priceTxt = `${money(lineAmt)}€`;

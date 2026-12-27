@@ -25,6 +25,7 @@ import { isWithinIoanninaServiceArea, OUT_OF_ZONE_MESSAGE } from '@/lib/geo-defa
 import { isStoreOpenNow } from '@/lib/store-hours';
 import { mapboxDrivingKmWithCache } from '@/lib/addressCache';
 import { getWonDeal } from '@/lib/customer-games';
+import { displayGroupName, shortGroupName } from '@/components/customer/ModifierSheet';
 
 const AddressAutocomplete = lazy(() =>
   import('@/components/AddressAutocomplete').then((m) => ({ default: m.AddressAutocomplete })),
@@ -434,25 +435,14 @@ export default function CheckoutPage() {
       }
 
       // Server-side place_order: recomputes totals from authoritative menu prices.
+      // One line per dish, "name: group: option · group: option" (same as the Android app). Receipts
+      // print each choice under its dish, with the pizza it belongs to.
       const modNotes = items
         .filter((i) => i.modifiers && i.modifiers.length > 0)
-        .map((i) => {
-          const opts = i.modifiers!.map((m) => m.optionName).join(', ');
-          return `${i.name}: ${opts}`;
-        })
-        .join(' · ');
-      const mergedNotes = [doorbell.trim() ? `ΚΟΥΔΟΥΝΙ: ${doorbell.trim()}` : '', notes?.trim(), modNotes ? `Επιλογές: ${modNotes}` : '']
+        .map((i) => `${i.baseName ?? i.name}: ${i.modifiers!.map((m) => `${displayGroupName(m.groupName)}: ${m.optionName}`).join(' · ')}`);
+      const mergedNotes = [doorbell.trim() ? `ΚΟΥΔΟΥΝΙ: ${doorbell.trim()}` : '', notes?.trim(), ...modNotes]
         .filter(Boolean)
         .join('\n') || null;
-
-      // Snapshot cart lines before place_order (clearCart may run soon after)
-      const cartSnapshot = items.map((i) => ({
-        menuItemId: i.menuItemId,
-        quantity: i.quantity,
-        modifiers: i.modifiers ?? [],
-        name: i.name,
-        price: i.price,
-      }));
 
       const { data: orderId, error: orderError } = await (supabase as any).rpc('place_order', {
         p_store_id: storeId,
@@ -485,54 +475,6 @@ export default function CheckoutPage() {
         throw orderError || new Error('Αποτυχία δημιουργίας παραγγελίας');
       }
       const order = { id: orderId as string };
-
-      // Authoritative modifiers: server prices from menu_item_modifiers catalog
-      try {
-        const withMods = cartSnapshot.filter((i) => i.modifiers.length > 0);
-        if (withMods.length) {
-          const lines = withMods.map((i) => ({
-            menu_item_id: i.menuItemId,
-            modifiers: i.modifiers.map((m) => ({
-              group_name: m.groupName,
-              option_name: m.optionName,
-            })),
-          }));
-          const { error: modErr } = await (supabase as any).rpc('attach_order_modifiers', {
-            p_order_id: order.id,
-            p_lines: lines,
-          });
-          if (modErr) {
-            console.warn('attach_order_modifiers', modErr);
-            // Fallback: client insert (notes already include choices)
-            const { data: oItems } = await supabase
-              .from('order_items')
-              .select('id, menu_item_id')
-              .eq('order_id', order.id);
-            const used = new Set<string>();
-            const inserts: { order_item_id: string; group_name: string; option_name: string; price_delta: number }[] = [];
-            for (const ci of withMods) {
-              const row = (oItems ?? []).find(
-                (r) => r.menu_item_id === ci.menuItemId && !used.has(r.id),
-              );
-              if (!row) continue;
-              used.add(row.id);
-              for (const m of ci.modifiers) {
-                inserts.push({
-                  order_item_id: row.id,
-                  group_name: m.groupName,
-                  option_name: m.optionName,
-                  price_delta: m.priceDelta,
-                });
-              }
-            }
-            if (inserts.length) {
-              await (supabase as any).from('order_item_modifiers').insert(inserts);
-            }
-          }
-        }
-      } catch (e) {
-        console.warn('modifier persist', e);
-      }
 
       // Remember this delivery address for next time + shared geocode cache.
       void import('@/lib/geocode').then(({ rememberMyDeliveryAddress }) =>
@@ -625,10 +567,12 @@ export default function CheckoutPage() {
             {items.map(item => (
               <div key={item.lineKey ?? item.menuItemId} className="flex items-center justify-between gap-2 py-2 border-b border-border last:border-0">
                 <div className="flex-1 min-w-0">
-                  <p className="font-heading text-sm text-foreground truncate">{item.name}</p>
+                  <p className="font-heading text-sm text-foreground line-clamp-2">
+                    {item.modifiers?.length ? item.baseName ?? item.name : item.name}
+                  </p>
                   {item.modifiers && item.modifiers.length > 0 && (
-                    <p className="text-[11px] text-muted-foreground truncate">
-                      {item.modifiers.map((m) => m.optionName).join(', ')}
+                    <p className="text-[12px] leading-snug text-muted-foreground">
+                      {item.modifiers.map((m) => `${shortGroupName(m.groupName)}: ${m.optionName}`).join(' · ')}
                     </p>
                   )}
                   <p className="text-xs text-muted-foreground">{item.price.toFixed(2)}€ το τεμάχιο</p>

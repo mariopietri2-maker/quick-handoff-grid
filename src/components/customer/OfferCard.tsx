@@ -2,6 +2,7 @@ import { SafeImage } from '@/components/SafeImage';
 import { Bike, Plus, Star } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useCart } from '@/hooks/useCart';
+import { itemHasModifiers } from '@/components/customer/ModifierSheet';
 import { toast } from 'sonner';
 
 export interface OfferItem {
@@ -32,8 +33,14 @@ export function OfferCard({ item, variant = 'default' }: { item: OfferItem; vari
   const navigate = useNavigate();
   const { addItem, storeId: cartStoreId } = useCart();
 
-  const handleAdd = (e: React.MouseEvent) => {
+  const handleAdd = async (e: React.MouseEvent) => {
     e.stopPropagation();
+    // Offers like "2 pizzas + 1 free" need the pizzas chosen first: open the dish instead of adding it.
+    const hasChoices = await itemHasModifiers(item.id).catch(() => true);
+    if (hasChoices) {
+      navigate(`/restaurant/${item.store_id}?pick=${item.id}`);
+      return;
+    }
     if (cartStoreId && cartStoreId !== item.store_id) {
       toast('Το καλάθι εκκαθαρίστηκε — αλλαγή εστιατορίου', { duration: 2400 });
     }
@@ -79,7 +86,7 @@ export function OfferCard({ item, variant = 'default' }: { item: OfferItem; vari
           type="button"
           aria-label={`Προσθήκη ${item.name} στο καλάθι`}
           onClick={handleAdd}
-          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleAdd(e as any); }}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') void handleAdd(e as any); }}
           className="absolute top-2 right-2 h-9 w-9 rounded-xl bg-[hsl(var(--c-surface))] shadow-[0_2px_6px_-1px_hsl(0_0%_0%/0.18)] flex items-center justify-center active:scale-90 transition-transform hover:bg-[hsl(var(--c-surface-muted))]"
         >
           <Plus className="h-4 w-4 text-[hsl(var(--c-text))]" strokeWidth={2.8} />

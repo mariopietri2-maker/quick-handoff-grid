@@ -4,6 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { SafeImage } from '@/components/SafeImage';
 import { useCart } from '@/hooks/useCart';
 import { toast } from 'sonner';
+import { fetchMenuOptions } from '@/lib/menu-options';
 
 type Sug = {
   id: string;
@@ -11,6 +12,12 @@ type Sug = {
   price: number;
   image_url: string | null;
 };
+
+/** The + button adds in one tap, so a dish with a required choice (size, pizzas) can't be here. */
+async function withoutChoices(list: Sug[]): Promise<Sug[]> {
+  const needed = new Set((await fetchMenuOptions(list.map((s) => s.id), true)).map((o) => o.menu_item_id));
+  return list.filter((s) => !needed.has(s.id)).slice(0, 6);
+}
 
 type Props = {
   storeId: string;
@@ -56,12 +63,11 @@ export function OftenOrderedWith({
             .eq('is_available', true)
             .eq('is_snoozed', false)
             .not('image_url', 'is', null)
-            .limit(8);
+            .limit(24);
           if (cancelled || !popular) return;
-          setSuggestions(
+          const simple = await withoutChoices(
             popular
               .filter((p) => !cartMenuItemIds.includes(p.id))
-              .slice(0, 6)
               .map((p) => ({
                 id: p.id,
                 name: p.name,
@@ -69,6 +75,7 @@ export function OftenOrderedWith({
                 image_url: p.image_url,
               })),
           );
+          if (!cancelled) setSuggestions(simple);
           return;
         }
         const orderIds = [...new Set(oi.map((r) => r.order_id))];
@@ -100,10 +107,9 @@ export function OftenOrderedWith({
           .in('id', ranked)
           .eq('store_id', storeId);
         if (cancelled || !menu) return;
-        setSuggestions(
+        const simple = await withoutChoices(
           menu
             .filter((m) => m.is_available !== false && !m.is_snoozed)
-            .slice(0, 6)
             .map((m) => ({
               id: m.id,
               name: m.name,
@@ -111,6 +117,7 @@ export function OftenOrderedWith({
               image_url: m.image_url,
             })),
         );
+        if (!cancelled) setSuggestions(simple);
       } catch {
         /* ignore */
       }

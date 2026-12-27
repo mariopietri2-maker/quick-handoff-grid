@@ -232,7 +232,7 @@ export function ModifierSheet({
                             ? `+${Number(o.price_delta).toFixed(2)}€`
                             : Number(o.price_delta) < 0
                               ? `${Number(o.price_delta).toFixed(2)}€`
-                              : 'Δωρεάν'}
+                              : /δώρο|δωρεάν/i.test(g.name) ? 'Δωρεάν' : ''}
                         </span>
                       </button>
                     );
@@ -264,19 +264,26 @@ export function ModifierSheet({
   );
 }
 
-/** Returns true if the menu item has at least one modifier row. */
+/** Returns true if the menu item has at least one modifier row. Throws when it can't be checked:
+ *  adding the dish anyway would send it to the store without its size or choices. */
 export async function itemHasModifiers(menuItemId: string): Promise<boolean> {
-  const { count } = await (supabase as any)
+  const { count, error } = await (supabase as any)
     .from('menu_item_modifiers')
     .select('id', { count: 'exact', head: true })
     .eq('menu_item_id', menuItemId);
-  return (count ?? 0) > 0;
+  if (error || count == null) throw error ?? new Error('options unavailable');
+  return count > 0;
 }
 
 /** "Δώρο αναψυκτικό 330ml (με 30cm)" → "30cm": the option that must be picked first. */
 export function requiredOptionFor(groupName: string): string | null {
   const m = /\(με\s+([^)]+)\)\s*$/i.exec(groupName);
   return m ? m[1].trim().toLowerCase() : null;
+}
+
+/** Short form for the basket: "Επίλεξε 1η πίτσα 30cm" → "1η πίτσα 30cm". */
+export function shortGroupName(groupName: string): string {
+  return displayGroupName(groupName).replace(/^(επίλεξε|διάλεξε|πρόσθεσε)\s+/i, '');
 }
 
 /** Group title without the "(με …)" condition. */
