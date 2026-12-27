@@ -699,7 +699,7 @@ export default function RestaurantPage() {
         <div className="sticky z-[45] bg-neutral-900 text-white text-center text-[12px] sm:text-[13px] font-heading font-bold py-2.5 px-3 shadow-md"
           style={{ top: showStickyHeader ? 52 : 0 }}
         >
-          Κλειστό τώρα{closedLabel ? ` · Ανοίγει ${closedLabel}` : ''} — μπορείς να δεις το μενού
+          Κλειστό τώρα{closedLabel ? ` · ${closedLabel}` : ''} — μπορείς να δεις το μενού
         </div>
       )}
 
