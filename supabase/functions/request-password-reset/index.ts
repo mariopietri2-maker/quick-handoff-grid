@@ -1,12 +1,13 @@
 /**
  * Public password-reset request.
- * Creates a 6-digit OTP, pushes it (FCM) when possible, and best-effort emails
- * a Supabase recovery link (built-in mailer is rate-limited without SMTP).
+ * Creates a 6-digit OTP, pushes it to the account's own devices when possible, and emails it
+ * through process-email-queue (needs RESEND_API_KEY; without it, Supabase's built-in mailer is tried).
  *
  * Body: { email: string }
  * Always returns { ok: true } for existing/unknown emails (no enumeration).
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.101.1";
+import { hasNoMailbox, passwordResetEmail } from "../_shared/email.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -147,7 +148,17 @@ Deno.serve(async (req) => {
       body: `Ο κωδικός σου είναι ${otp}. Ισχύει για 15 λεπτά.`,
       data: { type: "password_reset", path: "/auth?reset=1" },
     };
+    // A store owner gets it on the devices where the store app is open to them.
+    const { data: owned } = await admin.from("stores").select("id").eq("owner_id", userId).limit(1);
     await admin.from("push_outbox").insert([
+      ...(owned?.length
+        ? [{
+          user_id: userId,
+          app: "store",
+          ...pushPayload,
+          dedupe_key: `pwreset:store:${userId}:${expiresAt}`,
+        }]
+        : []),
       {
         user_id: userId,
         app: "customer",
@@ -175,44 +186,44 @@ Deno.serve(async (req) => {
     console.warn("push enqueue failed", e);
   }
 
-  // Best-effort built-in recovery email (may hit 2/hr project limit without SMTP).
-  try {
-    await fetch(`${supabaseUrl}/auth/v1/recover`, {
-      method: "POST",
-      headers: {
-        apikey: anonKey || serviceKey,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ email }),
-    });
-  } catch (e) {
-    console.warn("recover email failed", e);
-  }
-
-  // Enqueue HTML email with action link for Resend worker if configured.
-  if (actionLink) {
+  // Without our own sender, Supabase's built-in mailer is the only try (it reaches very few addresses).
+  if (!Deno.env.get("RESEND_API_KEY")) {
     try {
-      await admin.rpc("enqueue_email", {
-        queue_name: "auth_emails",
-        payload: {
-          to: email,
-          subject: "Επαναφορά κωδικού — fresh2go",
-          html:
-            `<p>Ζητήσατε επαναφορά κωδικού.</p>` +
-            `<p>Κωδικός (OTP): <strong>${otp}</strong></p>` +
-            `<p>Ή πατήστε: <a href="${actionLink}">Επαναφορά κωδικού</a></p>` +
-            `<p>Ισχύει για 15 λεπτά. Αν δεν το ζητήσατε, αγνοήστε το.</p>`,
-          text: `OTP: ${otp}\nLink: ${actionLink}`,
-          purpose: "auth",
-          label: "password_reset",
-          message_id: crypto.randomUUID(),
-          idempotency_key: `pwreset:${userId}:${Date.now()}`,
-          queued_at: new Date().toISOString(),
+      await fetch(`${supabaseUrl}/auth/v1/recover`, {
+        method: "POST",
+        headers: {
+          apikey: anonKey || serviceKey,
+          "Content-Type": "application/json",
         },
+        body: JSON.stringify({ email }),
       });
     } catch (e) {
-      console.warn("enqueue_email failed", e);
+      console.warn("recover email failed", e);
     }
+  }
+
+  // Our own email with the code: queue it, then send right away.
+  if (!hasNoMailbox(email)) try {
+    const { error: queueError } = await admin.rpc("enqueue_email", {
+      queue_name: "auth_emails",
+      payload: {
+        to: email,
+        ...passwordResetEmail(otp, actionLink),
+        purpose: "auth",
+        label: "password_reset",
+        message_id: crypto.randomUUID(),
+        idempotency_key: `pwreset:${userId}:${Date.now()}`,
+        queued_at: new Date().toISOString(),
+      },
+    });
+    if (queueError) throw new Error(queueError.message);
+    await fetch(`${supabaseUrl}/functions/v1/process-email-queue`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${serviceKey}`, "Content-Type": "application/json" },
+      body: "{}",
+    });
+  } catch (e) {
+    console.warn("email failed", e);
   }
 
   return json({ ...okPayload, needs_otp: true });

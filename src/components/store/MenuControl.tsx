@@ -9,18 +9,12 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { useMenuItems } from '@/hooks/useMenuItems';
-import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+import { ALLERGENS } from '@/lib/allergens';
+import { shrinkPhoto } from '@/lib/shrink-photo';
 import ItemModifiersEditor from './ItemModifiersEditor';
-
-/** EU's 14 allergens (keys match the customer apps). */
-const ALLERGENS: [string, string][] = [
-  ['gluten', 'Γλουτένη'], ['dairy', 'Γαλακτοκομικά'], ['eggs', 'Αυγά'], ['nuts', 'Ξηροί καρποί'],
-  ['peanuts', 'Φιστίκια'], ['soy', 'Σόγια'], ['fish', 'Ψάρι'], ['shellfish', 'Οστρακοειδή'],
-  ['molluscs', 'Μαλάκια'], ['sesame', 'Σουσάμι'], ['mustard', 'Μουστάρδα'], ['celery', 'Σέλινο'],
-  ['sulphites', 'Θειώδη'], ['lupin', 'Λούπινο'],
-];
+import { AllergenReview } from './AllergenReview';
 
 function isOfferItem(item: { name?: string | null; category?: string | null; description?: string | null }) {
   const blob = `${item.name ?? ''} ${item.category ?? ''} ${item.description ?? ''}`.toLowerCase();
@@ -32,21 +26,10 @@ interface MenuControlProps {
 }
 
 const ACCEPT = 'image/png,image/jpeg,image/webp';
-const MAX_BYTES = 4 * 1024 * 1024;
-
-function extFromFile(file: File): string {
-  const fromName = file.name.split('.').pop()?.toLowerCase();
-  if (fromName && ['png', 'jpg', 'jpeg', 'webp'].includes(fromName)) {
-    return fromName === 'jpeg' ? 'jpg' : fromName;
-  }
-  if (file.type === 'image/png') return 'png';
-  if (file.type === 'image/webp') return 'webp';
-  return 'jpg';
-}
+const MAX_BYTES = 25 * 1024 * 1024; // before shrinking
 
 export function MenuControl({ storeId }: MenuControlProps) {
-  const { items, loading, toggleAvailable, toggleSnooze, bulkSetSnooze, bulkSetAvailable, addItem, updateItem, updateItemImage } = useMenuItems(storeId);
-  const { isAdmin } = useAuth();
+  const { items, loading, toggleAvailable, toggleSnooze, bulkSetSnooze, bulkSetAvailable, addItem, updateItem, updateItemImage, patchLocal } = useMenuItems(storeId);
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState<string>('Όλα');
   const [addOpen, setAddOpen] = useState(false);
@@ -56,10 +39,12 @@ export function MenuControl({ storeId }: MenuControlProps) {
   const [imageBusyId, setImageBusyId] = useState<string | null>(null);
   const [edit, setEdit] = useState<null | {
     id: string; name: string; price: string; category: string; description: string;
-    allergens: string[]; is_vegan: boolean; is_vegetarian: boolean; is_gluten_free: boolean; spicy_level: number;
+    allergens: string[]; allergensTouched: boolean; is_vegan: boolean; is_vegetarian: boolean; is_gluten_free: boolean; spicy_level: number;
   }>(null);
   const [editBusy, setEditBusy] = useState(false);
   const fileRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  // The confirmation date arrives with a database change: until then keep the old behaviour.
+  const allergensReady = items.length > 0 && 'allergens_confirmed_at' in items[0];
 
   const uploadItemImage = async (itemId: string, file: File) => {
     if (!ACCEPT.split(',').includes(file.type)) {
@@ -67,15 +52,22 @@ export function MenuControl({ storeId }: MenuControlProps) {
       return;
     }
     if (file.size > MAX_BYTES) {
-      toast.error('Μέγιστο μέγεθος 4 MB');
+      toast.error('Η φωτογραφία είναι πολύ μεγάλη (πάνω από 25 MB)');
       return;
     }
     setImageBusyId(itemId);
-    const ext = extFromFile(file);
-    const path = `${storeId}/${itemId}-${Date.now()}.${ext}`;
+    let photo: Blob;
+    try {
+      photo = await shrinkPhoto(file);
+    } catch {
+      setImageBusyId(null);
+      toast.error('Δεν μπόρεσα να ανοίξω αυτή τη φωτογραφία. Δοκίμασε άλλη.');
+      return;
+    }
+    const path = `${storeId}/${itemId}-${Date.now()}.jpg`; // a new name each time, so phones never show the old one
     const { error: upErr } = await supabase.storage
       .from('item-images')
-      .upload(path, file, { cacheControl: '3600', upsert: false, contentType: file.type });
+      .upload(path, photo, { cacheControl: '31536000', upsert: false, contentType: 'image/jpeg' });
     if (upErr) {
       setImageBusyId(null);
       toast.error('Αποτυχία upload: ' + upErr.message);
@@ -178,6 +170,7 @@ export function MenuControl({ storeId }: MenuControlProps) {
           Ο πελάτης επιλέγει υλικά όταν το βάζει στο καλάθι.
         </p>
       </div>
+      {allergensReady && <AllergenReview items={items.filter((i) => i.is_available !== false)} onSaved={patchLocal} />}
       <div className="flex flex-wrap gap-2">
         <div className="relative flex-1 min-w-[160px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -429,6 +422,7 @@ export function MenuControl({ storeId }: MenuControlProps) {
                           category: item.category ?? '',
                           description: item.description ?? '',
                           allergens: ((item as any).allergens ?? []) as string[],
+                          allergensTouched: false,
                           is_vegan: !!(item as any).is_vegan,
                           is_vegetarian: !!(item as any).is_vegetarian,
                           is_gluten_free: !!(item as any).is_gluten_free,
@@ -501,7 +495,7 @@ export function MenuControl({ storeId }: MenuControlProps) {
                       <button
                         key={key}
                         type="button"
-                        onClick={() => setEdit({ ...edit, allergens: on ? edit.allergens.filter((a) => a !== key) : [...edit.allergens, key] })}
+                        onClick={() => setEdit({ ...edit, allergensTouched: true, allergens: on ? edit.allergens.filter((a) => a !== key) : [...edit.allergens, key] })}
                         className={`rounded-full px-2.5 py-1 text-[12px] font-heading font-semibold border ${
                           on ? 'bg-amber-500 text-white border-amber-500' : 'bg-muted/50 border-border'
                         }`}
@@ -510,6 +504,17 @@ export function MenuControl({ storeId }: MenuControlProps) {
                       </button>
                     );
                   })}
+                  {allergensReady && (
+                    <button
+                      type="button"
+                      onClick={() => setEdit({ ...edit, allergensTouched: true, allergens: [] })}
+                      className={`rounded-full px-2.5 py-1 text-[12px] font-heading font-semibold border ${
+                        edit.allergensTouched && edit.allergens.length === 0 ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-muted/50 border-border'
+                      }`}
+                    >
+                      Κανένα
+                    </button>
+                  )}
                 </div>
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -546,7 +551,10 @@ export function MenuControl({ storeId }: MenuControlProps) {
                     price: parseFloat(edit.price),
                     category: edit.category.trim() || 'Χωρίς Κατηγορία',
                     description: edit.description.trim() || null,
-                    allergens: edit.allergens,
+                    // Untouched allergens stay as they are: an empty list must mean "none", not "not filled in".
+                    ...(edit.allergensTouched
+                      ? { allergens: edit.allergens, ...(allergensReady ? { allergens_confirmed_at: new Date().toISOString() } : {}) }
+                      : {}),
                     is_vegan: edit.is_vegan,
                     is_vegetarian: edit.is_vegetarian || edit.is_vegan,
                     is_gluten_free: edit.is_gluten_free,

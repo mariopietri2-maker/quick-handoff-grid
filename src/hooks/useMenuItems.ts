@@ -124,6 +124,7 @@ export function useMenuItems(storeId: string | null) {
       category?: string;
       description?: string | null;
       allergens?: string[] | null;
+      allergens_confirmed_at?: string | null;
       is_vegan?: boolean;
       is_vegetarian?: boolean;
       is_gluten_free?: boolean;
@@ -153,6 +154,11 @@ export function useMenuItems(storeId: string | null) {
     return true;
   };
 
+  /** Shows values already saved elsewhere (allergen review) without loading the menu again. */
+  const patchLocal = (ids: string[], patch: Partial<MenuItemRow>) => {
+    setItems((prev) => prev.map((i) => (ids.includes(i.id) ? { ...i, ...patch } : i)));
+  };
+
   return {
     items,
     loading,
@@ -163,6 +169,7 @@ export function useMenuItems(storeId: string | null) {
     addItem,
     updateItem,
     updateItemImage,
+    patchLocal,
     refetch: fetchItems,
   };
 }

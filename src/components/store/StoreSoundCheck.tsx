@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { BellRing, Volume2, VolumeX } from 'lucide-react';
+import { BellRing, Loader2, Volume2, VolumeX } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { playOrderSound, unlockAudio, startStoreKeepAlive } from '@/lib/notifications';
 import { loadStoreSoundPrefs } from '@/lib/store-sound-prefs';
+import { sendTestStorePush, storePushIsOn } from '@/lib/web-push';
 
 /**
  * Browsers block sound until someone taps the page (after every reload).
@@ -23,6 +25,8 @@ export function StoreSoundCheck({
   onEnableNotifications: () => Promise<void> | void;
 }) {
   const [tapped, setTapped] = useState(hasTapped);
+  const [testing, setTesting] = useState(false);
+  const [canTestPush, setCanTestPush] = useState(false);
   const chimeOn = loadStoreSoundPrefs().orderChimeEnabled;
 
   useEffect(() => {
@@ -36,10 +40,34 @@ export function StoreSoundCheck({
     };
   }, [tapped]);
 
+  useEffect(() => {
+    if (!notificationsOn) return;
+    let alive = true;
+    storePushIsOn().then((on) => alive && setCanTestPush(on)).catch(() => undefined);
+    return () => { alive = false; };
+  }, [notificationsOn]);
+
   const testSound = () => {
     unlockAudio();
     startStoreKeepAlive();
     playOrderSound(loadStoreSoundPrefs().orderVolume);
+  };
+
+  // Proof that alerts arrive with the page closed: the server sends a real one to this owner's devices.
+  const testNotification = async () => {
+    setTesting(true);
+    try {
+      if ((await sendTestStorePush()) === 'no_device') {
+        await onEnableNotifications();
+        toast.info('Ενεργοποιήθηκαν οι ειδοποιήσεις. Πάτα ξανά «Δοκιμή ειδοποίησης».');
+      } else {
+        toast.success('Κλείδωσε την οθόνη: η δοκιμαστική ειδοποίηση έρχεται σε λίγα δευτερόλεπτα.');
+      }
+    } catch {
+      toast.error('Η δοκιμή δεν στάλθηκε. Δοκίμασε ξανά σε ένα λεπτό.');
+    } finally {
+      setTesting(false);
+    }
   };
 
   const enableAll = async () => {
@@ -73,7 +101,7 @@ export function StoreSoundCheck({
   }
 
   return (
-    <div className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2">
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2">
       <span className="flex items-center gap-2 text-sm font-heading">
         {chimeOn ? (
           <Volume2 className="h-4 w-4 text-emerald-600" />
@@ -82,9 +110,17 @@ export function StoreSoundCheck({
         )}
         {chimeOn ? 'Ήχος & ειδοποιήσεις ενεργά' : 'Ο ήχος παραγγελιών είναι κλειστός (Ρυθμίσεις)'}
       </span>
-      <Button size="sm" variant="outline" className="h-8 font-heading" onClick={testSound}>
-        Δοκιμή ήχου
-      </Button>
+      <span className="flex items-center gap-2">
+        <Button size="sm" variant="outline" className="h-8 font-heading" onClick={testSound}>
+          Δοκιμή ήχου
+        </Button>
+        {canTestPush && (
+          <Button size="sm" variant="outline" className="h-8 font-heading" onClick={() => void testNotification()} disabled={testing}>
+            {testing && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}
+            Δοκιμή ειδοποίησης
+          </Button>
+        )}
+      </span>
     </div>
   );
 }

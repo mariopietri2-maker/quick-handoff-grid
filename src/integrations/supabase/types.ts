@@ -2586,6 +2586,7 @@ export type Database = {
       menu_items: {
         Row: {
           allergens: string[] | null
+          allergens_confirmed_at: string | null
           base_price: number | null
           calories: number | null
           category: string | null
@@ -2610,6 +2611,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           allergens?: string[] | null
+          allergens_confirmed_at?: string | null
           base_price?: number | null
           calories?: number | null
           category?: string | null
@@ -2633,6 +2635,7 @@ export type Database = {
         }
         Update: {
           allergens?: string[] | null
+          allergens_confirmed_at?: string | null
           base_price?: number | null
           calories?: number | null
           category?: string | null
