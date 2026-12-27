@@ -55,6 +55,7 @@ export function isCustomerPath(path: string): boolean {
     path.startsWith('/checkout') ||
     path.startsWith('/orders') ||
     path.startsWith('/profile') ||
+    path.startsWith('/welcome') ||
     path.startsWith('/auth') ||
     path.startsWith('/legal') ||
     path.startsWith('/presentation') ||

@@ -25,6 +25,7 @@ import { isWithinIoanninaServiceArea, OUT_OF_ZONE_MESSAGE } from '@/lib/geo-defa
 import { isStoreOpenNow } from '@/lib/store-hours';
 import { mapboxDrivingKmWithCache } from '@/lib/addressCache';
 import { getWonDeal } from '@/lib/customer-games';
+import { flyerCode, forgetFlyerCode, hasUsedCode } from '@/lib/flyer-code';
 import { displayGroupName, shortGroupName } from '@/components/customer/ModifierSheet';
 
 const AddressAutocomplete = lazy(() =>
@@ -46,7 +47,7 @@ export default function CheckoutPage() {
   const navigate = useNavigate();
   const { items, storeId, storeName, total, updateQuantity, clearCart } = useCart();
   const cfg = useCustomerAppConfig();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const { token: mapboxToken } = useMapboxToken();
   const [address, setAddress] = useState('');
   const [deliveryCoords, setDeliveryCoords] = useState<{ lat: number; lon: number } | null>(null);
@@ -312,6 +313,27 @@ export default function CheckoutPage() {
 
   const handleApplyPromo = () => applyPromoCode(promoCode);
 
+  // The code from a store flyer goes in by itself, but only if this customer can
+  // still use it: the server refuses an order with a code used before.
+  const flyerTried = useRef(false);
+  useEffect(() => {
+    const code = flyerCode();
+    if (!code || authLoading || total <= 0 || appliedPromo || flyerTried.current || getWonDeal()?.code) return;
+    flyerTried.current = true;
+    (async () => {
+      if (user) {
+        const { data, error } = await supabase
+          .from('orders')
+          .select('promo_code, status')
+          .eq('customer_id', user.id)
+          .not('promo_code', 'is', null);
+        if (error) { setPromoCode(code); return; }
+        if (hasUsedCode(code, data ?? [])) { forgetFlyerCode(); return; }
+      }
+      void applyPromoCode(code);
+    })();
+  }, [user, authLoading, total, appliedPromo, applyPromoCode]);
+
   // Load roulette prize into its own slot so loyalty coupons are not overwritten
   useEffect(() => {
     if (total <= 0 || roulettePromo) return;
@@ -340,13 +362,24 @@ export default function CheckoutPage() {
   }, [total, storeId, roulettePromo]);
 
   const removePromo = () => {
+    forgetFlyerCode();
     setAppliedPromo(null);
     setPromoCode('');
   };
 
+  // One order per tap. The lock is always released: a failed try (no address yet,
+  // out of area, below the minimum) must not leave the button dead.
   const handlePlaceOrder = async () => {
     if (submittingRef.current) return;
     submittingRef.current = true;
+    try {
+      await placeOrder();
+    } finally {
+      submittingRef.current = false;
+    }
+  };
+
+  const placeOrder = async () => {
     if (!user) {
       toast.error('Παρακαλώ συνδεθείτε για να κάνετε παραγγελία');
       navigate('/auth?next=/checkout');
@@ -369,7 +402,7 @@ export default function CheckoutPage() {
     try {
       const { data: storeRow } = await supabase
         .from('stores')
-        .select('opening_hours, holiday_dates, is_active, status_override')
+        .select('opening_hours, holiday_dates, is_active, status_override, min_order_amount')
         .eq('id', storeId)
         .maybeSingle();
       const storeMin = Number((storeRow as any)?.min_order_amount ?? 5);
@@ -416,7 +449,7 @@ export default function CheckoutPage() {
           const meters = 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
           if (meters < 30) {
             toast.error('Η διεύθυνση παράδοσης ταυτίζεται με το κατάστημα. Διάλεξε διαφορετική.');
-            submittingRef.current = false; setSubmitting(false);
+            setSubmitting(false);
             return;
           }
           // No hard km limit — city-wide soft launch.
@@ -475,6 +508,7 @@ export default function CheckoutPage() {
         throw orderError || new Error('Αποτυχία δημιουργίας παραγγελίας');
       }
       const order = { id: orderId as string };
+      if (appliedPromo) forgetFlyerCode();
 
       // Remember this delivery address for next time + shared geocode cache.
       void import('@/lib/geocode').then(({ rememberMyDeliveryAddress }) =>
