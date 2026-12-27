@@ -841,6 +841,12 @@ export default function RestaurantPage() {
               <button type="button" onClick={() => navigate('/profile')} className="font-bold underline">Υποστήριξη</button>{' '}
               πριν παραγγείλεις.
             </p>
+            {(store.legal_name || store.afm) && (
+              <p className="mt-3 text-[12px] c-muted leading-relaxed">
+                <strong className="c-ink">Στοιχεία καταστήματος:</strong>{' '}
+                {[store.legal_name, store.afm && `ΑΦΜ ${store.afm}`, store.address].filter(Boolean).join(' · ')}
+              </p>
+            )}
           </div>
         )}
         </div>

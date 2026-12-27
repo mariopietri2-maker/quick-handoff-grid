@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import { Moon, X, Search, Plus, CheckSquare, Square, Image as ImageIcon, Trash2, Loader2, Pencil } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
@@ -29,7 +29,10 @@ const ACCEPT = 'image/png,image/jpeg,image/webp';
 const MAX_BYTES = 25 * 1024 * 1024; // before shrinking
 
 export function MenuControl({ storeId }: MenuControlProps) {
-  const { items, loading, toggleAvailable, toggleSnooze, bulkSetSnooze, bulkSetAvailable, addItem, updateItem, updateItemImage, patchLocal } = useMenuItems(storeId);
+  const { items: allItems, loading, toggleAvailable, toggleSnooze, bulkSetSnooze, bulkSetAvailable, addItem, updateItem, updateItemImage, patchLocal, removePending, refetch } = useMenuItems(storeId);
+  const statusOf = (i: unknown) => (i as { approval_status?: string }).approval_status ?? 'approved';
+  const items = allItems.filter((i) => statusOf(i) === 'approved');
+  const waiting = allItems.filter((i) => statusOf(i) !== 'approved');
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState<string>('Όλα');
   const [addOpen, setAddOpen] = useState(false);
@@ -42,49 +45,64 @@ export function MenuControl({ storeId }: MenuControlProps) {
     allergens: string[]; allergensTouched: boolean; is_vegan: boolean; is_vegetarian: boolean; is_gluten_free: boolean; spicy_level: number;
   }>(null);
   const [editBusy, setEditBusy] = useState(false);
-  const fileRefs = useRef<Record<string, HTMLInputElement | null>>({});
   // The confirmation date arrives with a database change: until then keep the old behaviour.
   const allergensReady = items.length > 0 && 'allergens_confirmed_at' in items[0];
 
-  const uploadItemImage = async (itemId: string, file: File) => {
+  const [newPhoto, setNewPhoto] = useState<{ url: string; preview: string } | null>(null);
+  const [adding, setAdding] = useState(false);
+
+  /** Shrinks and stores a photo in this store's own folder; returns its address. */
+  const storePhoto = async (name: string, file: File): Promise<string | null> => {
     if (!ACCEPT.split(',').includes(file.type)) {
       toast.error('Επιτρέπονται μόνο PNG / JPEG / WebP');
-      return;
+      return null;
     }
     if (file.size > MAX_BYTES) {
       toast.error('Η φωτογραφία είναι πολύ μεγάλη (πάνω από 25 MB)');
-      return;
+      return null;
     }
-    setImageBusyId(itemId);
+    setImageBusyId(name);
     let photo: Blob;
     try {
       photo = await shrinkPhoto(file);
     } catch {
       setImageBusyId(null);
       toast.error('Δεν μπόρεσα να ανοίξω αυτή τη φωτογραφία. Δοκίμασε άλλη.');
-      return;
+      return null;
     }
-    const path = `${storeId}/${itemId}-${Date.now()}.jpg`; // a new name each time, so phones never show the old one
+    const path = `${storeId}/${name}-${Date.now()}.jpg`; // a new name each time, so phones never show the old one
     const { error: upErr } = await supabase.storage
       .from('item-images')
       .upload(path, photo, { cacheControl: '31536000', upsert: false, contentType: 'image/jpeg' });
-    if (upErr) {
-      setImageBusyId(null);
-      toast.error('Αποτυχία upload: ' + upErr.message);
-      return;
-    }
-    const { data: pub } = supabase.storage.from('item-images').getPublicUrl(path);
-    const ok = await updateItemImage(itemId, pub.publicUrl);
     setImageBusyId(null);
-    if (ok) toast.success('Η φωτογραφία προϊόντος αποθηκεύτηκε');
+    if (upErr) {
+      toast.error('Η φωτογραφία δεν ανέβηκε: ' + upErr.message);
+      return null;
+    }
+    return supabase.storage.from('item-images').getPublicUrl(path).data.publicUrl;
   };
 
-  const clearItemImage = async (itemId: string) => {
-    setImageBusyId(itemId);
-    const ok = await updateItemImage(itemId, null);
-    setImageBusyId(null);
-    if (ok) toast.success('Η φωτογραφία αφαιρέθηκε');
+  const uploadItemImage = async (itemId: string, file: File) => {
+    const url = await storePhoto(itemId, file);
+    if (url && (await updateItemImage(itemId, url))) {
+      toast.success('Η φωτογραφία αποθηκεύτηκε');
+      void refetch();
+    }
   };
+
+  const openEdit = (item: (typeof allItems)[number]) => setEdit({
+      id: item.id,
+      name: item.name ?? '',
+      price: String(item.price ?? ''),
+      category: item.category ?? '',
+      description: item.description ?? '',
+      allergens: ((item as any).allergens ?? []) as string[],
+      allergensTouched: false,
+      is_vegan: !!(item as any).is_vegan,
+      is_vegetarian: !!(item as any).is_vegetarian,
+      is_gluten_free: !!(item as any).is_gluten_free,
+      spicy_level: Number((item as any).spicy_level ?? 0),
+    });
 
   const toggleSelected = (id: string) => {
     setSelectedIds(prev => {
@@ -110,12 +128,17 @@ export function MenuControl({ storeId }: MenuControlProps) {
 
   const handleAdd = async () => {
     if (!newItem.name || !newItem.price || !newItem.category) return;
-    await addItem({
-      name: newItem.name,
+    setAdding(true);
+    const ok = await addItem({
+      name: newItem.name.trim(),
       price: parseFloat(newItem.price),
-      category: newItem.category,
-      description: newItem.description || undefined,
+      category: newItem.category.trim(),
+      description: newItem.description.trim() || undefined,
+      ...(newPhoto ? { image_url: newPhoto.url } : {}),
     });
+    setAdding(false);
+    if (!ok) return;
+    setNewPhoto(null);
     setNewItem({ name: '', price: '', category: '', description: '' });
     setAddOpen(false);
   };
@@ -208,13 +231,13 @@ export function MenuControl({ storeId }: MenuControlProps) {
         <Dialog open={addOpen} onOpenChange={setAddOpen}>
           <DialogTrigger asChild>
             <Button className="gradient-primary text-primary-foreground shadow-primary flex-shrink-0">
-              <Plus className="h-4 w-4 sm:mr-1" />
-              <span className="hidden sm:inline">Προσθήκη</span>
+              <Plus className="h-4 w-4 mr-1" />
+              Νέο πιάτο
             </Button>
           </DialogTrigger>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle className="font-heading">Προσθήκη Προϊόντος</DialogTitle>
+              <DialogTitle className="font-heading">Νέο πιάτο</DialogTitle>
             </DialogHeader>
             <div className="space-y-3">
               <div>
@@ -247,17 +270,76 @@ export function MenuControl({ storeId }: MenuControlProps) {
                 <Label className="font-heading">Περιγραφή (προαιρετικό)</Label>
                 <Input value={newItem.description} onChange={e => setNewItem(p => ({ ...p, description: e.target.value }))} placeholder="Σύντομη περιγραφή" maxLength={200} />
               </div>
-              <p className="text-[11px] text-muted-foreground rounded-lg bg-muted/60 px-2.5 py-2">
-                Μετά την προσθήκη, πάτα <strong>Υλικά</strong> στο προϊόν για custom επιλογές
-                (κρέπα με υλικά, μεγέθη, extras).
+              <label className="flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border border-dashed border-border p-2">
+                {newPhoto ? (
+                  <img src={newPhoto.preview} alt="" className="h-14 w-14 rounded-md object-cover" />
+                ) : (
+                  <span className="flex h-14 w-14 items-center justify-center rounded-md bg-muted">
+                    {imageBusyId === 'new' ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImageIcon className="h-5 w-5 text-muted-foreground" />}
+                  </span>
+                )}
+                <span className="font-heading text-sm font-semibold">{newPhoto ? 'Άλλαξε φωτογραφία' : 'Πρόσθεσε φωτογραφία'}</span>
+                <input
+                  type="file"
+                  accept={ACCEPT}
+                  className="sr-only"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!file) return;
+                    const url = await storePhoto('new', file);
+                    if (url) setNewPhoto({ url, preview: URL.createObjectURL(file) });
+                  }}
+                />
+              </label>
+              <p className="text-[12px] text-muted-foreground rounded-lg bg-muted/60 px-2.5 py-2">
+                Το πιάτο εμφανίζεται στους πελάτες αφού το εγκρίνει το Fresh2GO. Για μεγέθη ή υλικά πάτα <strong>Υλικά</strong> μετά την προσθήκη.
               </p>
-              <Button onClick={handleAdd} className="w-full gradient-primary text-primary-foreground font-heading" disabled={!newItem.name || !newItem.price || !newItem.category}>
-                Προσθήκη
+              <Button onClick={handleAdd} className="w-full gradient-primary text-primary-foreground font-heading" disabled={adding || !!imageBusyId || !newItem.name.trim() || !newItem.price || !newItem.category.trim()}>
+                Αποστολή για έγκριση
               </Button>
             </div>
           </DialogContent>
         </Dialog>
       </div>
+
+      {waiting.length > 0 && (
+        <section className="space-y-2">
+          <h3 className="font-heading text-sm font-semibold">Νέα πιάτα που δεν φαίνονται ακόμα στους πελάτες</h3>
+          {waiting.map((item) => {
+            const rejected = statusOf(item) === 'rejected';
+            const note = (item as { approval_note?: string | null }).approval_note;
+            return (
+              <Card key={item.id} className={rejected ? 'border-destructive/50' : 'border-amber-400/60'}>
+                <CardContent className="flex flex-wrap items-center gap-3 p-3">
+                  <label className="relative flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-md bg-muted" title="Φωτογραφία">
+                    {imageBusyId === item.id ? <Loader2 className="h-5 w-5 animate-spin" /> : item.image_url ? (
+                      <img src={item.image_url} alt="" className="h-full w-full object-cover" />
+                    ) : <ImageIcon className="h-5 w-5 text-muted-foreground" />}
+                    <input type="file" accept={ACCEPT} className="sr-only" aria-label={`Φωτογραφία για ${item.name}`}
+                      onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void uploadItemImage(item.id, file); }} />
+                  </label>
+                  <div className="min-w-0 flex-1 basis-40">
+                    <p className="font-heading font-semibold">{item.name}</p>
+                    <p className="text-sm text-muted-foreground">€{Number(item.price).toFixed(2)} · {item.category}</p>
+                    <p className={`text-xs font-semibold ${rejected ? 'text-destructive' : 'text-amber-700'}`}>
+                      {rejected ? `Δεν εγκρίθηκε${note ? `: ${note}` : ''}. Διόρθωσέ το και θα σταλεί ξανά.` : 'Περιμένει έγκριση από το Fresh2GO'}
+                    </p>
+                  </div>
+                  <div className="ml-auto flex items-center gap-2">
+                    <ItemModifiersEditor menuItemId={item.id} itemName={item.name} />
+                    <button type="button" aria-label={`Επεξεργασία ${item.name}`} onClick={() => openEdit(item)}
+                      className="flex h-11 w-11 items-center justify-center rounded-lg bg-muted"><Pencil className="h-4 w-4" /></button>
+                    <button type="button" aria-label={`Διαγραφή ${item.name}`}
+                      onClick={() => { if (window.confirm(`Να διαγραφεί το «${item.name}»;`)) void removePending(item.id); }}
+                      className="flex h-11 w-11 items-center justify-center rounded-lg bg-muted hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </section>
+      )}
 
       {allCategories.length > 0 && (
         <div className="sticky top-0 z-20 -mx-1 px-1 py-2 bg-background/95 backdrop-blur">
@@ -372,62 +454,9 @@ export function MenuControl({ storeId }: MenuControlProps) {
                         </button>
                       )}
                       <ItemModifiersEditor menuItemId={item.id} itemName={item.name} />
-                      <>
-                          <input
-                            ref={(el) => {
-                              fileRefs.current[`${item.id}:image`] = el;
-                            }}
-                            type="file"
-                            accept={ACCEPT}
-                            className="hidden"
-                            onChange={(e) => {
-                              const file = e.target.files?.[0];
-                              e.target.value = '';
-                              if (file) void uploadItemImage(item.id, file);
-                            }}
-                          />
-                          <button
-                            onClick={() => fileRefs.current[`${item.id}:image`]?.click()}
-                            className={`h-9 w-9 rounded-lg flex items-center justify-center transition-colors ${
-                              item.image_url
-                                ? 'bg-primary/10 text-primary'
-                                : 'bg-muted text-muted-foreground hover:text-primary'
-                            }`}
-                            title={item.image_url ? 'Αλλαγή φωτογραφίας προϊόντος' : 'Προσθήκη φωτογραφίας προϊόντος'}
-                            aria-label="Φωτογραφία προϊόντος"
-                          >
-                            {imageBusyId === item.id ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <ImageIcon className="h-4 w-4" />
-                            )}
-                          </button>
-                          {item.image_url && (
-                            <button
-                              onClick={() => void clearItemImage(item.id)}
-                              className="h-9 w-9 rounded-lg flex items-center justify-center bg-muted text-muted-foreground hover:text-destructive transition-colors"
-                              title="Αφαίρεση φωτογραφίας"
-                              aria-label="Αφαίρεση φωτογραφίας"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          )}
-                      </>
                       <button
                         type="button"
-                        onClick={() => setEdit({
-                          id: item.id,
-                          name: item.name ?? '',
-                          price: String(item.price ?? ''),
-                          category: item.category ?? '',
-                          description: item.description ?? '',
-                          allergens: ((item as any).allergens ?? []) as string[],
-                          allergensTouched: false,
-                          is_vegan: !!(item as any).is_vegan,
-                          is_vegetarian: !!(item as any).is_vegetarian,
-                          is_gluten_free: !!(item as any).is_gluten_free,
-                          spicy_level: Number((item as any).spicy_level ?? 0),
-                        })}
+                        onClick={() => openEdit(item)}
                         className="h-9 w-9 rounded-lg flex items-center justify-center bg-muted text-muted-foreground hover:text-primary"
                         title="Επεξεργασία"
                       >
@@ -561,7 +590,7 @@ export function MenuControl({ storeId }: MenuControlProps) {
                     spicy_level: edit.spicy_level,
                   });
                   setEditBusy(false);
-                  if (ok) setEdit(null);
+                  if (ok) { setEdit(null); void refetch(); }
                 }}
               >
                 Αποθήκευση

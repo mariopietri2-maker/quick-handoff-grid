@@ -4201,6 +4201,8 @@ internal fun StoreInfoSheet(
                     Text(if (count > 0) tr("%.1f / 5 από %d αξιολογήσεις").format(avg, count) else tr("Δεν υπάρχουν αξιολογήσεις ακόμα"), fontWeight = FontWeight.SemiBold)
                 } else {
                     InfoLine(tr("Διεύθυνση"), store.address ?: "—")
+                    store.legal_name?.takeIf { it.isNotBlank() }?.let { InfoLine(tr("Επωνυμία"), it) }
+                    store.afm?.takeIf { it.isNotBlank() }?.let { InfoLine(tr("ΑΦΜ"), it) }
                     InfoLine(tr("Ελάχιστη παραγγελία"), "€%.0f".format(min))
                     InfoLine("Παράδοση", if (store.covers_delivery_fee == true) "Δωρεάν παράδοση" else storeFulfilmentLabel(store))
                     InfoLine(tr("Κατάσταση"), if (isStoreOpenNow(store)) tr("Ανοιχτό") else storeClosedLabel(store))

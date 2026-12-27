@@ -56,6 +56,7 @@ const CATEGORIES: Category[] = [
     id: 'system', label: 'Σύστημα & Συμμόρφωση', accent: '#7c3aed', iconBg: 'bg-violet-500/10', iconFg: 'text-violet-600',
     items: [
       { id: 'aade_compliance', label: 'ΑΑΔΕ / myDATA', desc: 'Φορολογική συμμόρφωση & αναφορές.', icon: FileCheck, accent: '#7c3aed' },
+      { id: 'timologio', label: 'e-timologio', desc: 'Τι να γράψεις στο δωρεάν e-timologio της ΑΑΔΕ για κάθε κατάστημα.', icon: ReceiptText, accent: '#7c3aed' },
       { id: 'epsilon_invoicing', label: 'Epsilon Τιμολόγηση', desc: 'Έκδοση παραστατικών μέσω Epsilon Digital + myDATA.', icon: ReceiptText, accent: '#7c3aed' },
       { id: 'system_health', label: 'Κατάσταση συστήματος', desc: 'Υγεία υπηρεσιών & εξαρτήσεων.', icon: Activity, accent: '#7c3aed' },
       { id: 'loyalty', label: 'Πόντοι / Loyalty', desc: '1 πόντος ανά €1 · 100 πόντοι = κωδικός €3.', icon: Gift, accent: '#ea580c' },

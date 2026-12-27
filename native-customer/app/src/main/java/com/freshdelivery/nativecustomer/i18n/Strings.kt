@@ -376,6 +376,8 @@ private val EN: Map<String, String> by lazy {
         "%.1f / 5 από %d αξιολογήσεις" to "%.1f / 5 from %d reviews",
         "Δεν υπάρχουν αξιολογήσεις ακόμα" to "No reviews yet",
         "Διεύθυνση" to "Address",
+        "Επωνυμία" to "Legal name",
+        "ΑΦΜ" to "Tax number (ΑΦΜ)",
         "Ελάχιστη παραγγελία" to "Minimum order",
         "Κατάσταση" to "Status",
         "Κλειστό · %s" to "Closed · %s",

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { supabase } from '@/integrations/supabase/client';
+import { fetchStoreTerms, withTerms } from '@/lib/store-terms';
 import { toast } from 'sonner';
 import { Loader2, Save, Layers } from 'lucide-react';
 
@@ -24,11 +25,11 @@ export default function StoreBillingSettings() {
   const [savingId, setSavingId] = useState<string | null>(null);
 
   useEffect(() => {
-    supabase
-      .from('stores')
-      .select('id, name, ext_billing_mode, ext_commission_pct, ext_flat_fee, ext_margin_pct' as any)
-      .order('name')
-      .then(({ data }) => {
+    void Promise.all([
+      supabase.from('stores').select('id, name, ext_billing_mode' as any).order('name'),
+      fetchStoreTerms(),
+    ]).then(([{ data: rows }, terms]) => {
+        const data = rows && withTerms(rows as unknown as { id: string }[], terms);
         setRows((data as unknown as Row[]) ?? []);
         setLoading(false);
       });

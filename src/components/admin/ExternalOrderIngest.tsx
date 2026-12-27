@@ -8,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { supabase } from '@/integrations/supabase/client';
+import { fetchStoreTerms, withTerms } from '@/lib/store-terms';
 import { toast } from 'sonner';
 import { Loader2, Send, Sparkles, ScanLine, FileText, AlertCircle, TrendingUp } from 'lucide-react';
 
@@ -61,11 +62,11 @@ export default function ExternalOrderIngest() {
   const [scanText, setScanText] = useState('');
 
   useEffect(() => {
-    supabase
-      .from('stores')
-      .select('id, name, ext_billing_mode, ext_commission_pct, ext_flat_fee, ext_margin_pct' as any)
-      .order('name')
-      .then(({ data }) => {
+    void Promise.all([
+      supabase.from('stores').select('id, name, ext_billing_mode' as any).order('name'),
+      fetchStoreTerms(),
+    ]).then(([{ data: rows }, terms]) => {
+        const data = rows && withTerms(rows as unknown as { id: string }[], terms);
         if (data) setStores(data as unknown as StoreOption[]);
       });
   }, []);

@@ -2587,6 +2587,8 @@ export type Database = {
         Row: {
           allergens: string[] | null
           allergens_confirmed_at: string | null
+          approval_note: string | null
+          approval_status: string
           base_price: number | null
           calories: number | null
           category: string | null
@@ -2612,6 +2614,8 @@ export type Database = {
         Insert: {
           allergens?: string[] | null
           allergens_confirmed_at?: string | null
+          approval_note?: string | null
+          approval_status?: string
           base_price?: number | null
           calories?: number | null
           category?: string | null
@@ -2636,6 +2640,8 @@ export type Database = {
         Update: {
           allergens?: string[] | null
           allergens_confirmed_at?: string | null
+          approval_note?: string | null
+          approval_status?: string
           base_price?: number | null
           calories?: number | null
           category?: string | null

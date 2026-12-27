@@ -100,9 +100,9 @@ export default function MenuImportFromReceipt({ storeId }: Props) {
 
     const added = rows.length;
     if (added < items.length) {
-      toast.info(`Εισήχθησαν ${added} από ${items.length} προϊόντα (μερικά είχαν μηδενική τιμή)`);
+      toast.info(`Στάλθηκαν για έγκριση ${added} από ${items.length} προϊόντα (μερικά είχαν μηδενική τιμή)`);
     } else {
-      toast.success(`Εισήχθησαν ${added} προϊόντα στο μενού`);
+      toast.success(`Στάλθηκαν ${added} προϊόντα για έγκριση`);
     }
     setItems([]);
     setPasteText('');

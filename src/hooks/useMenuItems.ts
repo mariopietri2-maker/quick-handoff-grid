@@ -105,15 +105,17 @@ export function useMenuItems(storeId: string | null) {
     price: number;
     category: string;
     description?: string;
+    image_url?: string;
   }) => {
-    if (!storeId) return;
+    if (!storeId) return false;
     const { error } = await supabase.from('menu_items').insert({ ...item, store_id: storeId });
     if (error) {
-      toast.error('\u0391\u03c0\u03bf\u03c4\u03c5\u03c7\u03af\u03b1 \u03c0\u03c1\u03bf\u03c3\u03b8\u03ae\u03ba\u03b7\u03c2');
-    } else {
-      toast.success('\u03a0\u03c1\u03bf\u03c3\u03c4\u03ad\u03b8\u03b7\u03ba\u03b5!');
-      fetchItems();
+      toast.error('Αποτυχία προσθήκης');
+      return false;
     }
+    toast.success('Στάλθηκε για έγκριση. Θα φανεί στο μενού μόλις το εγκρίνει το Fresh2GO.');
+    void fetchItems();
+    return true;
   };
 
   const updateItem = async (
@@ -154,6 +156,13 @@ export function useMenuItems(storeId: string | null) {
     return true;
   };
 
+  /** Only dishes that are not live yet: a live dish is switched off, not deleted. */
+  const removePending = async (id: string) => {
+    const { error } = await (supabase as any).from('menu_items').delete().eq('id', id).neq('approval_status', 'approved');
+    if (error) return void toast.error('Αποτυχία διαγραφής');
+    setItems((prev) => prev.filter((i) => i.id !== id));
+  };
+
   /** Shows values already saved elsewhere (allergen review) without loading the menu again. */
   const patchLocal = (ids: string[], patch: Partial<MenuItemRow>) => {
     setItems((prev) => prev.map((i) => (ids.includes(i.id) ? { ...i, ...patch } : i)));
@@ -170,6 +179,7 @@ export function useMenuItems(storeId: string | null) {
     updateItem,
     updateItemImage,
     patchLocal,
+    removePending,
     refetch: fetchItems,
   };
 }
