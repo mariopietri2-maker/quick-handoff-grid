@@ -258,12 +258,12 @@ internal fun CleanHomeTab(
                         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 10.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        FreshFilterChip("Όλα", filter == HomeFilter.All) { filter = HomeFilter.All }
-                        FreshFilterChip("Ανοιχτά τώρα", filter == HomeFilter.Open) { filter = HomeFilter.Open }
-                        if (anyDeals) FreshFilterChip("Προσφορές", filter == HomeFilter.Deals) { filter = HomeFilter.Deals }
-                        if (anyFree) FreshFilterChip("Δωρεάν παράδοση", filter == HomeFilter.FreeDelivery) { filter = HomeFilter.FreeDelivery }
-                        if (anyFav) FreshFilterChip("Αγαπημένα", filter == HomeFilter.Fav) { filter = HomeFilter.Fav }
-                        if (hasLocation) FreshFilterChip("Κοντά μου", filter == HomeFilter.Near) { filter = HomeFilter.Near }
+                        FreshFilterChip(tr("Όλα"), filter == HomeFilter.All) { filter = HomeFilter.All }
+                        FreshFilterChip(tr("Ανοιχτά τώρα"), filter == HomeFilter.Open) { filter = HomeFilter.Open }
+                        if (anyDeals) FreshFilterChip(tr("Προσφορές"), filter == HomeFilter.Deals) { filter = HomeFilter.Deals }
+                        if (anyFree) FreshFilterChip(tr("Δωρεάν παράδοση"), filter == HomeFilter.FreeDelivery) { filter = HomeFilter.FreeDelivery }
+                        if (anyFav) FreshFilterChip(tr("Αγαπημένα"), filter == HomeFilter.Fav) { filter = HomeFilter.Fav }
+                        if (hasLocation) FreshFilterChip(tr("Κοντά μου"), filter == HomeFilter.Near) { filter = HomeFilter.Near }
                     }
                 }
             }

@@ -1971,8 +1971,9 @@ internal val BROWSE_CATEGORIES = listOf(
     BrowseCategory("chicken", tr("Κοτόπουλο"), "🍗", listOf("κοτόπ", "κοτοπ", "chicken", "σχάρας")),
 )
 
+/** Searched in Greek (menus are Greek); only the label on the chip is translated. */
 private val POPULAR_SEARCH_TERMS = listOf(
-    tr("Πίτσα"), tr("Μαργαρίτα"), tr("Σουβλάκι"), "Burger", tr("Κρέπα"), "Nutella", tr("Καφές"), tr("Γλυκά"), tr("Σαλάτα"), tr("Μακαρόνια"), tr("Αναψυκτικό"),
+    "Πίτσα", "Μαργαρίτα", "Σουβλάκι", "Burger", "Κρέπα", "Nutella", "Καφές", "Γλυκά", "Σαλάτα", "Μακαρόνια", "Αναψυκτικό",
 )
 
 /** Lowercase without Greek accents, so "κρέπα" matches "Κρεπα". */
@@ -2268,7 +2269,7 @@ private fun BrowseTab(
                         FilterChip(
                             selected = false,
                             onClick = { applySearch(term) },
-                            label = { Text(term, fontWeight = FontWeight.Medium) },
+                            label = { Text(tr(term), fontWeight = FontWeight.Medium) },
                             shape = RoundedCornerShape(14.dp),
                             colors = FilterChipDefaults.filterChipColors(
                                 containerColor = FreshGreenSoft.copy(alpha = 0.55f),
