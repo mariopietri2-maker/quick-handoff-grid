@@ -5,6 +5,7 @@
  * Body: { user_id: string, redirectTo?: string }
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.101.1";
+import { passwordResetEmail } from "../_shared/email.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -142,7 +143,17 @@ Deno.serve(async (req) => {
       body: `Ο κωδικός σου είναι ${otp}. Ισχύει για 15 λεπτά.`,
       data: { type: "password_reset", path: "/auth?reset=1" },
     };
+    // A store owner gets it on the devices where the store app is open to them.
+    const { data: owned } = await admin.from("stores").select("id").eq("owner_id", targetId).limit(1);
     await admin.from("push_outbox").insert([
+      ...(owned?.length
+        ? [{
+          user_id: targetId,
+          app: "store",
+          ...pushPayload,
+          dedupe_key: `admin-pwreset:store:${targetId}:${expiresAt}`,
+        }]
+        : []),
       {
         user_id: targetId,
         app: "customer",
@@ -169,43 +180,44 @@ Deno.serve(async (req) => {
     console.warn("push failed", e);
   }
 
-  // Built-in recover email (best effort)
-  try {
-    await fetch(`${supabaseUrl}/auth/v1/recover`, {
-      method: "POST",
-      headers: {
-        apikey: anonKey || serviceKey,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ email }),
-    });
-  } catch (e) {
-    console.warn("recover email", e);
-  }
-
-  if (actionLink) {
+  // Without our own sender, Supabase's built-in mailer is the only try (it reaches very few addresses).
+  if (!Deno.env.get("RESEND_API_KEY")) {
     try {
-      await admin.rpc("enqueue_email", {
-        queue_name: "auth_emails",
-        payload: {
-          to: email,
-          subject: "Επαναφορά κωδικού — Fresh2GO (admin)",
-          html:
-            `<p>Ο διαχειριστής ζήτησε επαναφορά κωδικού για τον λογαριασμό σου.</p>` +
-            `<p>Κωδικός (OTP): <strong>${otp}</strong></p>` +
-            `<p>Ή πάτησε: <a href="${actionLink}">Επαναφορά κωδικού</a></p>` +
-            `<p>Ισχύει για 15 λεπτά.</p>`,
-          text: `OTP: ${otp}\nLink: ${actionLink}`,
-          purpose: "auth",
-          label: "admin_password_reset",
-          message_id: crypto.randomUUID(),
-          idempotency_key: `admin-pwreset:${targetId}:${Date.now()}`,
-          queued_at: new Date().toISOString(),
+      await fetch(`${supabaseUrl}/auth/v1/recover`, {
+        method: "POST",
+        headers: {
+          apikey: anonKey || serviceKey,
+          "Content-Type": "application/json",
         },
+        body: JSON.stringify({ email }),
       });
     } catch (e) {
-      console.warn("enqueue_email", e);
+      console.warn("recover email", e);
     }
+  }
+
+  // Our own email with the code: queue it, then send right away.
+  try {
+    const { error: queueError } = await admin.rpc("enqueue_email", {
+      queue_name: "auth_emails",
+      payload: {
+        to: email,
+        ...passwordResetEmail(otp, actionLink, true),
+        purpose: "auth",
+        label: "admin_password_reset",
+        message_id: crypto.randomUUID(),
+        idempotency_key: `admin-pwreset:${targetId}:${Date.now()}`,
+        queued_at: new Date().toISOString(),
+      },
+    });
+    if (queueError) throw new Error(queueError.message);
+    await fetch(`${supabaseUrl}/functions/v1/process-email-queue`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${serviceKey}`, "Content-Type": "application/json" },
+      body: "{}",
+    });
+  } catch (e) {
+    console.warn("email failed", e);
   }
 
   // Mask email for admin UI

@@ -1,4 +1,5 @@
 import { Leaf, Wheat, Flame, AlertTriangle } from 'lucide-react';
+import { allergenLabel } from '@/lib/allergens';
 
 interface Props {
   isVegan?: boolean | null;
@@ -9,25 +10,6 @@ interface Props {
   calories?: number | null;
   size?: 'sm' | 'xs';
 }
-
-const ALLERGEN_LABEL_EL: Record<string, string> = {
-  gluten: 'Γλουτένη',
-  dairy: 'Γαλακτοκομικά',
-  milk: 'Γαλακτοκομικά',
-  eggs: 'Αυγά',
-  egg: 'Αυγά',
-  nuts: 'Ξηροί καρποί',
-  peanuts: 'Φιστίκια',
-  soy: 'Σόγια',
-  fish: 'Ψάρι',
-  shellfish: 'Οστρακοειδή',
-  sesame: 'Σουσάμι',
-  mustard: 'Μουστάρδα',
-  celery: 'Σέλινο',
-  sulphites: 'Θειώδη',
-  lupin: 'Λούπινο',
-  molluscs: 'Μαλάκια',
-};
 
 export function MenuItemBadges({
   isVegan, isVegetarian, isGlutenFree, spicyLevel, allergens, calories, size = 'xs',
@@ -72,13 +54,10 @@ export function MenuItemBadges({
         </span>
       ) : null}
       {allergens && allergens.length > 0 && (
-        <span
-          className={`inline-flex items-center gap-0.5 ${pad} ${text} rounded-full bg-orange-50 text-orange-800 font-medium`}
-          title={allergens.map(a => ALLERGEN_LABEL_EL[a.toLowerCase()] ?? a).join(', ')}
-        >
-          <AlertTriangle className={icon} />
-          Αλλεργιογόνα: {allergens.slice(0, 2).map(a => ALLERGEN_LABEL_EL[a.toLowerCase()] ?? a).join(', ')}
-          {allergens.length > 2 ? ` +${allergens.length - 2}` : ''}
+        // The whole list: a phone has no tooltip, and "+2 more" is no use to someone with an allergy.
+        <span className={`inline-flex items-start gap-1 ${pad} ${text} rounded-lg bg-orange-50 text-orange-800 font-medium`}>
+          <AlertTriangle className={`${icon} mt-0.5 shrink-0`} />
+          <span>Αλλεργιογόνα: {allergens.map(allergenLabel).join(', ')}</span>
         </span>
       )}
     </div>

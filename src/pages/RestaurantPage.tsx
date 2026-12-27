@@ -835,6 +835,12 @@ export default function RestaurantPage() {
               Κριτικές
             </h2>
             <ReviewList storeId={store.id} />
+            <p className="mt-6 text-[12px] c-muted leading-relaxed">
+              <strong className="c-ink">Έχεις αλλεργία;</strong> Τα αλλεργιογόνα τα δηλώνει το κατάστημα. Αν ένα πιάτο δεν
+              τα γράφει, ρώτησέ μας στην{' '}
+              <button type="button" onClick={() => navigate('/profile')} className="font-bold underline">Υποστήριξη</button>{' '}
+              πριν παραγγείλεις.
+            </p>
           </div>
         )}
         </div>

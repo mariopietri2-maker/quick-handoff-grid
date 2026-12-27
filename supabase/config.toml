@@ -14,7 +14,7 @@ verify_jwt = false
 
 
 [functions.process-email-queue]
-verify_jwt = true
+verify_jwt = false
 
 [functions.send-push]
 verify_jwt = false

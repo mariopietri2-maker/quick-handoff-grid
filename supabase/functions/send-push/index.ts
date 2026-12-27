@@ -1,6 +1,8 @@
 /**
  * Drain push_outbox and deliver via FCM (Android) when credentials are configured.
  *
+ * Store browsers get Web Push signed with a key pair this function makes for itself (see ensureVapid).
+ *
  * Secrets (optional — without them outbox rows stay pending / are marked skipped):
  *   FCM_SERVER_KEY          — legacy FCM server key (simple)
  *   FIREBASE_SERVICE_ACCOUNT_JSON — full service-account JSON for HTTP v1
@@ -48,6 +50,10 @@ Deno.serve(async (req) => {
   );
 
   const body = await req.json().catch(() => ({}));
+  // Setup / health: makes the store notification keys if there are none, sends nothing.
+  if (body.action === "check_store_push") {
+    return json({ ok: true, store_push_ready: await ensureVapid(admin) });
+  }
   // Small batches: claim_push_outbox also enforces one row per user (FIFO).
   const limit = Math.min(Number(body.limit ?? 12), 40);
 
@@ -93,7 +99,7 @@ Deno.serve(async (req) => {
       }
 
       for (const w of webSubs) {
-        const r = await sendWebPush(w.token, row);
+        const r = await sendWebPush(admin, w.token, row);
         if (r === "ok") webOk = true;
         else if (r === "gone") await admin.from("push_tokens").delete().eq("token", w.token);
       }
@@ -513,19 +519,53 @@ function json(body: unknown, status = 200) {
 
 /**
  * Web Push to a browser subscription (JSON from PushSubscription.toJSON()).
- * Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (mailto:...).
- * Returns "gone" when the browser unsubscribed (404/410) so the token is removed.
+ * Returns "gone" when the subscription can't work any more, so the token is removed:
+ * 404/410 = the browser unsubscribed, 403 = it was made for another key pair (the store
+ * app subscribes again with the current one the next time it is opened).
  */
-let vapidReady: boolean | null = null;
-async function sendWebPush(token: string, row: OutboxRow): Promise<"ok" | "gone" | "fail"> {
-  if (vapidReady === null) {
-    const pub = Deno.env.get("VAPID_PUBLIC_KEY");
-    const priv = Deno.env.get("VAPID_PRIVATE_KEY");
-    const subject = Deno.env.get("VAPID_SUBJECT") || "mailto:support@fresh2go.gr";
-    vapidReady = Boolean(pub && priv);
-    if (vapidReady) webpush.setVapidDetails(subject, pub!, priv!);
+let vapidReady = false;
+
+/**
+ * The key pair that signs store notifications. Settings (VAPID_*) win if they are there;
+ * otherwise this server makes its own pair once and keeps it in the Vault, so nobody has
+ * to copy a private key around. The store app reads the public half (get_push_public_key).
+ */
+// deno-lint-ignore no-explicit-any
+async function ensureVapid(admin: any): Promise<boolean> {
+  if (vapidReady) return true;
+  let pub = Deno.env.get("VAPID_PUBLIC_KEY") ?? "";
+  let priv = Deno.env.get("VAPID_PRIVATE_KEY") ?? "";
+  if (!pub || !priv) {
+    const { data: kept, error } = await admin.rpc("get_push_keys");
+    if (error) {
+      console.error("get_push_keys failed", error.message);
+      return false;
+    }
+    let pair = kept as { public?: string; private?: string } | null;
+    if (!pair?.private) {
+      const fresh = webpush.generateVAPIDKeys();
+      const { data: saved, error: saveError } = await admin.rpc("init_push_keys", {
+        p_public: fresh.publicKey,
+        p_private: fresh.privateKey,
+      });
+      if (saveError) {
+        console.error("init_push_keys failed", saveError.message);
+        return false;
+      }
+      pair = saved as { public?: string; private?: string } | null;
+    }
+    pub = pair?.public ?? "";
+    priv = pair?.private ?? "";
   }
-  if (!vapidReady) return "fail";
+  if (!pub || !priv) return false;
+  webpush.setVapidDetails(Deno.env.get("VAPID_SUBJECT") || "mailto:support@fresh2go.gr", pub, priv);
+  vapidReady = true;
+  return true;
+}
+
+// deno-lint-ignore no-explicit-any
+async function sendWebPush(admin: any, token: string, row: OutboxRow): Promise<"ok" | "gone" | "fail"> {
+  if (!(await ensureVapid(admin))) return "fail";
   let sub: unknown;
   try {
     sub = JSON.parse(token);
@@ -549,7 +589,7 @@ async function sendWebPush(token: string, row: OutboxRow): Promise<"ok" | "gone"
     return "ok";
   } catch (e) {
     const code = (e as { statusCode?: number })?.statusCode;
-    if (code === 404 || code === 410) return "gone";
+    if (code === 404 || code === 410 || code === 403) return "gone";
     console.warn("web push failed", code, e instanceof Error ? e.message : e);
     return "fail";
   }
