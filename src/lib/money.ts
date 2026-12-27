@@ -76,31 +76,53 @@ export function orderMoney(order: OrderMoneyFields): {
 }
 
 /**
- * Customer apps write extra lines into order.notes: "ΚΟΥΔΟΥΝΙ: …" and, for offers,
+ * Customer apps write extra lines into order.notes: "ΚΟΥΔΟΥΝΙ: …" and, for dishes with options,
  * "<item name>: 1η Πίτσα: X · 2η Πίτσα: Y". Split them so receipts can show the
  * choices under the item and the doorbell in the delivery block.
+ * `choices` has one list per item, in the order of itemNames.
  */
 export function splitOrderNotes(
   notes: unknown,
   itemNames: string[],
-): { doorbell: string; itemChoices: Record<string, string[]>; rest: string[] } {
+): { doorbell: string; choices: string[][]; rest: string[] } {
   const lines = String(notes ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
-  const itemChoices: Record<string, string[]> = {};
+  const choices: string[][] = itemNames.map(() => []);
   const rest: string[] = [];
   let doorbell = '';
-  const bases = itemNames.map((n) => ({ full: n, base: n.replace(/\s*\([^)]*\)\s*$/, '').trim() }));
+  const items = itemNames.map((n, index) => {
+    const m = /\s*\(([^)]*)\)\s*$/.exec(n);
+    return { index, base: (m ? n.slice(0, m.index) : n).trim(), picked: (m?.[1] ?? '').toLowerCase() };
+  });
   for (const line of lines) {
     const bell = line.match(/^ΚΟΥΔΟΥΝΙ:\s*(.+)$/i);
     if (bell) { doorbell = bell[1].trim(); continue; }
-    const hit = bases.find((b) => b.base && line.startsWith(b.base + ':'));
-    if (hit) {
-      const parts = line.slice(hit.base.length + 1).split('·').map((x) => x.trim()).filter(Boolean);
-      (itemChoices[hit.full] ??= []).push(...parts);
-      continue;
-    }
-    rest.push(line);
+    const sameDish = items.filter((it) => it.base && line.startsWith(it.base + ':'));
+    if (sameDish.length === 0) { rest.push(line); continue; }
+    const parts = line
+      .slice(sameDish[0].base.length + 1)
+      .split(/[·|]/)
+      .map((x) => x.trim().replace(/^Note:/, 'Σημείωση:'))
+      .filter(Boolean);
+    // The same dish can be on the order twice (a 26cm and a 40cm): use the one these choices belong to.
+    const names = parts
+      .filter((c) => !c.startsWith('Σημείωση:'))
+      .map((c) => c.slice(c.lastIndexOf(':') + 1).trim().toLowerCase());
+    const waiting = sameDish.filter((it) => choices[it.index].length === 0);
+    const hit = waiting.find((it) => names.every((x) => it.picked.includes(x))) ?? waiting[0] ?? sameDish[0];
+    choices[hit.index].push(...parts);
   }
-  return { doorbell, itemChoices, rest };
+  return { doorbell, choices: choices.map(sortChoices), rest };
+}
+
+/** Kitchen order: 1st pizza, its extras, 2nd pizza, its extras, everything else, the note last. */
+function sortChoices(list: string[]): string[] {
+  const rank = (c: string) => {
+    if (c.startsWith('Σημείωση:')) return 1000;
+    const group = c.slice(0, Math.max(0, c.lastIndexOf(':')));
+    const nth = /(\d+)η/.exec(group);
+    return (nth ? Number(nth[1]) : 99) + (/^(πρόσθεσε|έξτρα|extra)/i.test(group) ? 0.5 : 0);
+  };
+  return [...list].sort((a, b) => rank(a) - rank(b));
 }
 
 /** What the customer paid for an order: food (after discount) + delivery fee + tip. */

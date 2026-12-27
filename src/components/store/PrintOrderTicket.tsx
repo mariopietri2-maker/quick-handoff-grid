@@ -60,7 +60,6 @@ export function printOrderTicket(
   const { isPickup, isCash, payText, discount, prepMinutes: readyMin, scheduled } = receiptFacts(order);
   const itemList = order.order_items ?? [];
   const noteParts = splitOrderNotes(order.notes, itemList.map((i) => String(i.name ?? '')));
-  const byOrdinal = (a: string, b: string) => (parseInt(a, 10) || 99) - (parseInt(b, 10) || 99);
   const itemsHtml = itemList
     .map((i, idx) => {
       const qty = Number(i.quantity) || 0;
@@ -84,7 +83,7 @@ export function printOrderTicket(
         })
         .join('');
       const note = String((i as any).notes ?? (i as any).note ?? '').trim();
-      const choices = (noteParts.itemChoices[String(i.name ?? '')] ?? []).slice().sort(byOrdinal);
+      const choices = noteParts.choices[idx] ?? [];
       const shownName = choices.length ? String(i.name ?? '').replace(/\s*\([^)]*\)\s*$/, '') : String(i.name ?? 'Προϊόν');
       const choicesHtml = choices.map((c) => `<div class="mod">• ${e(c)}</div>`).join('');
       return `

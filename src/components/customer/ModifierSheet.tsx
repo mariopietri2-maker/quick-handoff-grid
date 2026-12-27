@@ -264,13 +264,15 @@ export function ModifierSheet({
   );
 }
 
-/** Returns true if the menu item has at least one modifier row. */
+/** Returns true if the menu item has at least one modifier row. Throws when it can't be checked:
+ *  adding the dish anyway would send it to the store without its size or choices. */
 export async function itemHasModifiers(menuItemId: string): Promise<boolean> {
-  const { count } = await (supabase as any)
+  const { count, error } = await (supabase as any)
     .from('menu_item_modifiers')
     .select('id', { count: 'exact', head: true })
     .eq('menu_item_id', menuItemId);
-  return (count ?? 0) > 0;
+  if (error || count == null) throw error ?? new Error('options unavailable');
+  return count > 0;
 }
 
 /** "Δώρο αναψυκτικό 330ml (με 30cm)" → "30cm": the option that must be picked first. */

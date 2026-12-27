@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
-import { useCart } from '@/hooks/useCart';
+import { cartLineKey, useCart } from '@/hooks/useCart';
 import { RewardsCard } from '@/components/customer/RewardsCard';
 import { CustomerWalletCard } from '@/components/customer/CustomerWalletCard';
 import { CustomerReferralCard } from '@/components/customer/CustomerReferralCard';
@@ -15,6 +15,9 @@ import { toast } from 'sonner';
 import type { Database } from '@/integrations/supabase/types';
 import { SEO } from '@/components/SEO';
 import { formatOrderNumber } from '@/lib/order-number';
+import { fetchMenuOptions, groupOptionsByItem } from '@/lib/menu-options';
+import { rebuildOrder, type PastItem } from '@/lib/reorder';
+import { isStoreOpenNow, nextOpeningLabel } from '@/lib/store-hours';
 
 type OrderRow = Database['public']['Tables']['orders']['Row'];
 
@@ -31,31 +34,75 @@ const statusLabels: Record<string, { label: string; color: string }> = {
 export default function MyOrdersPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { addItem } = useCart();
+  const { replaceCart } = useCart();
+  const [repeating, setRepeating] = useState<string | null>(null);
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [loading, setLoading] = useState(true);
 
+  // The basket is rebuilt from today's menu, with the sizes and extras of the old order.
   const reorder = async (orderId: string, storeId: string) => {
-    const [{ data: items }, { data: store }] = await Promise.all([
-      supabase.from('order_items').select('menu_item_id, name, quantity, unit_price').eq('order_id', orderId),
-      supabase.from('stores').select('id, name').eq('id', storeId).maybeSingle(),
-    ]);
-    if (!items?.length || !store) {
-      toast.error('Δεν βρέθηκαν προϊόντα');
-      return;
-    }
-    items.forEach((i) => {
-      if (!i.menu_item_id) return;
-      for (let q = 0; q < i.quantity; q++) {
-        addItem(store.id, store.name, {
-          menuItemId: i.menu_item_id,
-          name: i.name,
-          price: Number(i.unit_price),
-        });
+    if (repeating) return;
+    setRepeating(orderId);
+    try {
+      const [itemsRes, storeRes, menuRes] = await Promise.all([
+        (supabase as any)
+          .from('order_items')
+          .select('menu_item_id, name, quantity, order_item_modifiers(group_name, option_name)')
+          .eq('order_id', orderId),
+        (supabase as any).from('stores_public').select('*').eq('id', storeId).maybeSingle(),
+        supabase.from('menu_items').select('id, name, price').eq('store_id', storeId).eq('is_available', true).eq('is_snoozed', false),
+      ]);
+      const failed = itemsRes.error ?? storeRes.error ?? menuRes.error;
+      if (failed) throw failed;
+      const store = storeRes.data;
+      if (!store || store.is_active === false) {
+        toast.error('Το κατάστημα δεν είναι πια διαθέσιμο');
+        return;
       }
-    });
-    toast.success(`${items.length} προϊόντα προστέθηκαν στο καλάθι`);
-    navigate('/checkout');
+      if (!isStoreOpenNow(store.opening_hours, store.holiday_dates, store.status_override, new Date(), store.pause_until)) {
+        const opens = nextOpeningLabel(store.opening_hours);
+        toast.error(`Το κατάστημα είναι κλειστό${opens ? ` · ${opens}` : ''}`);
+        return;
+      }
+      const past: PastItem[] = (itemsRes.data ?? []).map((i: any) => ({
+        menu_item_id: i.menu_item_id,
+        name: String(i.name ?? ''),
+        quantity: Number(i.quantity) || 1,
+        options: i.order_item_modifiers ?? [],
+      }));
+      const menu = (menuRes.data ?? []).map((m) => ({ ...m, price: Number(m.price) }));
+      const options = groupOptionsByItem(await fetchMenuOptions(menu.map((m) => m.id)));
+      const { lines, picks, missing, changed } = rebuildOrder(past, menu, options);
+      if (!lines.length && !picks.length) {
+        toast.error('Τα προϊόντα αυτής της παραγγελίας δεν υπάρχουν πια στο μενού');
+        return;
+      }
+      replaceCart(store.id, store.name, lines.map((l) => {
+        const modifiers = l.options.map((o) => ({ groupName: o.group_name, optionName: o.option_name, priceDelta: o.price_delta }));
+        return {
+          menuItemId: l.item.id,
+          name: modifiers.length ? `${l.item.name} (${modifiers.map((m) => m.optionName).join(', ')})` : l.item.name,
+          baseName: l.item.name,
+          price: l.item.price + modifiers.reduce((sum, m) => sum + m.priceDelta, 0),
+          quantity: l.quantity,
+          modifiers,
+          lineKey: cartLineKey(l.item.id, modifiers),
+        };
+      }));
+      if (missing.length) toast(`Δεν υπάρχει πια στο μενού: ${missing.join(', ')}`, { duration: 5000 });
+      if (changed.length) toast(`Άλλαξαν οι επιλογές, έλεγξέ τες: ${changed.join(', ')}`, { duration: 5000 });
+      if (picks.length) {
+        toast(`Διάλεξε ξανά για: ${picks.map((p) => p.item.name).join(', ')}`, { duration: 5000 });
+        navigate(`/restaurant/${store.id}?pick=${picks.map((p) => p.item.id).join(',')}`);
+        return;
+      }
+      navigate('/checkout');
+    } catch (e) {
+      console.warn('reorder', e);
+      toast.error('Δεν φόρτωσε η παραγγελία. Έλεγξε τη σύνδεση και δοκίμασε ξανά.');
+    } finally {
+      setRepeating(null);
+    }
   };
 
   useEffect(() => {
@@ -172,7 +219,8 @@ export default function MyOrdersPage() {
                         size="sm"
                         variant="outline"
                         className="w-full mt-3 font-heading"
-                        onClick={(e) => { e.stopPropagation(); reorder(order.id, order.store_id); }}
+                        disabled={repeating !== null}
+                        onClick={(e) => { e.stopPropagation(); void reorder(order.id, order.store_id); }}
                       >
                         <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
                         Επανάληψη παραγγελίας

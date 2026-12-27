@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo, useCallback, memo } from 'react';
 import { customerHomePath } from '@/lib/customer-home';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Plus,
@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-import { useCart } from '@/hooks/useCart';
+import { cartLineKey, useCart } from '@/hooks/useCart';
 import { toast } from 'sonner';
 import type { Database } from '@/integrations/supabase/types';
 import { ReviewList, RatingBadge } from '@/components/ReviewList';
@@ -202,6 +202,9 @@ function MenuItemCard({
 export default function RestaurantPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  // ?pick=<dish id>,<dish id>: dishes that still need a choice (offer cards, order again).
+  const [searchParams, setSearchParams] = useSearchParams();
+  const pickParam = searchParams.get('pick');
   const { addItem, items, updateQuantity, itemCount, total, storeId: cartStoreId } = useCart();
   const cfg = useCustomerAppConfig();
   const { settings: platformSettings } = usePlatformSettings();
@@ -383,6 +386,15 @@ export default function RestaurantPage() {
     }, 500);
   };
 
+  // A dish can sit in the basket twice with different options: take one off the line added last.
+  const removeOne = useCallback(
+    (menuItemId: string) => {
+      const line = [...items].reverse().find((i) => i.menuItemId === menuItemId);
+      if (line) updateQuantity(line.menuItemId, line.quantity - 1, line.lineKey ?? line.menuItemId);
+    },
+    [items, updateQuantity],
+  );
+
   const getItemQuantity = useCallback(
     (menuItemId: string) =>
       items.filter((i) => i.menuItemId === menuItemId).reduce((s, i) => s + i.quantity, 0),
@@ -396,20 +408,21 @@ export default function RestaurantPage() {
   const platformDelivers =
     deliveryEnabled && ((store as any)?.fulfilment_mode ?? 'platform') !== 'store';
 
-  const handleAdd = async (item: MenuItemRow) => {
-    if (!store) return;
+  const handleAdd = async (item: MenuItemRow): Promise<'choices' | 'added' | 'failed'> => {
+    if (!store) return 'failed';
     if (!storeOpen) {
       toast('Το κατάστημα είναι κλειστό — δοκίμασε αργότερα', { duration: 3000 });
-      return;
+      return 'failed';
     }
     try {
       if (await itemHasModifiers(item.id)) {
         setModItem(item);
         setModOpen(true);
-        return;
+        return 'choices';
       }
     } catch {
-      /* fall through to simple add */
+      toast.error('Δεν φόρτωσαν οι επιλογές. Έλεγξε τη σύνδεση και δοκίμασε ξανά.');
+      return 'failed';
     }
     if (cartStoreId && cartStoreId !== store.id) {
       toast('Το καλάθι εκκαθαρίστηκε — αλλαγή εστιατορίου', { duration: 3000 });
@@ -421,7 +434,33 @@ export default function RestaurantPage() {
     });
     try { navigator.vibrate?.(12); } catch { /* ignore */ }
     toast.success('Προστέθηκε στο καλάθι', { duration: 1500 });
+    return 'added';
   };
+
+  const nextPick = (doneId: string) => {
+    if (!pickParam) return;
+    const left = pickParam.split(',').filter(Boolean);
+    const at = left.indexOf(doneId);
+    if (at < 0) return;
+    left.splice(at, 1);
+    const next = new URLSearchParams(searchParams);
+    if (left.length) next.set('pick', left.join(','));
+    else next.delete('pick');
+    setSearchParams(next, { replace: true });
+  };
+
+  // Open the choices of the next waiting dish.
+  const pickBusy = useRef<string | null>(null);
+  useEffect(() => {
+    if (!pickParam) { pickBusy.current = null; return; }
+    if (pickBusy.current === pickParam || modItem || !store || !storeOpen || menuItems.length === 0) return;
+    pickBusy.current = pickParam;
+    const wanted = pickParam.split(',').filter(Boolean)[0];
+    const item = menuItems.find((m) => m.id === wanted);
+    if (!item) { nextPick(wanted); return; }
+    void handleAdd(item).then((result) => { if (result !== 'choices') nextPick(wanted); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pickParam, modItem, store?.id, storeOpen, menuItems.length]);
 
   const cartForThisStore = itemCount > 0 && cartStoreId === store?.id;
   const storeEta = useDeliveryEta(store?.prep_buffer_minutes ?? 0, store?.id);
@@ -758,7 +797,7 @@ export default function RestaurantPage() {
                             qty={qty}
                             onAdd={() => handleAdd(item)}
                             disabled={!storeOpen}
-                            onMinus={() => updateQuantity(item.id, qty - 1)}
+                            onMinus={() => removeOne(item.id)}
                           />
                         );
                       })}
@@ -873,22 +912,24 @@ export default function RestaurantPage() {
           itemName={modItem.name}
           hideSize={/προσφορ|offer|1\s*\+\s*1|έκπτ|promo/i.test(`${modItem.category ?? ''} ${modItem.name}`)}
           basePrice={Number(modItem.price)}
-          onClose={() => { setModOpen(false); setModItem(null); }}
+          onClose={() => { setModOpen(false); setModItem(null); nextPick(modItem.id); }}
           onConfirm={({ modifiers, unitPrice, labelSuffix }) => {
             if (!store || !modItem) return;
             if (cartStoreId && cartStoreId !== store.id) {
               toast('Το καλάθι εκκαθαρίστηκε — αλλαγή εστιατορίου', { duration: 3000 });
             }
-            const lineKey = `${modItem.id}::${modifiers.map((m) => m.optionName).join('|')}`;
+            const lineKey = cartLineKey(modItem.id, modifiers);
             addItem(store.id, store.name, {
               menuItemId: modItem.id,
               name: labelSuffix ? `${modItem.name} (${labelSuffix})` : modItem.name,
+              baseName: modItem.name,
               price: unitPrice,
               modifiers,
               lineKey,
             });
             setModOpen(false);
             setModItem(null);
+            nextPick(modItem.id);
             try { navigator.vibrate?.(12); } catch { /* ignore */ }
             toast.success('Προστέθηκε στο καλάθι', { duration: 1500 });
           }}

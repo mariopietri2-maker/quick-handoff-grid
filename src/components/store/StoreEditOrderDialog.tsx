@@ -6,23 +6,17 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { fetchMenuOptions, groupOptionsByItem } from '@/lib/menu-options';
+import { matchOptions, type MenuOption as Mod } from '@/lib/reorder';
 
 type MenuItem = { id: string; name: string; price: number; category: string | null; is_available: boolean | null };
-type Mod = {
-  menu_item_id: string;
-  group_name: string;
-  option_name: string;
-  price_delta: number;
-  is_required: boolean;
-  is_multi: boolean;
-  sort_order: number;
-};
+type Opt = { group_name: string; option_name: string };
 type Line = {
   key: string;
   menu_item_id: string;
   quantity: number;
-  /** chosen options, by option name */
-  options: { group_name: string; option_name: string }[];
+  /** chosen options, by group and name ("mozzarella" can be on the 1st and on the 2nd pizza) */
+  options: Opt[];
 };
 
 type Props = {
@@ -44,6 +38,16 @@ const money = (n: number) => `€${n.toFixed(2)}`;
 const cleanCat = (c: string | null) => (c ?? '').replace(/^!\s*/, '').trim() || 'Άλλα';
 /** Groups named "… (με 30cm)" only apply when that option is picked (free drink with 30cm). */
 const needsOption = (g: string) => (/\(με\s+([^)]+)\)\s*$/i.exec(g)?.[1] ?? '').trim().toLowerCase() || null;
+const lower = (v: string) => v.trim().toLowerCase();
+const sameOption = (a: Opt, b: Opt) => lower(a.group_name) === lower(b.group_name) && lower(a.option_name) === lower(b.option_name);
+/** Options of a saved order, in the groups the menu has now. Unknown ones stay as they were. */
+const placeOptions = (name: string, saved: Opt[], list: Mod[]): Opt[] => {
+  const known = saved.filter((o) => list.some((m) => lower(m.option_name) === lower(o.option_name)));
+  const placed = matchOptions(name, known, list).options
+    .filter((m) => known.some((o) => lower(o.option_name) === lower(m.option_name)))
+    .map(({ group_name, option_name }) => ({ group_name, option_name }));
+  return [...placed, ...saved.filter((o) => !known.includes(o))];
+};
 const groupTitle = (g: string) => g.replace(/\s*\(με\s+[^)]+\)\s*$/i, '').trim() || g;
 
 /**
@@ -90,17 +94,13 @@ export default function StoreEditOrderDialog({ open, onOpenChange, order, onSave
           .order('category')
           .order('name'),
       ]);
-      const ids = (menuRows ?? []).map((m: MenuItem) => m.id);
-      const { data: modRows } = ids.length
-        ? await (supabase as any)
-            .from('menu_item_modifiers')
-            .select('menu_item_id, group_name, option_name, price_delta, is_required, is_multi, sort_order')
-            .in('menu_item_id', ids)
-            .order('sort_order')
-        : { data: [] };
+      const menuList = (menuRows ?? []) as MenuItem[];
+      const modRows = await fetchMenuOptions(menuList.map((m) => m.id));
       if (cancelled) return;
-      setMenu((menuRows ?? []) as MenuItem[]);
-      setMods((modRows ?? []) as Mod[]);
+      const byItem = groupOptionsByItem(modRows);
+      const nameOf = new Map(menuList.map((m) => [m.id, m.name]));
+      setMenu(menuList);
+      setMods(modRows);
       setLines(
         ((items ?? []) as any[])
           .filter((r) => r.menu_item_id)
@@ -108,28 +108,32 @@ export default function StoreEditOrderDialog({ open, onOpenChange, order, onSave
             key: r.id,
             menu_item_id: r.menu_item_id,
             quantity: Number(r.quantity ?? 1),
-            options: (r.order_item_modifiers ?? []).map((m: any) => ({ group_name: m.group_name, option_name: m.option_name })),
+            options: placeOptions(
+              nameOf.get(r.menu_item_id) ?? '',
+              (r.order_item_modifiers ?? []).map((m: any) => ({ group_name: String(m.group_name ?? ''), option_name: String(m.option_name ?? '') })),
+              byItem.get(r.menu_item_id) ?? [],
+            ),
           })),
       );
       setLoading(false);
-    })().catch(() => setLoading(false));
+    })().catch(() => {
+      if (cancelled) return;
+      setLoading(false);
+      toast.error('Δεν φόρτωσε το μενού. Κλείσε το παράθυρο και δοκίμασε ξανά.');
+    });
     return () => {
       cancelled = true;
     };
   }, [open, order.id, order.store_id]);
 
   const menuById = useMemo(() => new Map(menu.map((m) => [m.id, m])), [menu]);
-  const modsByItem = useMemo(() => {
-    const m = new Map<string, Mod[]>();
-    for (const r of mods) m.set(r.menu_item_id, [...(m.get(r.menu_item_id) ?? []), r]);
-    return m;
-  }, [mods]);
+  const modsByItem = useMemo(() => groupOptionsByItem(mods), [mods]);
 
   const unitPrice = (l: Line) => {
     const base = Number(menuById.get(l.menu_item_id)?.price ?? 0);
     const list = modsByItem.get(l.menu_item_id) ?? [];
     const extra = l.options.reduce((s, o) => {
-      const hit = list.find((m) => m.option_name.toLowerCase() === o.option_name.toLowerCase());
+      const hit = list.find((m) => sameOption(m, o)) ?? list.find((m) => lower(m.option_name) === lower(o.option_name));
       return s + Number(hit?.price_delta ?? 0);
     }, 0);
     return base + extra;
@@ -148,10 +152,10 @@ export default function StoreEditOrderDialog({ open, onOpenChange, order, onSave
     setLines((ls) =>
       ls.map((l) => {
         if (l.key !== key) return l;
-        const has = l.options.some((o) => o.option_name.toLowerCase() === m.option_name.toLowerCase());
+        const has = l.options.some((o) => sameOption(o, m));
         let opts = l.options;
         if (m.is_multi) {
-          opts = has ? opts.filter((o) => o.option_name.toLowerCase() !== m.option_name.toLowerCase()) : [...opts, { group_name: m.group_name, option_name: m.option_name }];
+          opts = has ? opts.filter((o) => !sameOption(o, m)) : [...opts, { group_name: m.group_name, option_name: m.option_name }];
         } else {
           opts = opts.filter((o) => o.group_name !== m.group_name);
           if (!has || m.is_required) opts = [...opts, { group_name: m.group_name, option_name: m.option_name }];
@@ -281,7 +285,7 @@ export default function StoreEditOrderDialog({ open, onOpenChange, order, onSave
                             {list
                               .filter((m) => m.group_name === g)
                               .map((m) => {
-                                const on = picked.has(m.option_name.toLowerCase());
+                                const on = l.options.some((o) => sameOption(o, m));
                                 return (
                                   <button
                                     key={m.option_name}
