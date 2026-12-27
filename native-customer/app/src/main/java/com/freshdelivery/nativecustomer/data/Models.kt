@@ -43,6 +43,8 @@ data class StoreRow(
     /** How far the store delivers (km); [delivery_area] (GeoJSON Polygon) wins when set. */
     val delivery_radius_km: Double? = null,
     val delivery_area: kotlinx.serialization.json.JsonElement? = null,
+    val afm: String? = null,
+    val legal_name: String? = null,
 )
 
 @Serializable

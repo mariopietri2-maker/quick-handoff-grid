@@ -106,6 +106,8 @@ export const ADMIN_SECTION_CAPABILITY: Record<string, AdminCapability> = {
   pricing: 'settings',
   stripe_payments: 'finances',
   epsilon_invoicing: 'finances',
+  timologio: 'finances',
+  new_dishes: 'orders',
   feature_flags: 'settings',
   platform_settings: 'settings',
   system_reset: 'settings',

@@ -4,6 +4,7 @@ import { format } from 'date-fns';
 import { el } from 'date-fns/locale';
 import { ChevronDown, ChevronUp, History, Package, Search } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
+import { fetchCommission } from '@/lib/store-terms';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -79,8 +80,7 @@ export default function StoreOrderHistory({ storeId }: { storeId: string }) {
     queryKey: ['store-commission', storeId],
     enabled: !!storeId,
     queryFn: async () => {
-      const { data } = await (supabase as any).from('stores').select('commission_pct').eq('id', storeId).maybeSingle();
-      return data as { commission_pct: number | null } | null;
+      return { commission_pct: await fetchCommission(storeId) };
     },
   });
   const commissionPct = storeMeta?.commission_pct ?? 15;

@@ -13,6 +13,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { supabase } from '@/integrations/supabase/client';
+import { isValidAfm } from '@/lib/afm';
 import { Building2, FileText, Pencil, Search, Store, Trash2, Lock, Unlock } from 'lucide-react';
 
 type StoreRow = {
@@ -142,6 +143,8 @@ export default function StoreRegistryPanel({ stores, profiles }: Props) {
 
   const save = async () => {
     if (!selected) return;
+    const afm = form.afm.replace(/\s/g, '');
+    if (afm && !isValidAfm(afm)) return void toast.error('Το ΑΦΜ δεν είναι σωστό. Έλεγξε τα 9 ψηφία.');
     setSaving(true);
     const commission =
       form.commission_pct.trim() === '' ? null : Number(form.commission_pct.replace(',', '.'));
@@ -150,7 +153,7 @@ export default function StoreRegistryPanel({ stores, profiles }: Props) {
       .update({
         name: form.name.trim() || selected.store.name,
         legal_name: form.legal_name.trim() || null,
-        afm: form.afm.trim() || null,
+        afm: afm || null,
         doy: form.doy.trim() || null,
         kad: form.kad.trim() || null,
         phone: form.phone.trim() || null,

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { fetchCommission } from '@/lib/store-terms';
 import { formatOrderNumber } from '@/lib/order-number';
 import { getStoreOrderPnl } from '@/lib/store-order-economics';
 import {
@@ -26,12 +27,7 @@ export default function StoreOrderPnl({ storeId }: Props) {
     queryKey: ['store-commission', storeId],
     queryFn: async () => {
       if (!storeId) return null;
-      const { data } = await (supabase as any)
-        .from('stores')
-        .select('commission_pct')
-        .eq('id', storeId)
-        .maybeSingle();
-      return data as { commission_pct: number | null } | null;
+      return { commission_pct: await fetchCommission(storeId) };
     },
     enabled: !!storeId,
   });

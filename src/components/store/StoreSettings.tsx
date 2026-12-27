@@ -7,7 +7,9 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
+import { toast } from 'sonner';
 import { useStore } from '@/hooks/useStore';
+import { isValidAfm } from '@/lib/afm';
 import {
   STORE_SOUND_PREFS_EVENT,
   loadStoreSoundPrefs,
@@ -29,6 +31,8 @@ type AppearanceDraft = {
   tagline: string;
   promo_badge: string;
   highlight_color: string;
+  legal_name: string;
+  afm: string;
 };
 
 export function StoreSettings({ storeId }: StoreSettingsProps) {
@@ -43,6 +47,8 @@ export function StoreSettings({ storeId }: StoreSettingsProps) {
     tagline: '',
     promo_badge: '',
     highlight_color: '',
+    legal_name: '',
+    afm: '',
   });
   const [saving, setSaving] = useState(false);
   // Local-device sound preferences (same module the N-store call view uses).
@@ -83,6 +89,8 @@ export function StoreSettings({ storeId }: StoreSettingsProps) {
         tagline: (store as any).tagline ?? '',
         promo_badge: (store as any).promo_badge ?? '',
         highlight_color: (store as any).highlight_color ?? '',
+        legal_name: store.legal_name ?? '',
+        afm: store.afm ?? '',
       });
     }
   }, [
@@ -95,6 +103,8 @@ export function StoreSettings({ storeId }: StoreSettingsProps) {
     (store as any)?.tagline,
     (store as any)?.promo_badge,
     (store as any)?.highlight_color,
+    store?.legal_name,
+    store?.afm,
   ]);
 
   const dirty = !!store && (
@@ -105,11 +115,18 @@ export function StoreSettings({ storeId }: StoreSettingsProps) {
     draft.cover_image_url !== ((store as any).cover_image_url ?? '') ||
     draft.tagline !== ((store as any).tagline ?? '') ||
     draft.promo_badge !== ((store as any).promo_badge ?? '') ||
-    draft.highlight_color !== ((store as any).highlight_color ?? '')
+    draft.highlight_color !== ((store as any).highlight_color ?? '') ||
+    draft.legal_name !== (store.legal_name ?? '') ||
+    draft.afm !== (store.afm ?? '')
   );
 
   const handleSave = async () => {
     if (!dirty) return;
+    const afm = draft.afm.replace(/\s/g, '');
+    if (afm && !isValidAfm(afm)) {
+      toast.error('Το ΑΦΜ δεν είναι σωστό. Έλεγξε τα 9 ψηφία.');
+      return;
+    }
     setSaving(true);
     await updateStore({
       name: draft.name.trim(),
@@ -120,6 +137,8 @@ export function StoreSettings({ storeId }: StoreSettingsProps) {
       tagline: draft.tagline.trim() || null,
       promo_badge: draft.promo_badge.trim() || null,
       highlight_color: draft.highlight_color.trim() || null,
+      legal_name: draft.legal_name.trim() || null,
+      afm: afm || null,
     } as any, storeId);
     setSaving(false);
   };
@@ -458,6 +477,19 @@ export function StoreSettings({ storeId }: StoreSettingsProps) {
               <p className="text-[11px] text-muted-foreground/80">
                 Με την αποθήκευση η διεύθυνση επανατοποθετείται αυτόματα στον χάρτη για οδηγούς & πελάτες.
               </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="store-legal" className="text-xs text-muted-foreground">Επωνυμία επιχείρησης</Label>
+                <Input id="store-legal" value={draft.legal_name} maxLength={120}
+                  onChange={(e) => setDraft((p) => ({ ...p, legal_name: e.target.value }))} placeholder="Όπως στην εφορία" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="store-afm" className="text-xs text-muted-foreground">ΑΦΜ (φαίνεται στα στοιχεία του καταστήματος)</Label>
+                <Input id="store-afm" value={draft.afm} maxLength={11} inputMode="numeric"
+                  onChange={(e) => setDraft((p) => ({ ...p, afm: e.target.value }))} placeholder="9 ψηφία" />
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

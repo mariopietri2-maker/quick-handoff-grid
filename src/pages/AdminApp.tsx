@@ -43,6 +43,8 @@ const AdminAuditTab          = lazy(() => import('@/components/admin/AdminAuditT
 const FeatureFlagsManager    = lazy(() => import('@/components/admin/FeatureFlagsManager'));
 const StripePaymentsSettings = lazy(() => import('@/components/admin/StripePaymentsSettings'));
 const EpsilonInvoicingPanel = lazy(() => import('@/components/admin/EpsilonInvoicingPanel'));
+const AdminTimologio = lazy(() => import('@/components/admin/AdminTimologio'));
+const AdminNewDishes = lazy(() => import('@/components/admin/AdminNewDishes'));
 const ApiConnectionsPanel = lazy(() => import('@/components/admin/ApiConnectionsPanel'));
 const CallRolesPanel = lazy(() => import('@/components/admin/CallRolesPanel'));
 const StoreCallsPanel = lazy(() => import('@/components/admin/StoreCallsPanel'));
@@ -596,6 +598,10 @@ export default function AdminApp() {
         return <AiDynamicPricing />;
       case 'stripe_payments':
         return <StripePaymentsSettings />;
+      case 'timologio':
+        return <AdminTimologio />;
+      case 'new_dishes':
+        return <AdminNewDishes />;
       case 'epsilon_invoicing':
         return <EpsilonInvoicingPanel />;
       case 'api_connections':

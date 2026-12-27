@@ -133,7 +133,7 @@ export default function StoreExternalOrderIngest({ storeId }: Props) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const { data, error } = await (supabase as any).rpc('resolve_commission_pct', {
+      const { data, error } = await (supabase as any).rpc('my_store_commission', {
         p_store_id: storeId,
         p_food_total: Math.max(totalAmount, 0),
       });

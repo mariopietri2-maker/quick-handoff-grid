@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { STORE_COLUMNS, fetchStoreTerms, withTerms } from '@/lib/store-terms';
 import type { Database } from '@/integrations/supabase/types';
 
 type OrderRow = Database['public']['Tables']['orders']['Row'];
@@ -99,12 +100,12 @@ export function useAdminData() {
     queryKey: ['admin-stores'],
     refetchInterval: poll,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('stores')
-        .select('*')
-        .order('created_at', { ascending: false });
+      const [{ data, error }, terms] = await Promise.all([
+        (supabase as any).from('stores').select(STORE_COLUMNS).order('created_at', { ascending: false }),
+        fetchStoreTerms(),
+      ]);
       if (error) throw error;
-      return (data ?? []) as StoreRow[];
+      return withTerms((data ?? []) as StoreRow[], terms) as StoreRow[];
     },
   });
 

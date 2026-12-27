@@ -64,6 +64,7 @@ export const NAV_SECTIONS = [
     defaultTab: 'stores',
     tabs: [
       { id: 'stores', label: 'Καταστήματα' },
+      { id: 'new_dishes', label: 'Νέα πιάτα' },
       { id: 'store_applications', label: 'Αιτήσεις' },
       { id: 'store_registry', label: 'Μητρώο' },
       { id: 'platform_mode', label: 'Παράδοση & ETA' },
@@ -96,6 +97,7 @@ export const NAV_SECTIONS = [
       { id: 'finance_overview', label: 'Σύνοψη' },
       { id: 'store_payables', label: 'Πληρωμές καταστημάτων' },
       { id: 'stripe_payments', label: 'Stripe' },
+      { id: 'timologio', label: 'e-timologio' },
       { id: 'epsilon_invoicing', label: 'Epsilon Τιμολόγηση' },
       { id: 'refunds', label: 'Επιστροφές' },
       { id: 'promo_codes', label: 'Κωδικοί έκπτωσης' },

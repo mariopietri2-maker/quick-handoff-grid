@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { fetchCommission } from '@/lib/store-terms';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Wallet, TrendingUp, Lock, Banknote, FileDown, Loader2, Eye, EyeOff } from 'lucide-react';
@@ -75,12 +76,7 @@ export default function StoreWalletCard({ storeId }: Props) {
   const { data: storeMeta } = useQuery({
     queryKey: ['store-commission', storeId],
     queryFn: async () => {
-      const { data } = await (supabase as any)
-        .from('stores')
-        .select('commission_pct, name')
-        .eq('id', storeId)
-        .maybeSingle();
-      return data as { commission_pct: number | null; name: string } | null;
+      return { commission_pct: await fetchCommission(storeId) };
     },
     enabled: !!storeId,
   });

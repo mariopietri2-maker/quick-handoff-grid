@@ -6,6 +6,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { cn } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
+import { fetchCommission } from '@/lib/store-terms';
 import { useStoreAnalytics } from '@/hooks/useStoreAnalytics';
 import { OrderQueue } from './OrderQueue';
 import type { OrderWithItems } from '@/hooks/useOrders';
@@ -34,12 +35,14 @@ export default function StoreDashboard({
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const { data } = await supabase.from('stores').select('busy_mode, fulfilment_mode, commission_pct, image_url').eq('id', storeId).maybeSingle();
+      const [{ data }, pct] = await Promise.all([
+        supabase.from('stores').select('busy_mode, fulfilment_mode, image_url').eq('id', storeId).maybeSingle(),
+        fetchCommission(storeId),
+      ]);
       if (cancelled || !data) return;
       setBusyModeLocal(!!(data as { busy_mode?: boolean }).busy_mode);
       setFulfilmentMode((data as { fulfilment_mode?: string }).fulfilment_mode === 'store' ? 'store' : 'platform');
       rememberStoreLogo(storeId, (data as { image_url?: string | null }).image_url);
-      const pct = (data as { commission_pct?: number | null }).commission_pct;
       setCommissionPct(pct == null ? 7 : Number(pct));
     })();
     return () => { cancelled = true; };

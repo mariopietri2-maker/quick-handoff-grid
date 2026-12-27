@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { fetchStoreTerms, withTerms } from '@/lib/store-terms';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { Card, CardContent } from '@/components/ui/card';
@@ -37,8 +38,8 @@ export default function StorePayablesPanel() {
   const { data, isLoading } = useQuery({
     queryKey: ['admin-store-payables'],
     queryFn: async () => {
-      const [{ data: stores, error: e1 }, { data: wallets, error: e2 }, { data: delivered, error: e3 }] = await Promise.all([
-        supabase.from('stores').select('id, name, owner_id, is_active, commission_pct'),
+      const [{ data: storeRows, error: e1 }, { data: wallets, error: e2 }, { data: delivered, error: e3 }, terms] = await Promise.all([
+        supabase.from('stores').select('id, name, owner_id, is_active'),
         (supabase as any).from('store_wallets').select('store_id, available_balance, lifetime_earnings, updated_at'),
         supabase
           .from('orders')
@@ -46,7 +47,9 @@ export default function StorePayablesPanel() {
           .eq('status', 'delivered' as any)
           .order('created_at', { ascending: false })
           .limit(5000),
+        fetchStoreTerms(),
       ]);
+      const stores = withTerms(storeRows ?? [], terms);
       if (e1) throw e1;
       if (e2) throw e2;
       if (e3) throw e3;

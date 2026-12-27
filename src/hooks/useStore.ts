@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { STORE_COLUMNS, fetchStoreTerms, withTerms } from '@/lib/store-terms';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
 import { geocodeAddress } from '@/lib/geocode';
@@ -42,11 +43,14 @@ export function useStore() {
 
   const fetchStores = useCallback(async () => {
     if (!user) return;
-    const { data, error } = await supabase
-      .from('stores')
-      .select('*')
-      .eq('owner_id', user.id)
-      .order('created_at', { ascending: true });
+    const [{ data, error }, terms] = await Promise.all([
+      (supabase as any)
+        .from('stores')
+        .select(STORE_COLUMNS)
+        .eq('owner_id', user.id)
+        .order('created_at', { ascending: true }),
+      fetchStoreTerms(),
+    ]);
 
     if (error) {
       setStores([]);
@@ -54,7 +58,7 @@ export function useStore() {
       return;
     }
 
-    const raw = (data ?? []) as StoreRow[];
+    const raw = withTerms((data ?? []) as StoreRow[], terms) as StoreRow[];
     // Deduplicate by id (owner rows can appear twice if views/joins misconfigured)
     const seen = new Set<string>();
     const list = raw.filter((s) => {
@@ -109,7 +113,7 @@ export function useStore() {
     const { data, error } = await supabase
       .from('stores')
       .insert({ ...storeData, ...(geo ?? {}), owner_id: user.id })
-      .select()
+      .select('id')
       .single();
 
     if (error) {
