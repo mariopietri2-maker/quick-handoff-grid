@@ -165,6 +165,12 @@ async function serveApk(filename, res) {
 }
 
 const server = http.createServer(async (req, res) => {
+  // Nobody may show the site inside their own page, and browsers always use https.
+  res.setHeader('x-frame-options', 'SAMEORIGIN');
+  res.setHeader('content-security-policy', "frame-ancestors 'self'");
+  res.setHeader('x-content-type-options', 'nosniff');
+  res.setHeader('referrer-policy', 'strict-origin-when-cross-origin');
+  res.setHeader('strict-transport-security', 'max-age=31536000');
   const sendIndex = async () => {
     const body = await readFile(join(DIST, 'index.html'));
     res.writeHead(200, { 'content-type': MIME['.html'], 'cache-control': 'no-cache' });
