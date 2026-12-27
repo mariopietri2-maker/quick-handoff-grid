@@ -647,10 +647,7 @@ private fun FreshStoreCard(
                     }
                     Text(
                         when {
-                            !active || !openNow -> nextOpenHint(store)?.let { hint ->
-                                if (hint.startsWith("Ανοίγει") || hint.startsWith("Κλειστό")) hint
-                                else trf("Κλειστό · Ανοίγει %s", hint)
-                            } ?: tr("Κλειστό")
+                            !active || !openNow -> storeClosedLabel(store)
                             else -> tr("Ανοιχτό")
                         },
                         color = Color.White,
@@ -846,7 +843,6 @@ private fun FreshStoreCard(
 }
 
 
-// FreshMenuRow extracted
 
 @Composable
 private fun PaymentMethodsScreen(
@@ -872,7 +868,7 @@ private fun PaymentMethodsScreen(
         }
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (!state.error.isNullOrBlank()) {
-                Text(state.error!!, color = Color(0xFFB91C1C), fontWeight = FontWeight.SemiBold)
+                Text(state.error!!, color = FreshRose, fontWeight = FontWeight.SemiBold)
             }
             if (!state.info.isNullOrBlank()) {
                 Text(state.info!!, color = FreshGreenDark, fontWeight = FontWeight.Medium)
@@ -1440,7 +1436,7 @@ item {
                     if (state.paymentMethod == "card") {
                         Spacer(Modifier.height(10.dp))
                         Surface(
-                            color = Color(0xFFFFF4EC),
+                            color = FreshTealSoft,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
@@ -1729,7 +1725,7 @@ private fun AddressPickerScreen(
                 state.savedAddresses.forEach { sa ->
                     Surface(
                         onClick = { onSelectSaved(sa); onBack() },
-                        color = if (sa.is_default == true) FreshGreenSoft else Color.White,
+                        color = if (sa.is_default == true) FreshGreenSoft else FreshSurface,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).shadow(2.dp, RoundedCornerShape(14.dp)),
                     ) {
@@ -1770,7 +1766,7 @@ private fun AddressPickerScreen(
                             onPickSuggestion(s)
                         },
                         shape = RoundedCornerShape(12.dp),
-                        color = Color.White,
+                        color = FreshSurface,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 4.dp),
@@ -2306,7 +2302,7 @@ private fun BrowseTab(
                                         onSearch("")
                                         selectedCategoryId = cat.id
                                     },
-                                    color = Color.White,
+                                    color = FreshSurface,
                                     shape = RoundedCornerShape(18.dp),
                                     shadowElevation = 3.dp,
                                     modifier = Modifier.weight(1f),
@@ -3051,7 +3047,7 @@ private fun PaymentChoice(
 ) {
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = if (selected) FreshGreenSoft else Color.White,
+        color = if (selected) FreshGreenSoft else FreshSurface,
         border = androidx.compose.foundation.BorderStroke(
             if (selected) 2.dp else 1.5.dp,
             if (selected) FreshGreen else FreshChip,
@@ -3299,7 +3295,7 @@ private fun CancelledDetails(
 ) {
     val (money, isRefund) = cancelMoneyLine(order)
     Surface(
-        color = if (isRefund) FreshGreenSoft else Color.White,
+        color = if (isRefund) FreshGreenSoft else FreshSurface,
         shape = RoundedCornerShape(16.dp),
         border = if (isRefund) null else androidx.compose.foundation.BorderStroke(1.dp, FreshChip),
         modifier = Modifier.fillMaxWidth(),
@@ -4188,7 +4184,7 @@ internal fun StoreInfoSheet(
                     InfoLine(tr("Διεύθυνση"), store.address ?: "—")
                     InfoLine(tr("Ελάχιστη παραγγελία"), "€%.0f".format(min))
                     InfoLine("Παράδοση", if (store.covers_delivery_fee == true) "Δωρεάν παράδοση" else storeFulfilmentLabel(store))
-                    InfoLine(tr("Κατάσταση"), if (isStoreOpenNow(store)) tr("Ανοιχτό") else (nextOpenHint(store)?.let { trf("Κλειστό · %s", it) } ?: tr("Κλειστό")))
+                    InfoLine(tr("Κατάσταση"), if (isStoreOpenNow(store)) tr("Ανοιχτό") else storeClosedLabel(store))
                     Spacer(Modifier.height(12.dp))
                     Text(tr("Ωράριο"), fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(6.dp))

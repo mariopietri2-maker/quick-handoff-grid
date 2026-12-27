@@ -93,19 +93,17 @@ import com.freshdelivery.nativecustomer.ui.theme.FreshGreen
 import com.freshdelivery.nativecustomer.ui.theme.FreshGreenDark
 import com.freshdelivery.nativecustomer.ui.theme.FreshInk
 import com.freshdelivery.nativecustomer.ui.theme.FreshMuted
+import com.freshdelivery.nativecustomer.ui.theme.FreshPlaceholder
+import com.freshdelivery.nativecustomer.ui.theme.FreshPalette
+import com.freshdelivery.nativecustomer.ui.theme.FreshBg
 import com.freshdelivery.nativecustomer.ui.theme.FreshRose
 import com.freshdelivery.nativecustomer.data.StoreRating
 import kotlinx.coroutines.launch
 
 // Same look as the iPhone app: cream home with big store cards, clean white menu page.
 
-private val Cream = Color(0xFFFFF7EC)
-private val Peach = FreshGreenSoft
-
-private fun storeClosedLabel(store: StoreRow): String =
-    nextOpenHint(store)?.let { hint ->
-        if (hint.startsWith("Ανοίγει") || hint.startsWith("Κλειστό")) hint else "Κλειστό · Ανοίγει $hint"
-    } ?: tr("Κλειστό")
+private val Cream: Color get() = if (FreshPalette.dark) FreshBg else Color(0xFFFFF7EC)
+private val Peach: Color get() = FreshGreenSoft
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -238,7 +236,7 @@ internal fun CleanHomeTab(
                     value = state.searchQuery,
                     onValueChange = onSearch,
                     singleLine = true,
-                    placeholder = { Text(tr("Κατάστημα ή πιάτο (π.χ. πίτσα, κρέπα)"), color = FreshMuted) },
+                    placeholder = { Text(tr("Κατάστημα ή πιάτο, π.χ. πίτσα"), color = FreshMuted, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     leadingIcon = { Icon(Icons.Outlined.Search, null, tint = FreshMuted) },
                     trailingIcon = if (searching) {
                         { IconButton(onClick = { onSearch(""); focus.clearFocus() }) { Icon(Icons.Outlined.Close, tr("Καθαρισμός"), tint = FreshMuted) } }
@@ -282,7 +280,7 @@ internal fun CleanHomeTab(
                             Surface(color = FreshWarnBg, modifier = Modifier.fillMaxWidth()) {
                                 Text(
                                     tr("Χωρίς σύνδεση — τα δεδομένα μπορεί να μην είναι ενημερωμένα."),
-                                    color = Color(0xFFB45309),
+                                    color = FreshGreenDark,
                                     fontWeight = FontWeight.SemiBold,
                                     style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -468,7 +466,7 @@ private fun CleanStoreCard(
             .alpha(if (open) 1f else 0.6f)
             .clickable(onClick = onClick),
     ) {
-        Box(Modifier.fillMaxWidth().height(156.dp).background(if (open) Peach else Color(0xFFEDEDED))) {
+        Box(Modifier.fillMaxWidth().height(156.dp).background(if (open) Peach else FreshPlaceholder)) {
             val url = store.cover_image_url?.takeIf { it.isNotBlank() } ?: store.image_url
             if (!url.isNullOrBlank()) {
                 AsyncImage(
@@ -510,7 +508,7 @@ private fun CleanStoreCard(
             Surface(
                 onClick = onToggleFavorite,
                 shape = CircleShape,
-                color = Color.White,
+                color = FreshSurface,
                 modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(36.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -684,11 +682,11 @@ internal fun CleanMenuScreen(
                             if (!isStoreOpenNow(store)) {
                                 Surface(color = FreshWarnBg, shape = RoundedCornerShape(12.dp), modifier = Modifier.padding(top = 6.dp)) {
                                     Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Outlined.DarkMode, null, tint = Color(0xFFB45309), modifier = Modifier.size(16.dp))
+                                        Icon(Icons.Outlined.DarkMode, null, tint = FreshGreenDark, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(8.dp))
                                         Text(
                                             storeClosedLabel(store) + tr(" — μπορείς να δεις το μενού."),
-                                            color = Color(0xFF9A3412),
+                                            color = FreshGreenDark,
                                             fontWeight = FontWeight.SemiBold,
                                             style = MaterialTheme.typography.bodySmall,
                                         )
@@ -787,7 +785,7 @@ private fun CleanMenuRow(item: MenuItemRow, highlighted: Boolean, offer: Boolean
     Row(
         Modifier
             .fillMaxWidth()
-            .background(if (highlighted) Peach else Color.White)
+            .background(if (highlighted) Peach else FreshSurface)
             .clickable(onClick = onOpen)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -808,6 +806,7 @@ private fun CleanMenuRow(item: MenuItemRow, highlighted: Boolean, offer: Boolean
             item.description?.takeIf { it.isNotBlank() }?.let {
                 Text(it, color = FreshMuted, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
+            DishTags(item) // vegan, spicy, allergens (shows nothing when the store hasn't filled them in)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("€%.2f".format(item.price), fontWeight = FontWeight.Bold, color = FreshInk, style = MaterialTheme.typography.bodyMedium)
                 if (!available) {

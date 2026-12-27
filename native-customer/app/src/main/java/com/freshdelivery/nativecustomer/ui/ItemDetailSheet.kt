@@ -15,12 +15,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -58,23 +55,18 @@ internal fun ItemDetailSheet(item: MenuItemRow, onClose: () -> Unit, onAdd: () -
     ) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                val photo = item.image_url?.takeIf { it.isNotBlank() }
                 Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(260.dp)
-                        .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                        .background(FreshPlaceholder),
-                    contentAlignment = Alignment.Center,
+                    if (photo != null) Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(FreshPlaceholder)
+                    else Modifier.fillMaxWidth().height(28.dp),
                 ) {
-                    if (!item.image_url.isNullOrBlank()) {
+                    if (photo != null) {
                         AsyncImage(
-                            model = item.image_url,
+                            model = photo,
                             contentDescription = item.name,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),
                         )
-                    } else {
-                        Icon(Icons.Outlined.ShoppingBag, null, tint = FreshMuted, modifier = Modifier.size(48.dp))
                     }
                     Box(
                         Modifier
@@ -82,7 +74,7 @@ internal fun ItemDetailSheet(item: MenuItemRow, onClose: () -> Unit, onAdd: () -
                             .padding(top = 10.dp)
                             .size(width = 42.dp, height = 5.dp)
                             .clip(RoundedCornerShape(3.dp))
-                            .background(Color.White.copy(alpha = 0.85f)),
+                            .background(if (photo != null) Color.White.copy(alpha = 0.85f) else FreshMuted.copy(alpha = 0.4f)),
                     )
                 }
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
@@ -114,7 +106,7 @@ internal fun ItemDetailSheet(item: MenuItemRow, onClose: () -> Unit, onAdd: () -
                         Spacer(Modifier.height(12.dp))
                         Surface(color = FreshChip, shape = RoundedCornerShape(12.dp)) {
                             Text(
-                                tr("Αλλεργιογόνα") + ": " + al.joinToString(", "),
+                                tr("Αλλεργιογόνα") + ": " + al.joinToString(", ") { allergenLabel(it) },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = FreshInk,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),

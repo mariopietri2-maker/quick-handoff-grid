@@ -46,7 +46,6 @@ import com.freshdelivery.nativecustomer.data.MenuItemRow
 import com.freshdelivery.nativecustomer.data.StoreRow
 import com.freshdelivery.nativecustomer.data.StoreTag
 import com.freshdelivery.nativecustomer.i18n.tr
-import com.freshdelivery.nativecustomer.i18n.trf
 import com.freshdelivery.nativecustomer.ui.theme.FreshInk
 import com.freshdelivery.nativecustomer.ui.theme.FreshSurface
 
@@ -89,7 +88,7 @@ internal fun CategoryPhotoRow(categories: List<BrowseCategory>, selectedId: Stri
                         .graphicsLayer { scaleX = scale; scaleY = scale }
                         .shadow(if (sel) 6.dp else 3.dp, CircleShape)
                         .clip(CircleShape)
-                        .background(Color.White)
+                        .background(FreshSurface)
                         .then(if (sel) Modifier.border(3.dp, Color(0xFFEA580C), CircleShape) else Modifier),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -124,14 +123,17 @@ internal fun CategoryPhotoRow(categories: List<BrowseCategory>, selectedId: Stri
  */
 @Composable
 internal fun SponsoredRow(state: CustomerUiState, onOpenStore: (StoreRow) -> Unit) {
+    // One card per store, even when it bought two placements: the banner with its own text or picture wins.
     val cards = remember(state.activeAds, state.stores) {
-        // A new store that already advertises isn't shown twice.
-        val paid = state.activeAds.filter { it.product != "new_store" }.map { it.store_id }.toSet()
         val order = mapOf("top_list" to 0, "home_banner" to 1, "new_store" to 2)
-        state.activeAds
-            .filter { it.product != "new_store" || it.store_id !in paid }
-            .sortedBy { order[it.product] ?: 3 }
-            .mapNotNull { ad -> state.stores.firstOrNull { it.id == ad.store_id }?.let { ad to it } }
+        state.activeAds.groupBy { it.store_id }.values
+            .sortedBy { ads -> ads.minOf { order[it.product] ?: 3 } }
+            .mapNotNull { ads ->
+                val store = state.stores.firstOrNull { it.id == ads.first().store_id } ?: return@mapNotNull null
+                val paid = ads.filter { it.product != "new_store" }.ifEmpty { ads }
+                val show = paid.firstOrNull { !it.headline.isNullOrBlank() || !it.image_url.isNullOrBlank() } ?: paid.minBy { order[it.product] ?: 3 }
+                Triple(show, paid, store)
+            }
     }
     if (cards.isEmpty()) return
     val act = LocalGrowth.current
@@ -147,14 +149,14 @@ internal fun SponsoredRow(state: CustomerUiState, onOpenStore: (StoreRow) -> Uni
             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            cards.forEach { (ad, store) ->
+            cards.forEach { (ad, paid, store) ->
                 SponsoredBannerCard(
                     ad = ad,
                     store = store,
                     tags = state.storeTags[store.id].orEmpty(),
-                    onShown = { act(GrowthAction.AdEvent(ad.id, "view")) },
+                    onShown = { paid.forEach { act(GrowthAction.AdEvent(it.id, "view")) } },
                     onClick = {
-                        act(GrowthAction.AdEvent(ad.id, "click"))
+                        paid.forEach { act(GrowthAction.AdEvent(it.id, "click")) }
                         onOpenStore(store)
                     },
                 )
@@ -215,10 +217,7 @@ private fun SponsoredBannerCard(
                 modifier = Modifier.align(Alignment.TopEnd).padding(10.dp),
             ) {
                 Text(
-                    nextOpenHint(store)?.let { hint ->
-                        if (hint.startsWith("Ανοίγει") || hint.startsWith("Κλειστό")) hint
-                        else trf("Κλειστό · Ανοίγει %s", hint)
-                    } ?: tr("Κλειστό"),
+                    storeClosedLabel(store),
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.labelSmall,

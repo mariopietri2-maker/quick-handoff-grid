@@ -3,6 +3,9 @@ package com.freshdelivery.nativecustomer.ui
 
 import com.freshdelivery.nativecustomer.i18n.tr
 import com.freshdelivery.nativecustomer.i18n.trf
+import com.freshdelivery.nativecustomer.ui.theme.FreshRose
+import com.freshdelivery.nativecustomer.ui.theme.FreshPalette
+import com.freshdelivery.nativecustomer.ui.theme.FreshGold
 import com.freshdelivery.nativecustomer.ui.theme.FreshSurface
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -168,7 +171,7 @@ private fun ModeTab(title: String, sub: String, selected: Boolean, modifier: Mod
     Column(
         modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) Color.White else Color.Transparent)
+            .background(if (selected) FreshSurface else Color.Transparent)
             .then(if (selected) Modifier.border(1.5.dp, FreshGreen, RoundedCornerShape(12.dp)) else Modifier)
             .clickable(onClick = onClick)
             .padding(vertical = 10.dp),
@@ -325,11 +328,13 @@ internal fun allergenLabel(key: String): String = ALLERGEN_EL[key.lowercase()] ?
 @Composable
 internal fun DishTags(item: MenuItemRow) {
     val tags = buildList {
-        if (item.is_vegan == true) add("🌱 Vegan" to Color(0xFF15803D))
-        else if (item.is_vegetarian == true) add("🥗 Χορτοφαγικό" to Color(0xFF15803D))
-        if (item.is_gluten_free == true) add("🌾 Χωρίς γλουτένη" to Color(0xFFB45309))
+        val green = if (FreshPalette.dark) Color(0xFF4ADE80) else Color(0xFF15803D)
+        val brown = if (FreshPalette.dark) FreshGold else Color(0xFFB45309)
+        if (item.is_vegan == true) add("🌱 " + tr("Vegan") to green)
+        else if (item.is_vegetarian == true) add("🥗 " + tr("Χορτοφαγικό") to green)
+        if (item.is_gluten_free == true) add("🌾 " + tr("Χωρίς γλουτένη") to brown)
         val sp = (item.spicy_level ?: 0).coerceIn(0, 3)
-        if (sp > 0) add("🌶".repeat(sp) + tr(" Καυτερό") to Color(0xFFBE123C))
+        if (sp > 0) add("🌶".repeat(sp) + tr(" Καυτερό") to if (FreshPalette.dark) FreshRose else Color(0xFFBE123C))
     }
     val allergens = item.allergens.orEmpty().filter { it.isNotBlank() }
     if (tags.isEmpty() && allergens.isEmpty()) return
@@ -344,7 +349,7 @@ internal fun DishTags(item: MenuItemRow) {
             Box(Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFFF59E0B).copy(alpha = 0.12f)).padding(horizontal = 6.dp, vertical = 2.dp)) {
                 Text(
                     tr("⚠️ Περιέχει: ") + allergens.joinToString(", ") { allergenLabel(it) },
-                    color = Color(0xFF92400E),
+                    color = if (FreshPalette.dark) FreshGold else Color(0xFF92400E),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
