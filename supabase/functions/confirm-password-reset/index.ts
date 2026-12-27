@@ -48,43 +48,13 @@ Deno.serve(async (req) => {
     return json({ error: "weak_password", message: "Ο κωδικός πρέπει να έχει τουλάχιστον 6 χαρακτήρες." }, 400);
   }
 
-  const codeHash = await sha256Hex(`${email}:${otp}`);
-  const { data: rows, error } = await admin
-    .from("password_reset_otps")
-    .select("id, user_id, attempts, expires_at, consumed_at")
-    .eq("email", email)
-    .eq("code_hash", codeHash)
-    .is("consumed_at", null)
-    .order("created_at", { ascending: false })
-    .limit(1);
-
-  if (error) return json({ error: error.message }, 500);
-  const row = rows?.[0];
-  if (!row) {
-    // Bump attempts on latest open row for this email (anti-bruteforce signal).
-    const { data: latest } = await admin
-      .from("password_reset_otps")
-      .select("id, attempts")
-      .eq("email", email)
-      .is("consumed_at", null)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (latest) {
-      await admin
-        .from("password_reset_otps")
-        .update({ attempts: (latest.attempts ?? 0) + 1 })
-        .eq("id", latest.id);
-    }
+  // The try is counted first, in one step, on the newest open code (at most 8 tries per code).
+  // Only then is the code compared, so many tries at the same moment cannot slip through.
+  const { data: tries, error } = await admin.rpc("take_password_reset_try", { p_email: email });
+  if (error) return json({ error: "try_failed", message: "Κάτι πήγε στραβά. Δοκιμάστε ξανά." }, 500);
+  const row = (tries as { id: string; user_id: string; code_hash: string }[] | null)?.[0];
+  if (!row || row.code_hash !== (await sha256Hex(`${email}:${otp}`))) {
     return json({ error: "invalid_code", message: "Λάθος ή ληγμένος κωδικός." }, 400);
-  }
-
-  if (row.attempts >= 8) {
-    return json({ error: "too_many_attempts", message: "Πολλές προσπάθειες. Ζητήστε νέο κωδικό." }, 429);
-  }
-  if (new Date(row.expires_at).getTime() < Date.now()) {
-    await admin.from("password_reset_otps").update({ consumed_at: new Date().toISOString() }).eq("id", row.id);
-    return json({ error: "expired", message: "Ο κωδικός έληξε. Ζητήστε νέο." }, 400);
   }
 
   const { error: updErr } = await admin.auth.admin.updateUserById(row.user_id, { password });
@@ -92,12 +62,7 @@ Deno.serve(async (req) => {
     return json({ error: "update_failed", message: updErr.message }, 500);
   }
 
-  await admin.from("password_reset_otps").update({
-    consumed_at: new Date().toISOString(),
-    attempts: (row.attempts ?? 0) + 1,
-  }).eq("id", row.id);
-
-  // Invalidate any other open codes for this user.
+  // This code and any other open code of the user are used up.
   await admin
     .from("password_reset_otps")
     .update({ consumed_at: new Date().toISOString() })
