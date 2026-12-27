@@ -161,7 +161,7 @@ fun FeedbackScreen(
                     val sel = kind == key
                     Surface(
                         onClick = { kind = key },
-                        color = if (sel) FreshGreenSoft else Color.White,
+                        color = if (sel) FreshGreenSoft else FreshSurface,
                         shape = RoundedCornerShape(999.dp),
                         border = androidx.compose.foundation.BorderStroke(if (sel) 1.5.dp else 1.dp, if (sel) FreshGreen else FreshSand),
                     ) {

@@ -123,40 +123,19 @@ private fun withinSchedule(store: StoreRow, at: LocalDateTime? = null): Boolean 
     return nowMin >= openMin && nowMin <= closeMin
 }
 
-/** Next open window label for closed stores, e.g. "Ανοίγει 12:00" or null. */
+/** Label of a closed store: "Κλειστό · Ανοίγει 12:00", or "Κλειστό τώρα" when it should be open by its hours. */
+internal fun storeClosedLabel(store: StoreRow): String =
+    nextOpenHint(store)?.let { trf("Κλειστό · %s", it) } ?: tr("Κλειστό τώρα")
 
-/** True if store is closed now but opens within [withinMin] minutes (Europe/Athens). */
-internal fun isOpeningSoon(store: StoreRow, withinMin: Int = 60): Boolean {
-    if (isStoreOpenNow(store)) return false
-    if (store.is_active == false) return false
-    if (store.status_override?.trim()?.lowercase() in setOf("closed", "force_closed")) return false
-    val hours = store.opening_hours ?: return false
-    val now = LocalDateTime.now(ZoneId.of("Europe/Athens"))
-    val key = when (now.dayOfWeek) {
-        DayOfWeek.MONDAY -> "mon"
-        DayOfWeek.TUESDAY -> "tue"
-        DayOfWeek.WEDNESDAY -> "wed"
-        DayOfWeek.THURSDAY -> "thu"
-        DayOfWeek.FRIDAY -> "fri"
-        DayOfWeek.SATURDAY -> "sat"
-        DayOfWeek.SUNDAY -> "sun"
-    }
-    val obj = hours.jsonObject[key]?.jsonObject ?: return false
-    val enabled = obj["enabled"]?.jsonPrimitive?.booleanOrNull ?: true
-    if (!enabled) return false
-    val open = obj["open"]?.jsonPrimitive?.contentOrNull ?: return false
-    val parts = open.trim().split(":")
-    if (parts.size != 2) return false
-    val openMin = (parts[0].toIntOrNull() ?: return false) * 60 + (parts[1].toIntOrNull() ?: 0)
-    val nowMin = now.hour * 60 + now.minute
-    val delta = openMin - nowMin
-    return delta in 1..withinMin
-}
-
+/**
+ * When a closed store opens next by its own hours: "Ανοίγει 12:00", "Ανοίγει αύριο 17:00", "Ανοίγει Τρί 12:00".
+ * Null when that is unknown: it should be open right now, or it has no hours.
+ * status_override says nothing about this: the server sets it to "closed" at the end of every shift.
+ */
 internal fun nextOpenHint(store: StoreRow): String? {
     if (isStoreOpenNow(store)) return null
-    if (store.status_override == "closed") return "Κλειστό σήμερα"
     val hours = store.opening_hours ?: return null
+    if (withinSchedule(store)) return null
     val now = LocalDateTime.now(ZoneId.of("Europe/Athens"))
     val days = listOf(
         DayOfWeek.MONDAY to "mon",
@@ -188,19 +167,17 @@ internal fun nextOpenHint(store: StoreRow): String? {
             return trf("Ανοίγει %s", fmt(openMin))
         }
         if (offset > 0) {
-            val label = when (offset) {
-                1 -> tr("Αύριο")
-                else -> when (day) {
-                    DayOfWeek.MONDAY -> tr("Δευ")
-                    DayOfWeek.TUESDAY -> tr("Τρί")
-                    DayOfWeek.WEDNESDAY -> tr("Τετ")
-                    DayOfWeek.THURSDAY -> tr("Πέμ")
-                    DayOfWeek.FRIDAY -> tr("Παρ")
-                    DayOfWeek.SATURDAY -> tr("Σάβ")
-                    DayOfWeek.SUNDAY -> tr("Κυρ")
-                }
+            if (offset == 1) return trf("Ανοίγει αύριο %s", fmt(openMin))
+            val label = when (day) {
+                DayOfWeek.MONDAY -> tr("Δευ")
+                DayOfWeek.TUESDAY -> tr("Τρί")
+                DayOfWeek.WEDNESDAY -> tr("Τετ")
+                DayOfWeek.THURSDAY -> tr("Πέμ")
+                DayOfWeek.FRIDAY -> tr("Παρ")
+                DayOfWeek.SATURDAY -> tr("Σάβ")
+                DayOfWeek.SUNDAY -> tr("Κυρ")
             }
-            return "$label ${fmt(openMin)}"
+            return trf("Ανοίγει %s", "$label ${fmt(openMin)}")
         }
     }
     return null

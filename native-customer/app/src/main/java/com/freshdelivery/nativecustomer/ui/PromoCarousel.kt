@@ -3,6 +3,20 @@ package com.freshdelivery.nativecustomer.ui
 
 import com.freshdelivery.nativecustomer.i18n.tr
 import com.freshdelivery.nativecustomer.i18n.trf
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.platform.LocalDensity
+import com.airbnb.lottie.compose.LottieAnimation
+import com.airbnb.lottie.compose.LottieCompositionSpec
+import com.airbnb.lottie.compose.LottieConstants
+import com.airbnb.lottie.compose.animateLottieCompositionAsState
+import com.airbnb.lottie.compose.rememberLottieComposition
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -57,7 +71,7 @@ internal fun PromoCarousel(
     LaunchedEffect(promos.size) {
         if (promos.size <= 1) return@LaunchedEffect
         while (true) {
-            delay(4200)
+            delay(5000) // one full round of a card's animation
             val next = (pagerState.currentPage + 1) % promos.size
             runCatching { pagerState.animateScrollToPage(next) }
         }
@@ -71,6 +85,18 @@ internal fun PromoCarousel(
             repeatMode = RepeatMode.Restart,
         ),
         label = "sheen",
+    )
+    val sway by infinite.animateFloat(
+        initialValue = -1f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1250, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "sway",
+    )
+    val pulse by infinite.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.05f,
+        animationSpec = infiniteRepeatable(tween(800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "pulse",
     )
     Column(
         Modifier
@@ -112,41 +138,48 @@ internal fun PromoCarousel(
                     .background(gradient)
                     .clickable { onPromoClick(promo) },
             ) {
-                val photo = promo.imageUrl?.takeIf { it.isNotBlank() }
+                val animation = promo.animationUrl
+                val photo = promo.imageUrl?.takeIf { it.isNotBlank() } ?: animation
+                val active = pagerState.currentPage == page
                 if (photo != null) {
-                    AsyncImage(
-                        model = photo,
-                        contentDescription = promo.title,
-                        contentScale = ContentScale.Crop,
-                        alignment = Alignment.CenterEnd,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                    // Darken the left side so the text stays readable over the photo.
+                    PromoArt(still = promo.imageUrl, animation = animation, title = promo.title, active = active)
+                    // Darken the left side so the text stays readable over the picture
+                    // (animated cards are already dark there and keep only a light shade).
                     Box(
                         Modifier
                             .fillMaxSize()
                             .background(
+                                if (animation != null) {
+                                    Brush.horizontalGradient(
+                                        0f to Color(0x6B000000),
+                                        0.34f to Color(0x29000000),
+                                        0.5f to Color.Transparent,
+                                    )
+                                } else {
+                                    Brush.horizontalGradient(
+                                        0f to Color(0xE6431407),
+                                        0.45f to Color(0x99431407),
+                                        0.7f to Color.Transparent,
+                                    )
+                                },
+                            ),
+                    )
+                }
+                if (animation == null) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                translationX = sheen * 400f
+                                alpha = 0.18f
+                            }
+                            .background(
                                 Brush.horizontalGradient(
-                                    0f to Color(0xE6431407),
-                                    0.45f to Color(0x99431407),
-                                    0.7f to Color.Transparent,
+                                    listOf(Color.Transparent, Color.White, Color.Transparent),
                                 ),
                             ),
                     )
                 }
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            translationX = sheen * 400f
-                            alpha = 0.18f
-                        }
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(Color.Transparent, Color.White, Color.Transparent),
-                            ),
-                        ),
-                )
                 Row(
                     Modifier.fillMaxSize().padding(18.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -194,12 +227,21 @@ internal fun PromoCarousel(
                                 fontWeight = FontWeight.ExtraBold,
                                 style = MaterialTheme.typography.labelMedium,
                                 modifier = Modifier
+                                    .graphicsLayer { scaleX = pulse; scaleY = pulse }
                                     .clip(RoundedCornerShape(99.dp))
                                     .background(Color(0xFFFDE047))
                                     .padding(horizontal = 10.dp, vertical = 4.dp),
                             )
                         }
                     }
+                }
+                promo.sticker?.let { text ->
+                    PromoSticker(
+                        text = text,
+                        active = active,
+                        sway = { sway },
+                        modifier = Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 12.dp),
+                    )
                 }
             }
         }
@@ -224,5 +266,99 @@ internal fun PromoCarousel(
                 }
             }
         }
+    }
+}
+
+/** The moving picture of a card: its animation when it has one, otherwise its photo with a slow zoom. */
+@Composable
+private fun PromoArt(still: String?, animation: String?, title: String, active: Boolean) {
+    val zoom by animateFloatAsState(
+        targetValue = if (active && animation == null) 1.12f else 1f,
+        animationSpec = tween(if (active) 6000 else 500, easing = LinearEasing),
+        label = "promoZoom",
+    )
+    if (!still.isNullOrBlank()) {
+        AsyncImage(
+            model = still,
+            contentDescription = title,
+            contentScale = ContentScale.Crop,
+            alignment = Alignment.CenterEnd,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = zoom
+                    scaleY = zoom
+                    transformOrigin = TransformOrigin(0.8f, 0.5f)
+                },
+        )
+    }
+    if (animation != null) {
+        // Until it is loaded (or if it can't be) the still picture above stays; frame 0 looks the same.
+        val composition by rememberLottieComposition(LottieCompositionSpec.Url(animation))
+        val progress by animateLottieCompositionAsState(
+            composition = composition,
+            isPlaying = active,
+            restartOnPlay = true,
+            iterations = LottieConstants.IterateForever,
+        )
+        if (composition != null) {
+            LottieAnimation(
+                composition = composition,
+                progress = { progress },
+                contentScale = ContentScale.Crop,
+                alignment = Alignment.CenterEnd,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+/** Yellow star with a short text ("ΔΩΡΟ", "−20%") that pops in when its card appears and then sways. */
+@Composable
+private fun PromoSticker(text: String, active: Boolean, sway: () -> Float, modifier: Modifier = Modifier) {
+    val pop = remember { Animatable(1f) }
+    LaunchedEffect(active) {
+        if (active) {
+            pop.snapTo(0f)
+            delay(350)
+            pop.animateTo(1f, spring(dampingRatio = 0.38f, stiffness = 320f))
+        }
+    }
+    val size = when {
+        text.length <= 3 -> 19.dp
+        text.length <= 5 -> 15.dp
+        text.length <= 8 -> 11.dp
+        else -> 9.dp
+    }
+    Box(
+        modifier
+            .size(68.dp)
+            .graphicsLayer {
+                scaleX = pop.value
+                scaleY = pop.value
+                rotationZ = -10f + 6f * sway()
+            }
+            .drawBehind {
+                val outer = this.size.minDimension / 2f
+                val star = Path()
+                for (i in 0 until 36) {
+                    val r = if (i % 2 == 0) outer else outer * 0.87f
+                    val a = Math.PI * i / 18
+                    val x = center.x + r * kotlin.math.cos(a).toFloat()
+                    val y = center.y + r * kotlin.math.sin(a).toFloat()
+                    if (i == 0) star.moveTo(x, y) else star.lineTo(x, y)
+                }
+                star.close()
+                drawPath(star, Color(0xFFFFD228))
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text,
+            color = Color(0xFF701C0A),
+            fontWeight = FontWeight.Black,
+            fontSize = with(LocalDensity.current) { size.toSp() },
+            maxLines = 1,
+        )
     }
 }

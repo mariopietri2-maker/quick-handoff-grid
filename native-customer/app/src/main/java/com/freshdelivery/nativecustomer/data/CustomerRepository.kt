@@ -122,13 +122,16 @@ class CustomerRepository(
      * Reads the PUBLISHED customer app config (mirrors web `useCustomerAppConfig.loadShared`).
      * Only branding fields are consumed natively today; games/tiles stay on defaults.
      */
-    suspend fun fetchAppConfig(): CustomerAppConfig {
+    suspend fun fetchAppConfig(): CustomerAppConfig = fetchAppConfigOrNull() ?: CustomerAppConfig()
+
+    /** null = couldn't be loaded (no connection): callers keep what they already show. */
+    suspend fun fetchAppConfigOrNull(): CustomerAppConfig? {
         val defaults = CustomerAppConfig()
         return runCatching {
             val row = client.from("customer_app_config")
                 .select(Columns.list("published_config"))
                 .decodeSingleOrNull<CustomerAppConfigRow>()
-            val cfg = row?.published_config?.jsonObject ?: return@runCatching defaults
+            val cfg = row?.published_config?.jsonObject ?: return@runCatching null
             val branding = cfg["branding"]?.jsonObject
             val layout = cfg["layout"]?.jsonObject
             fun brandStr(key: String): String? =
@@ -141,10 +144,15 @@ class CustomerRepository(
                 return null
             }
             val promosJson = cfg["promos"]?.jsonArray
+            val today = java.time.LocalDate.now(java.time.ZoneId.of("Europe/Athens")).toString()
             val promos = promosJson?.mapNotNull { el ->
                 val o = el.jsonObject
                 val enabled = o["enabled"]?.jsonPrimitive?.booleanOrNull ?: true
                 if (!enabled) return@mapNotNull null
+                fun text(key: String): String? = o[key]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+                // Admin "from / until" days (YYYY-MM-DD, both included).
+                if (text("starts_at")?.let { today < it.take(10) } == true) return@mapNotNull null
+                if (text("ends_at")?.let { today > it.take(10) } == true) return@mapNotNull null
                 PromoBanner(
                     tag = o["tag"]?.jsonPrimitive?.contentOrNull.orEmpty().ifBlank { "NEW" },
                     title = o["title"]?.jsonPrimitive?.contentOrNull.orEmpty(),
@@ -154,6 +162,8 @@ class CustomerRepository(
                     enabled = true,
                     imageUrl = o["image_url"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() },
                     storeId = (o["store_id"] ?: o["storeId"])?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() },
+                    animationUrl = text("animation_url"),
+                    sticker = text("sticker"),
                 )
             }?.filter { it.title.isNotBlank() }.orEmpty()
             defaults.copy(
@@ -164,13 +174,13 @@ class CustomerRepository(
                 showHeaderBrand = branding?.get("show_header_brand")
                     ?.jsonPrimitive?.booleanOrNull ?: true,
                 accentHsl = brandStr("accent_hsl"),
-                promos = promos.ifEmpty { defaults.promos },
+                promos = promos,
                 // Food-only launch: explicit opt-in. Set customer_app_config.published_config
                 // { layout: { show_retail_verticals: true } } when supermarkets go live.
                 showRetailVerticals = layoutBool("show_retail_verticals", "showRetailVerticals") ?: false,
                 googlePay = cfg["payments"]?.jsonObject?.get("google_pay")?.jsonPrimitive?.booleanOrNull ?: false,
             )
-        }.getOrDefault(defaults)
+        }.getOrNull()
     }
 
     suspend fun canManageGames(): Boolean = false

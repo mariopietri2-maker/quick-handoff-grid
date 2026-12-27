@@ -299,6 +299,8 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
     private var liveChatSessionJob: Job? = null
     /** When set, only show messages at/after this ISO timestamp (new chat after close). */
     private var liveChatSinceIso: String? = null
+    /** Code waiting for the first product in the cart. */
+    private var pendingCode: String? = null
     private var ticketJob: Job? = null
     private var searchJob: Job? = null
     private var gameShowUntilMs = 0L
@@ -313,7 +315,15 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         _state.value = _state.value.copy(gameShow = rollDailyGameShow())
         // Store free-delivery thresholds depend on the cart subtotal.
         viewModelScope.launch {
-            _state.map { it.cart to it.cartStoreId }.distinctUntilChanged().collect { recomputeDeliveryFee() }
+            _state.map { it.cart to it.cartStoreId }.distinctUntilChanged().collect { (cart, _) ->
+                recomputeDeliveryFee()
+                val code = pendingCode
+                if (code != null && cart.isNotEmpty()) {
+                    pendingCode = null
+                    _state.value = _state.value.copy(promoCodeInput = code)
+                    applyPromoCode()
+                }
+            }
         }
         loadAdminState()
         startNetworkMonitor()
@@ -1096,6 +1106,10 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
     /** App back in the foreground: stores (open/closed, photos) and the open menu may have changed. */
     fun onAppResumed() {
         refreshStores(force = true)
+        // New or ended offer cards show up without restarting the app.
+        if (_state.value.signedIn) viewModelScope.launch {
+            repo.fetchAppConfigOrNull()?.let { cfg -> _state.value = _state.value.copy(appConfig = cfg) }
+        }
         val open = _state.value.selectedStore ?: return
         viewModelScope.launch {
             runCatching { repo.fetchStoreById(open.id) }.getOrNull()?.let { fresh ->
@@ -1540,11 +1554,16 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Put the points code into the cart's coupon field and apply it. */
+    /** Put a code into the cart's coupon field and apply it: now, or as soon as the cart has something. */
     fun usePointsCoupon(code: String) {
         _state.value = _state.value.copy(promoCodeInput = code)
-        if (_state.value.cart.isNotEmpty()) applyPromoCode()
-        else _state.value = _state.value.copy(info = trf("Ο κωδικός %s μπήκε στο καλάθι — πάτα OK όταν προσθέσεις προϊόντα.", code))
+        if (_state.value.cart.isNotEmpty()) {
+            applyPromoCode()
+            _state.value = _state.value.copy(info = trf("Ο κωδικός %s μπήκε στο καλάθι.", code))
+        } else {
+            pendingCode = code
+            _state.value = _state.value.copy(info = trf("Ο κωδικός %s θα μπει μόνος του μόλις βάλεις κάτι στο καλάθι.", code))
+        }
     }
 
     fun applyPromoCode() {
@@ -2394,6 +2413,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                     activeAds = ads,
                     storeTags = tags,
                 )
+                loadSearchItems() // dishes also decide which food categories home shows
             }.onFailure { e ->
                 // Background catalogue refresh — never spam Home with a snackbar.
                 android.util.Log.w("CustomerVM", "refreshStores failed", e)
@@ -2520,6 +2540,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                 if (action.kind == "view" && !loggedAdViews.add(key)) return
                 viewModelScope.launch { runCatching { repo.logAdEvent(action.adId, action.kind, adViewerKey()) } }
             }
+            is GrowthAction.UseCode -> usePointsCoupon(action.code)
             is GrowthAction.ApplyInvite -> {
                 val code = action.code.trim()
                 if (code.isEmpty() || _state.value.applyingInvite) return

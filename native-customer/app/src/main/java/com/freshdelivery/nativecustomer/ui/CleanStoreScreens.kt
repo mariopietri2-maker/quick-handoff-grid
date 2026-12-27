@@ -93,19 +93,17 @@ import com.freshdelivery.nativecustomer.ui.theme.FreshGreen
 import com.freshdelivery.nativecustomer.ui.theme.FreshGreenDark
 import com.freshdelivery.nativecustomer.ui.theme.FreshInk
 import com.freshdelivery.nativecustomer.ui.theme.FreshMuted
+import com.freshdelivery.nativecustomer.ui.theme.FreshPlaceholder
+import com.freshdelivery.nativecustomer.ui.theme.FreshPalette
+import com.freshdelivery.nativecustomer.ui.theme.FreshBg
 import com.freshdelivery.nativecustomer.ui.theme.FreshRose
 import com.freshdelivery.nativecustomer.data.StoreRating
 import kotlinx.coroutines.launch
 
 // Same look as the iPhone app: cream home with big store cards, clean white menu page.
 
-private val Cream = Color(0xFFFFF7EC)
-private val Peach = FreshGreenSoft
-
-private fun storeClosedLabel(store: StoreRow): String =
-    nextOpenHint(store)?.let { hint ->
-        if (hint.startsWith("Ανοίγει") || hint.startsWith("Κλειστό")) hint else "Κλειστό · Ανοίγει $hint"
-    } ?: tr("Κλειστό")
+private val Cream: Color get() = if (FreshPalette.dark) FreshBg else Color(0xFFFFF7EC)
+private val Peach: Color get() = FreshGreenSoft
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -135,13 +133,21 @@ internal fun CleanHomeTab(
             (filter == HomeFilter.Fav && !anyFav) || (filter == HomeFilter.Near && !hasLocation)
         ) filter = HomeFilter.All
     }
-    val filtered = remember(base, filter, state.favoriteStoreIds, state.deliveryLat, state.deliveryLng) {
+    // Food categories (only the ones some store sells). Choosing one leaves just its stores on the page.
+    var category by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(filter, searching) { if (filter != HomeFilter.All || searching) category = null }
+    val itemsByStore = remember(state.searchItems) { state.searchItems.groupBy { it.store_id } }
+    val categories = remember(base, itemsByStore) {
+        BROWSE_CATEGORIES.filter { c -> base.any { storeMatchesCategory(it, c, itemsByStore[it.id]) } }
+    }
+    val chosen = categories.firstOrNull { it.id == category }
+    val filtered = remember(base, filter, chosen, itemsByStore, state.favoriteStoreIds, state.deliveryLat, state.deliveryLng) {
         val list = when (filter) {
             HomeFilter.Open -> base.filter { isStoreOpenNow(it) }
             HomeFilter.Deals -> base.filter { !it.promo_badge.isNullOrBlank() }
             HomeFilter.FreeDelivery -> base.filter { isFreeDeliveryStore(it) }
             HomeFilter.Fav -> base.filter { state.favoriteStoreIds.contains(it.id) }
-            else -> base
+            else -> if (chosen == null) base else base.filter { storeMatchesCategory(it, chosen, itemsByStore[it.id]) }
         }
         if (filter == HomeFilter.Near && hasLocation) {
             list.sortedBy { storeDistanceKm(state.deliveryLat!!, state.deliveryLng!!, it) }
@@ -151,7 +157,7 @@ internal fun CleanHomeTab(
     }
     val openStores = filtered.filter { it.is_active != false && isStoreOpenNow(it) }
     val closedStores = filtered.filter { !(it.is_active != false && isStoreOpenNow(it)) }
-    val showDiscovery = filter == HomeFilter.All && !searching
+    val showDiscovery = filter == HomeFilter.All && !searching && chosen == null
     val promos = state.appConfig.promos.filter { it.enabled && it.title.isNotBlank() }
     val reorders = state.orders.distinctBy { it.order.store_id }
         .mapNotNull { o -> state.stores.firstOrNull { it.id == o.order.store_id }?.let { s -> s to o } }
@@ -230,7 +236,7 @@ internal fun CleanHomeTab(
                     value = state.searchQuery,
                     onValueChange = onSearch,
                     singleLine = true,
-                    placeholder = { Text(tr("Κατάστημα ή πιάτο (π.χ. πίτσα, κρέπα)"), color = FreshMuted) },
+                    placeholder = { Text(tr("Κατάστημα ή πιάτο, π.χ. πίτσα"), color = FreshMuted, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     leadingIcon = { Icon(Icons.Outlined.Search, null, tint = FreshMuted) },
                     trailingIcon = if (searching) {
                         { IconButton(onClick = { onSearch(""); focus.clearFocus() }) { Icon(Icons.Outlined.Close, tr("Καθαρισμός"), tint = FreshMuted) } }
@@ -252,12 +258,12 @@ internal fun CleanHomeTab(
                         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 10.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        FreshFilterChip("Όλα", filter == HomeFilter.All) { filter = HomeFilter.All }
-                        FreshFilterChip("Ανοιχτά τώρα", filter == HomeFilter.Open) { filter = HomeFilter.Open }
-                        if (anyDeals) FreshFilterChip("Προσφορές", filter == HomeFilter.Deals) { filter = HomeFilter.Deals }
-                        if (anyFree) FreshFilterChip("Δωρεάν παράδοση", filter == HomeFilter.FreeDelivery) { filter = HomeFilter.FreeDelivery }
-                        if (anyFav) FreshFilterChip("Αγαπημένα", filter == HomeFilter.Fav) { filter = HomeFilter.Fav }
-                        if (hasLocation) FreshFilterChip("Κοντά μου", filter == HomeFilter.Near) { filter = HomeFilter.Near }
+                        FreshFilterChip(tr("Όλα"), filter == HomeFilter.All) { filter = HomeFilter.All }
+                        FreshFilterChip(tr("Ανοιχτά τώρα"), filter == HomeFilter.Open) { filter = HomeFilter.Open }
+                        if (anyDeals) FreshFilterChip(tr("Προσφορές"), filter == HomeFilter.Deals) { filter = HomeFilter.Deals }
+                        if (anyFree) FreshFilterChip(tr("Δωρεάν παράδοση"), filter == HomeFilter.FreeDelivery) { filter = HomeFilter.FreeDelivery }
+                        if (anyFav) FreshFilterChip(tr("Αγαπημένα"), filter == HomeFilter.Fav) { filter = HomeFilter.Fav }
+                        if (hasLocation) FreshFilterChip(tr("Κοντά μου"), filter == HomeFilter.Near) { filter = HomeFilter.Near }
                     }
                 }
             }
@@ -274,7 +280,7 @@ internal fun CleanHomeTab(
                             Surface(color = FreshWarnBg, modifier = Modifier.fillMaxWidth()) {
                                 Text(
                                     tr("Χωρίς σύνδεση — τα δεδομένα μπορεί να μην είναι ενημερωμένα."),
-                                    color = Color(0xFFB45309),
+                                    color = FreshGreenDark,
                                     fontWeight = FontWeight.SemiBold,
                                     style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -308,13 +314,25 @@ internal fun CleanHomeTab(
                             }
                         }
                     }
+                    if (!searching && filter == HomeFilter.All && categories.size > 1) {
+                        item(key = "categories") {
+                            CategoryPhotoRow(
+                                categories = categories,
+                                selectedId = chosen?.id,
+                                items = state.searchItems,
+                                onSelect = { id -> category = if (category == id) null else id },
+                            )
+                        }
+                    }
                     // Offers carousel (admin-managed)
                     if (showDiscovery && promos.isNotEmpty()) {
                         item(key = "promos") {
-                            Box(Modifier.padding(top = 12.dp)) {
+                            val act = LocalGrowth.current
+                            Box(Modifier.padding(top = if (categories.size > 1) 2.dp else 12.dp)) {
                                 PromoCarousel(
                                     promos = promos,
                                     onPromoClick = { promo ->
+                                        if (promo.code.isNotBlank()) act(com.freshdelivery.nativecustomer.data.GrowthAction.UseCode(promo.code.trim()))
                                         val sid = promo.storeId?.trim().orEmpty()
                                         val q = sid.ifBlank { promo.title }.lowercase()
                                         val store = state.stores.firstOrNull { it.id == sid }
@@ -324,6 +342,10 @@ internal fun CleanHomeTab(
                                 )
                             }
                         }
+                    }
+                    // Paid ads (store app → Προβολή)
+                    if (showDiscovery && state.activeAds.isNotEmpty()) {
+                        item(key = "ads") { SponsoredRow(state, onOpenStore) }
                     }
                     // Order again
                     if (showDiscovery && reorders.isNotEmpty()) {
@@ -358,16 +380,19 @@ internal fun CleanHomeTab(
                         }
                     }
                     // Stores — open first, then closed (each store once)
+                    if (!searching && filter != HomeFilter.Open && openStores.isEmpty() && closedStores.isNotEmpty()) {
+                        item(key = "all-closed") { AllClosedNote(closedStores) }
+                    }
                     if (openStores.isNotEmpty()) {
                         item { SectionTitle(if (searching) tr("Καταστήματα") else tr("Ανοιχτά τώρα"), count = openStores.size) }
                         items(openStores, key = { "o-${it.id}" }) { store ->
-                            CleanStoreCard(store, state.deliveryLat, state.deliveryLng, state.storeRatings[store.id], state.favoriteStoreIds.contains(store.id), { onToggleFavorite(store.id) }) { onOpenStore(store) }
+                            CleanStoreCard(store, state.deliveryLat, state.deliveryLng, state.storeRatings[store.id], state.storeTags[store.id].orEmpty(), state.favoriteStoreIds.contains(store.id), { onToggleFavorite(store.id) }) { onOpenStore(store) }
                         }
                     }
                     if (closedStores.isNotEmpty() && filter != HomeFilter.Open) {
-                        item { SectionTitle(if (openStores.isEmpty()) tr("Κλειστά αυτή τη στιγμή") else tr("Κλειστά τώρα"), count = closedStores.size) }
+                        item { SectionTitle(if (searching) tr("Κλειστά τώρα") else tr("Ανοίγουν αργότερα"), count = closedStores.size) }
                         items(closedStores, key = { "c-${it.id}" }) { store ->
-                            CleanStoreCard(store, state.deliveryLat, state.deliveryLng, state.storeRatings[store.id], state.favoriteStoreIds.contains(store.id), { onToggleFavorite(store.id) }) { onOpenStore(store) }
+                            CleanStoreCard(store, state.deliveryLat, state.deliveryLng, state.storeRatings[store.id], state.storeTags[store.id].orEmpty(), state.favoriteStoreIds.contains(store.id), { onToggleFavorite(store.id) }) { onOpenStore(store) }
                         }
                     }
                     if (filtered.isEmpty() || (filter == HomeFilter.Open && openStores.isEmpty())) {
@@ -426,6 +451,7 @@ private fun CleanStoreCard(
     lat: Double?,
     lng: Double?,
     rating: StoreRating?,
+    tags: List<com.freshdelivery.nativecustomer.data.StoreTag>,
     isFavorite: Boolean,
     onToggleFavorite: () -> Unit,
     onClick: () -> Unit,
@@ -442,7 +468,7 @@ private fun CleanStoreCard(
             .alpha(if (open) 1f else 0.6f)
             .clickable(onClick = onClick),
     ) {
-        Box(Modifier.fillMaxWidth().height(156.dp).background(if (open) Peach else Color(0xFFEDEDED))) {
+        Box(Modifier.fillMaxWidth().height(156.dp).background(if (open) Peach else FreshPlaceholder)) {
             val url = store.cover_image_url?.takeIf { it.isNotBlank() } ?: store.image_url
             if (!url.isNullOrBlank()) {
                 AsyncImage(
@@ -466,10 +492,25 @@ private fun CleanStoreCard(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                 }
             }
+            // Store logo, with the admin's tags next to it
+            val logo = store.image_url?.takeIf { it.isNotBlank() }
+            if (logo != null) {
+                Surface(
+                    shape = CircleShape,
+                    color = Color.White,
+                    shadowElevation = 4.dp,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(10.dp).size(52.dp),
+                ) {
+                    AsyncImage(logo, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().padding(2.dp).clip(CircleShape))
+                }
+            }
+            if (tags.isNotEmpty()) {
+                StoreTagRow(tags, Modifier.align(Alignment.BottomStart).padding(start = if (logo != null) 70.dp else 10.dp, end = 10.dp, bottom = 14.dp))
+            }
             Surface(
                 onClick = onToggleFavorite,
                 shape = CircleShape,
-                color = Color.White,
+                color = FreshSurface,
                 modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(36.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -538,6 +579,13 @@ internal fun CleanMenuScreen(
     val scope = rememberCoroutineScope()
     val store = state.selectedStore
     var showInfo by remember(store?.id) { mutableStateOf(false) }
+    var openDish by remember(store?.id) { mutableStateOf<MenuItemRow?>(null) }
+    val addDish: (MenuItemRow) -> Unit = { item ->
+        if (item.is_available != false) {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            onAdd(item)
+        }
+    }
     // Store's own category order; offers first; the rest alphabetically (same as iPhone and web).
     val groups = remember(state.menu, store?.menu_category_order) {
         val order = store?.menu_category_order.orEmpty().mapIndexed { i, c -> c.trim().lowercase() to i }.toMap()
@@ -636,11 +684,11 @@ internal fun CleanMenuScreen(
                             if (!isStoreOpenNow(store)) {
                                 Surface(color = FreshWarnBg, shape = RoundedCornerShape(12.dp), modifier = Modifier.padding(top = 6.dp)) {
                                     Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Outlined.DarkMode, null, tint = Color(0xFFB45309), modifier = Modifier.size(16.dp))
+                                        Icon(Icons.Outlined.DarkMode, null, tint = FreshGreenDark, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(8.dp))
                                         Text(
                                             storeClosedLabel(store) + tr(" — μπορείς να δεις το μενού."),
-                                            color = Color(0xFF9A3412),
+                                            color = FreshGreenDark,
                                             fontWeight = FontWeight.SemiBold,
                                             style = MaterialTheme.typography.bodySmall,
                                         )
@@ -685,12 +733,13 @@ internal fun CleanMenuScreen(
                         )
                     }
                     items(items, key = { it.id }) { item ->
-                        CleanMenuRow(item, highlighted = item.id == state.highlightMenuItemId, offer = isOfferCategory(category)) {
-                            if (item.is_available != false) {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onAdd(item)
-                            }
-                        }
+                        CleanMenuRow(
+                            item,
+                            highlighted = item.id == state.highlightMenuItemId,
+                            offer = isOfferCategory(category),
+                            onOpen = { openDish = item },
+                            onAdd = { addDish(item) },
+                        )
                         HorizontalDivider(Modifier.padding(start = 16.dp), color = FreshDivider)
                     }
                 }
@@ -709,6 +758,9 @@ internal fun CleanMenuScreen(
         }
         if (showInfo && store != null) {
             StoreInfoSheet(store = store, rating = state.storeRatings[store.id], onClose = { showInfo = false })
+        }
+        openDish?.let { dish ->
+            ItemDetailSheet(item = dish, onClose = { openDish = null }, onAdd = { openDish = null; addDish(dish) })
         }
     }
 }
@@ -730,13 +782,13 @@ private fun InfoPill(text: String, strong: Boolean = false) {
 }
 
 @Composable
-private fun CleanMenuRow(item: MenuItemRow, highlighted: Boolean, offer: Boolean = false, onAdd: () -> Unit) {
+private fun CleanMenuRow(item: MenuItemRow, highlighted: Boolean, offer: Boolean = false, onOpen: () -> Unit, onAdd: () -> Unit) {
     val available = item.is_available != false
     Row(
         Modifier
             .fillMaxWidth()
-            .background(if (highlighted) Peach else Color.White)
-            .clickable(enabled = available, onClick = onAdd)
+            .background(if (highlighted) Peach else FreshSurface)
+            .clickable(onClick = onOpen)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -756,6 +808,7 @@ private fun CleanMenuRow(item: MenuItemRow, highlighted: Boolean, offer: Boolean
             item.description?.takeIf { it.isNotBlank() }?.let {
                 Text(it, color = FreshMuted, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
+            DishTags(item) // vegan, spicy, allergens (shows nothing when the store hasn't filled them in)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("€%.2f".format(item.price), fontWeight = FontWeight.Bold, color = FreshInk, style = MaterialTheme.typography.bodyMedium)
                 if (!available) {

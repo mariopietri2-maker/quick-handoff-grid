@@ -17,8 +17,8 @@ android {
         applicationId = "com.freshdelivery.customer"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7258200
-        versionName = "1.0.124"
+        versionCode = 7258300
+        versionName = "1.0.125"
 
         val googleWebClientId = (project.findProperty("GOOGLE_WEB_CLIENT_ID") as String?)
             ?: System.getenv("GOOGLE_WEB_CLIENT_ID")
@@ -155,6 +155,7 @@ dependencies {
     implementation("com.google.firebase:firebase-messaging")
 
     implementation("io.coil-kt:coil-compose:2.7.0")
+    implementation("com.airbnb.android:lottie-compose:6.6.2") // moving offer cards
 
     testImplementation("junit:junit:4.13.2")
 }

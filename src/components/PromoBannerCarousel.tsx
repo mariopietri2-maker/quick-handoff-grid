@@ -1,26 +1,19 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { useCustomerAppConfig } from '@/hooks/useCustomerAppConfig';
+import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
+import PromoCard from '@/components/PromoCard';
+import { promoIsLive, useCustomerAppConfig } from '@/hooks/useCustomerAppConfig';
 import promoHero1 from '@/assets/promo-hero-1.jpg';
 import promoHero2 from '@/assets/promo-hero-2.jpg';
 import promoHero3 from '@/assets/promo-hero-3.jpg';
 
 const HERO_IMAGES = [promoHero1, promoHero2, promoHero3];
+const UUID = /^[0-9a-f]{8}-[0-9a-f-]{27}$/i;
 
 export default function PromoBannerCarousel() {
   const cfg = useCustomerAppConfig();
-  const promos = useMemo(
-    () =>
-      cfg.promos
-        .filter((p) => p.enabled)
-        .map((p, i) => ({
-          tag: p.tag,
-          title: p.title,
-          subtitle: p.subtitle,
-          code: p.code,
-          image: (p.image_url && p.image_url.trim()) || HERO_IMAGES[i % HERO_IMAGES.length],
-        })),
-    [cfg.promos],
-  );
+  const navigate = useNavigate();
+  const promos = useMemo(() => cfg.promos.filter((p) => promoIsLive(p) && p.title?.trim()), [cfg.promos]);
 
   const [current, setCurrent] = useState(0);
 
@@ -29,11 +22,12 @@ export default function PromoBannerCarousel() {
     [promos.length],
   );
 
+  // 5 s = one full round of a card's animation.
   useEffect(() => {
     if (promos.length <= 1) return;
-    const t = setInterval(next, 5000);
-    return () => clearInterval(t);
-  }, [next, promos.length]);
+    const t = setTimeout(next, 5000);
+    return () => clearTimeout(t);
+  }, [next, promos.length, current]);
 
   useEffect(() => {
     if (current >= promos.length) setCurrent(0);
@@ -41,67 +35,53 @@ export default function PromoBannerCarousel() {
 
   if (promos.length === 0) return null;
 
-  return (
-    <div className="px-4 pt-3">
-      <div className="relative overflow-hidden rounded-[22px] h-[170px] shadow-[0_10px_30px_-12px_hsl(0_0%_0%/0.25)] ring-1 ring-black/5">
-        {promos.map((p, i) => (
-          <div
-            key={i}
-            className={`absolute inset-0 transition-opacity duration-500 ${
-              i === current ? 'opacity-100' : 'opacity-0 pointer-events-none'
-            }`}
-          >
-            <img
-              src={p.image}
-              alt={p.title}
-              className="absolute inset-0 w-full h-full object-cover"
-              loading="lazy"
-            />
-            <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/35 to-transparent" />
-            <div className="relative h-full p-5 flex flex-col justify-between">
-              <div className="flex items-start justify-between">
-                <span className="inline-flex items-center text-[10px] font-extrabold tracking-[0.18em] text-white bg-white/20 backdrop-blur-md rounded-full px-2.5 py-1">
-                  {p.tag}
-                </span>
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-white/80 bg-black/25 backdrop-blur-sm rounded-full px-2 py-0.5">
-                  Promo
-                </span>
-              </div>
-              <div className="max-w-[70%]">
-                <h3 className="font-heading font-black text-white text-[22px] leading-[1.05] drop-shadow-[0_2px_8px_rgba(0,0,0,0.55)]">
-                  {p.title}
-                </h3>
-                <p className="text-white/95 text-[13px] mt-0.5 drop-shadow">{p.subtitle}</p>
-                {p.code && (
-                  <div className="mt-2 inline-flex items-center gap-1.5">
-                    <span className="text-[10px] text-white/85 uppercase tracking-wider font-semibold">
-                      Κωδικός
-                    </span>
-                    <span className="text-[12px] font-extrabold text-white bg-black/40 px-2 py-0.5 rounded-md tracking-wide">
-                      {p.code}
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        ))}
+  /** A card with a code copies it; a card of a store opens the store. */
+  const open = (code: string, storeId: string) => {
+    if (code) {
+      navigator.clipboard?.writeText(code).then(
+        () => toast.success(`Ο κωδικός ${code} αντιγράφηκε. Βάλε τον στο καλάθι.`),
+        () => toast.info(`Γράψε τον κωδικό ${code} στο καλάθι.`),
+      );
+    }
+    if (storeId) navigate(`/restaurant/${storeId}`);
+  };
 
-        {promos.length > 1 && (
-          <div className="absolute bottom-3 right-4 flex gap-1.5 z-10">
-            {promos.map((_, i) => (
-              <button
-                key={i}
-                onClick={() => setCurrent(i)}
-                className={`h-1.5 rounded-full transition-all ${
-                  i === current ? 'w-5 bg-white' : 'w-1.5 bg-white/50'
-                }`}
-                aria-label={`Slide ${i + 1}`}
+  return (
+    <div className="-mx-2 pt-3 sm:mx-0 sm:px-4">
+      <div className="relative h-[140px] overflow-hidden rounded-[24px] shadow-[0_10px_30px_-12px_hsl(0_0%_0%/0.25)] ring-1 ring-black/5 sm:h-[200px]">
+        {promos.map((p, i) => {
+          const storeId = UUID.test(p.store_id?.trim() ?? '') ? p.store_id!.trim() : '';
+          const code = p.code?.trim() ?? '';
+          return (
+            <div
+              key={i}
+              aria-hidden={i !== current}
+              className={`absolute inset-0 transition-opacity duration-500 ${i === current ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+            >
+              <PromoCard
+                promo={p}
+                fallbackImage={HERO_IMAGES[i % HERO_IMAGES.length]}
+                active={i === current}
+                load={i === current || i === (current + 1) % promos.length}
+                onClick={code || storeId ? () => open(code, storeId) : undefined}
               />
-            ))}
-          </div>
-        )}
+            </div>
+          );
+        })}
       </div>
+      {promos.length > 1 && (
+        <div className="mt-2 flex justify-center gap-1.5">
+          {promos.map((_, i) => (
+            <button
+              key={i}
+              type="button"
+              onClick={() => setCurrent(i)}
+              className={`h-1.5 rounded-full transition-all ${i === current ? 'w-4 bg-[#EA580C]' : 'w-1.5 bg-slate-300'}`}
+              aria-label={`Προσφορά ${i + 1}`}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

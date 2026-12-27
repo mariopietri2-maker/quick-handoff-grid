@@ -779,3 +779,20 @@
   50%      { box-shadow: 0 0 14px 1px hsl(var(--primary) / 0.22); }
 }
 
+/* Moving offer cards (PromoCard.tsx) */
+@keyframes promo-zoom { from { transform: scale(1); } to { transform: scale(1.12); } }
+@keyframes promo-pop {
+  0% { transform: scale(0); }
+  55% { transform: scale(1.22); }
+  75% { transform: scale(0.92); }
+  100% { transform: scale(1); }
+}
+@keyframes promo-sway { from { transform: rotate(-16deg); } to { transform: rotate(-4deg); } }
+@keyframes promo-pulse { from { transform: scale(1); } to { transform: scale(1.05); } }
+.promo-zoom { animation: promo-zoom 6s linear forwards; transform-origin: 80% 50%; }
+.promo-pop { animation: promo-pop 0.6s 0.35s ease-out backwards; }
+.promo-sway { animation: promo-sway 1.25s ease-in-out infinite alternate; }
+.promo-pulse { animation: promo-pulse 0.8s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) {
+  .promo-zoom, .promo-pop, .promo-sway, .promo-pulse { animation: none; }
+}

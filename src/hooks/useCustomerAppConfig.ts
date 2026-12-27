@@ -85,6 +85,10 @@ export type CustomerAppConfig = {
     enabled: boolean;
     /** Optional custom cover; falls back to stock promo art. */
     image_url?: string | null;
+    /** Lottie file (.json) that plays instead of the still picture (app 1.0.125+ and website). */
+    animation_url?: string | null;
+    /** Short text on a yellow star that pops, e.g. "ΔΩΡΟ" or "−20%". */
+    sticker?: string | null;
     /** Optional store to open when customer taps the promo. */
     store_id?: string | null;
     starts_at?: string | null;
@@ -132,10 +136,8 @@ export const DEFAULT_CONFIG: CustomerAppConfig = {
     { label: 'Καφές', emoji: '☕', category: 'Καφέδες' },
     { label: 'Γλυκά', emoji: '🍰', category: 'Γλυκά' },
   ],
-  promos: [
-    { tag: '−10%', title: '10% έκπτωση', subtitle: 'Γράψε τον κωδικό WELCOME στο καλάθι', code: 'WELCOME', gradient: 'dark', enabled: false, image_url: null },
-    { tag: 'PIZZA PAN 1+1', title: 'Πίτσα 30cm', subtitle: '+ αναψυκτικό 330ml ΔΩΡΟ', code: '', gradient: 'hero', enabled: true, store_id: '6f1bd04b-5092-41a7-b68f-e3f40d63d904', image_url: '/brand/promos/pizza30-drink-v4.jpg' },
-  ],
+  // Offers come only from the admin panel, so an old offer can never show up when the config can't load.
+  promos: [],
   hero_cards: [],
   games: {
     enabled: false, // temporarily off — re-enable from admin or set true
@@ -259,6 +261,15 @@ function ensureRealtime() {
     // Config still loads via REST; never crash /order for a realtime race.
     console.warn('[customer-app-config] realtime subscribe skipped', err);
   }
+}
+
+/** Enabled, and today (in Greece) is inside its "from / until" days, both included. */
+export function promoIsLive(p: Pick<CustomerAppConfig['promos'][number], 'enabled' | 'starts_at' | 'ends_at'>, now = new Date()): boolean {
+  if (!p.enabled) return false;
+  const today = now.toLocaleDateString('sv-SE', { timeZone: 'Europe/Athens' }); // YYYY-MM-DD
+  const from = p.starts_at?.slice(0, 10);
+  const until = p.ends_at?.slice(0, 10);
+  return (!from || today >= from) && (!until || today <= until);
 }
 
 /** Reads the PUBLISHED customer app config + subscribes to live updates. */

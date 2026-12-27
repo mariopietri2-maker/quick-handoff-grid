@@ -123,6 +123,8 @@ sealed interface GrowthAction {
     data class SetSchedule(val iso: String?) : GrowthAction
     data class ApplyInvite(val code: String) : GrowthAction
     data object RefreshInvite : GrowthAction
+    /** Offer card with a code: put it in the cart. */
+    data class UseCode(val code: String) : GrowthAction
     /** kind = "view" | "click" */
     data class AdEvent(val adId: String, val kind: String) : GrowthAction
 }
@@ -246,6 +248,10 @@ data class PromoBanner(
     val imageUrl: String? = null,
     /** Optional store id/name from admin promo link. */
     val storeId: String? = null,
+    /** Lottie file (.json) that plays instead of the still picture. */
+    val animationUrl: String? = null,
+    /** Short text on a yellow star that pops, e.g. "ΔΩΡΟ" or "−20%". */
+    val sticker: String? = null,
 )
 
 data class CustomerAppConfig(
@@ -263,10 +269,8 @@ data class CustomerAppConfig(
         CategoryTile("Καφές", "☕", "Καφέδες"),
         CategoryTile("Γλυκά", "🍰", "Γλυκά"),
     ),
-    val promos: List<PromoBanner> = listOf(
-        PromoBanner("−10%", "10% έκπτωση", "Γράψε τον κωδικό WELCOME στο καλάθι", "WELCOME", "dark", false),
-        PromoBanner("PIZZA PAN 1+1", "Πίτσα 30cm", "+ αναψυκτικό 330ml ΔΩΡΟ", "", "hero", true, imageUrl = "https://fresh2go.gr/brand/promos/pizza30-drink.jpg", storeId = "6f1bd04b-5092-41a7-b68f-e3f40d63d904"),
-    ),
+    /** Offers come only from the admin panel, so an old offer can never show up when the config can't load. */
+    val promos: List<PromoBanner> = emptyList(),
     /** Food-only launch flag: when false, retail verticals (Supermarkets/Καταστήματα/Takeaway) stay hidden. Flip to true when you sign supply. */
     val showRetailVerticals: Boolean = false,
     val games: GameConfig = defaultGameConfig(),

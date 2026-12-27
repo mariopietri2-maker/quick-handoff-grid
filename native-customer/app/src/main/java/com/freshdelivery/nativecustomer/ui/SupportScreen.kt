@@ -2,6 +2,7 @@ package com.freshdelivery.nativecustomer.ui
 
 import com.freshdelivery.nativecustomer.i18n.tr
 import com.freshdelivery.nativecustomer.i18n.trf
+import com.freshdelivery.nativecustomer.ui.theme.FreshChip
 import com.freshdelivery.nativecustomer.ui.theme.FreshWarnBg
 import com.freshdelivery.nativecustomer.ui.theme.FreshSand
 import androidx.compose.foundation.background
@@ -412,7 +413,7 @@ private fun ColumnScope.TopicsView(
                 val sel = ou.order.id == selectedOrderId
                 Surface(
                     onClick = { onSelectOrder(if (sel) null else ou.order.id) },
-                    color = if (sel) FreshGreenSoft else Color.White,
+                    color = if (sel) FreshGreenSoft else FreshSurface,
                     shape = RoundedCornerShape(16.dp),
                     border = androidx.compose.foundation.BorderStroke(if (sel) 2.dp else 1.dp, if (sel) FreshGreen else FreshSand),
                     modifier = Modifier.fillMaxWidth(),
@@ -471,7 +472,7 @@ private fun ColumnScope.TopicsView(
         if (past.isNotEmpty()) {
             Surface(
                 onClick = { showHistory = !showHistory },
-                color = Color(0xFFF7F7F7),
+                color = FreshChip,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -479,7 +480,7 @@ private fun ColumnScope.TopicsView(
                     Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Outlined.Schedule, contentDescription = null, tint = Color(0xFF757575), modifier = Modifier.size(18.dp))
+                    Icon(Icons.Outlined.Schedule, contentDescription = null, tint = FreshMuted, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(10.dp))
                     Text(
                         tr("Προηγούμενες συνομιλίες"),
@@ -490,14 +491,14 @@ private fun ColumnScope.TopicsView(
                     Text(
                         past.size.toString(),
                         style = MaterialTheme.typography.labelMedium,
-                        color = Color(0xFF757575),
+                        color = FreshMuted,
                         fontWeight = FontWeight.Bold,
                     )
                     Spacer(Modifier.width(4.dp))
                     Icon(
                         if (showHistory) Icons.AutoMirrored.Outlined.ArrowForward else Icons.AutoMirrored.Outlined.ArrowForward,
                         contentDescription = null,
-                        tint = Color(0xFF9E9E9E),
+                        tint = FreshMuted,
                         modifier = Modifier.size(16.dp),
                     )
                 }
@@ -983,7 +984,7 @@ private fun ColumnScope.ThreadBox(
         Modifier
             .fillMaxWidth()
             .weight(1f)
-            .background(Color.White, RoundedCornerShape(22.dp))
+            .background(FreshSurface, RoundedCornerShape(22.dp))
             .padding(vertical = 12.dp),
     ) {
         if (loading) {
