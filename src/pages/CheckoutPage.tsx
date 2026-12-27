@@ -25,7 +25,7 @@ import { isWithinIoanninaServiceArea, OUT_OF_ZONE_MESSAGE } from '@/lib/geo-defa
 import { isStoreOpenNow } from '@/lib/store-hours';
 import { mapboxDrivingKmWithCache } from '@/lib/addressCache';
 import { getWonDeal } from '@/lib/customer-games';
-import { displayGroupName } from '@/components/customer/ModifierSheet';
+import { displayGroupName, shortGroupName } from '@/components/customer/ModifierSheet';
 
 const AddressAutocomplete = lazy(() =>
   import('@/components/AddressAutocomplete').then((m) => ({ default: m.AddressAutocomplete })),
@@ -567,10 +567,12 @@ export default function CheckoutPage() {
             {items.map(item => (
               <div key={item.lineKey ?? item.menuItemId} className="flex items-center justify-between gap-2 py-2 border-b border-border last:border-0">
                 <div className="flex-1 min-w-0">
-                  <p className="font-heading text-sm text-foreground truncate">{item.name}</p>
+                  <p className="font-heading text-sm text-foreground line-clamp-2">
+                    {item.modifiers?.length ? item.baseName ?? item.name : item.name}
+                  </p>
                   {item.modifiers && item.modifiers.length > 0 && (
-                    <p className="text-[11px] text-muted-foreground truncate">
-                      {item.modifiers.map((m) => m.optionName).join(', ')}
+                    <p className="text-[12px] leading-snug text-muted-foreground">
+                      {item.modifiers.map((m) => `${shortGroupName(m.groupName)}: ${m.optionName}`).join(' · ')}
                     </p>
                   )}
                   <p className="text-xs text-muted-foreground">{item.price.toFixed(2)}€ το τεμάχιο</p>

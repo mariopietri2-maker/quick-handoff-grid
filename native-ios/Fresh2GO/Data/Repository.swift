@@ -59,14 +59,23 @@ enum Repository {
             .value
     }
 
+    /// Every option of these dishes. The database sends at most 1000 rows per request and one menu
+    /// can have more (Mama Mia: 1700), so read on until all are here.
     static func fetchModifiers(itemIDs: [String]) async throws -> [MenuModifier] {
         guard !itemIDs.isEmpty else { return [] }
-        return try await supabase.from("menu_item_modifiers")
-            .select("id, menu_item_id, group_name, option_name, price_delta, is_required, is_multi, sort_order")
-            .in("menu_item_id", values: itemIDs)
-            .order("sort_order")
-            .execute()
-            .value
+        var all: [MenuModifier] = []
+        while true {
+            let page: [MenuModifier] = try await supabase.from("menu_item_modifiers")
+                .select("id, menu_item_id, group_name, option_name, price_delta, is_required, is_multi, sort_order")
+                .in("menu_item_id", values: itemIDs)
+                .order("sort_order")
+                .order("id")
+                .range(from: all.count, to: all.count + 999)
+                .execute()
+                .value
+            all.append(contentsOf: page)
+            if page.count < 1000 { return all }
+        }
     }
 
     static func fetchPlatformSettings() async -> PlatformSettings? {
@@ -78,7 +87,7 @@ enum Repository {
 
     // MARK: Orders
     struct PlaceOrderItem: Encodable {
-        struct Mod: Encodable { let option_name: String }
+        struct Mod: Encodable { let group_name: String; let option_name: String }
         let menu_item_id: String
         let quantity: Int
         let modifiers: [Mod]?
@@ -107,7 +116,7 @@ enum Repository {
             PlaceOrderItem(
                 menu_item_id: l.item.id,
                 quantity: l.quantity,
-                modifiers: l.options.isEmpty ? nil : l.options.map { .init(option_name: $0.optionName) }
+                modifiers: l.options.isEmpty ? nil : l.options.map { .init(group_name: $0.groupName, option_name: $0.optionName) }
             )
         }
         var noteParts: [String] = []

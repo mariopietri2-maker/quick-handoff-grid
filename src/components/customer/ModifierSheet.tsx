@@ -232,7 +232,7 @@ export function ModifierSheet({
                             ? `+${Number(o.price_delta).toFixed(2)}€`
                             : Number(o.price_delta) < 0
                               ? `${Number(o.price_delta).toFixed(2)}€`
-                              : 'Δωρεάν'}
+                              : /δώρο|δωρεάν/i.test(g.name) ? 'Δωρεάν' : ''}
                         </span>
                       </button>
                     );
@@ -279,6 +279,11 @@ export async function itemHasModifiers(menuItemId: string): Promise<boolean> {
 export function requiredOptionFor(groupName: string): string | null {
   const m = /\(με\s+([^)]+)\)\s*$/i.exec(groupName);
   return m ? m[1].trim().toLowerCase() : null;
+}
+
+/** Short form for the basket: "Επίλεξε 1η πίτσα 30cm" → "1η πίτσα 30cm". */
+export function shortGroupName(groupName: string): string {
+  return displayGroupName(groupName).replace(/^(επίλεξε|διάλεξε|πρόσθεσε)\s+/i, '');
 }
 
 /** Group title without the "(με …)" condition. */
