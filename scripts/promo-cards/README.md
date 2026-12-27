@@ -4,7 +4,7 @@ Cards are data, not app code: a new one goes live without an app update (Android
 older app versions show the still picture).
 
 **Simple card (admin, no code):** Admin → Customer App → Promo banners → Προσθήκη. Text, a photo, an optional
-sticker («ΔΩΡΟ», «−20%») and optional from/until days. The photo zooms and the sticker pops by themselves.
+sticker («ΔΩΡΟ», «−20%») and optional from/until days. The preview on that screen shows the result. The photo zooms and the sticker pops by themselves.
 
 **Special card (like efood's):**
 1. Add cut-out pictures to `assets/` and a recipe to `cards/` (copy one of the existing ones). Frame 0 must be the
