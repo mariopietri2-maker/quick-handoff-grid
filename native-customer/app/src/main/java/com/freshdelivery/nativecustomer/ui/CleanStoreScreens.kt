@@ -398,7 +398,7 @@ internal fun CleanHomeTab(
                     if (filtered.isEmpty() || (filter == HomeFilter.Open && openStores.isEmpty())) {
                         item {
                             Column(Modifier.fillMaxWidth().padding(36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                if (state.busy && base.isEmpty()) {
+                                if ((state.busy || state.storesLoading) && base.isEmpty()) {
                                     CircularProgressIndicator(color = FreshGreen)
                                 } else {
                                     Icon(Icons.Outlined.Restaurant, null, tint = FreshMuted, modifier = Modifier.size(44.dp))

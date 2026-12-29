@@ -38,6 +38,7 @@ import com.freshdelivery.nativecustomer.ui.OpeningSplash
 import com.freshdelivery.nativecustomer.ui.theme.FreshCustomerTheme
 import com.freshdelivery.nativecustomer.update.AppUpdateChecker
 import com.freshdelivery.nativecustomer.update.AppUpdateDialog
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -131,6 +132,11 @@ class MainActivity : ComponentActivity() {
                 var opened by rememberSaveable { mutableStateOf(false) }
                 var introPlayed by remember { mutableStateOf(false) }
                 val firstToday = remember { firstOpeningToday() }
+                // The home screen arrives with its stores, but nobody waits more than a moment for a slow network.
+                var waitedForStores by remember { mutableStateOf(false) }
+                LaunchedEffect(state.bootstrapping) {
+                    if (!state.bootstrapping) { delay(1_500); waitedForStores = true }
+                }
                 val permissionLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestMultiplePermissions(),
                 ) {}
@@ -303,7 +309,7 @@ class MainActivity : ComponentActivity() {
                 if (!opened) {
                     OpeningSplash(
                         full = firstToday,
-                        ready = !state.bootstrapping,
+                        ready = !state.bootstrapping && (!state.signedIn || state.stores.isNotEmpty() || waitedForStores),
                         onIntro = { introPlayed = true },
                         onDone = { opened = true },
                     )
