@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+ shows its own start screen first: plain colour, so the logo appears only once, moving. -->
+    <style name="Theme.FreshNativeCustomer" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/opening_bg</item>
+        <item name="android:windowSplashScreenBackground">@color/opening_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+    </style>
+</resources>

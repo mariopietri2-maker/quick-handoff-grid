@@ -185,7 +185,7 @@ internal fun CleanHomeTab(
                     Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Fresh2GoBagMark(size = 36.dp)
+                    Fresh2GoBagMark(Modifier.launchLogoTarget(), size = 36.dp)
                     Spacer(Modifier.width(10.dp))
                     Column(
                         Modifier

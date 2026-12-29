@@ -223,6 +223,7 @@ fun LoginScreen(
     ) {
         Box(
             Modifier
+                .launchLogoTarget()
                 .size(88.dp)
                 .shadow(18.dp, RoundedCornerShape(22.dp))
                 .clip(RoundedCornerShape(22.dp)),
