@@ -1,0 +1,71 @@
+name: Emulator check (temporary)
+on:
+  push:
+    branches: [emu-check]
+permissions:
+  contents: write
+jobs:
+  emu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: android-actions/setup-android@v4
+      - name: Cached test APK
+        id: apk
+        uses: actions/cache/restore@v4
+        with:
+          path: app.apk
+          key: emu-apk-${{ hashFiles('native-customer/app/src/**', 'native-customer/app/*.kts', 'native-customer/app/*.pro', 'emu/patch.py', 'emu/promos.json') }}
+      - name: Build minified release (test signature)
+        if: steps.apk.outputs.cache-hit != 'true'
+        env:
+          PLAY_KEYSTORE_FILE: ${{ github.workspace }}/mobile-signing/fresh2go-debug.keystore
+          PLAY_KEY_ALIAS: androiddebugkey
+          PLAY_STORE_PASSWORD: android
+          PLAY_KEY_PASSWORD: android
+          TOKEN: ${{ secrets.MAPBOX_DOWNLOADS_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.gradle
+          { echo "MAPBOX_DOWNLOADS_TOKEN=$TOKEN"; echo "systemProp.mapboxDownloadsToken=$TOKEN"; } >> ~/.gradle/gradle.properties
+          python3 emu/patch.py
+          cp -R native-driver/gradle native-customer/; cp native-driver/gradlew native-customer/; chmod +x native-customer/gradlew
+          cd native-customer; echo "sdk.dir=$ANDROID_HOME" > local.properties
+          ./gradlew :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee /tmp/build.log | tail -60
+          cp app/build/outputs/apk/release/app-release.apk ../app.apk; ls -la ../app.apk
+      - name: Keep the APK for the next try
+        if: steps.apk.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: app.apk
+          key: ${{ steps.apk.outputs.cache-primary-key }}
+      - name: Save build log on failure
+        if: failure()
+        run: |
+          mkdir -p emu-out && (grep -E "^e: |error:|FAILURE|What went wrong|Could not|Missing class" -A3 /tmp/build.log | head -120 > emu-out/build-errors.txt || true)
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          pip install -q uiautomator2; sudo apt-get install -y -q ffmpeg > /dev/null
+      - name: Run the app
+        timeout-minutes: 30
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -timezone Europe/Athens
+          script: python3 -u emu/drive.py 2>&1 | tee emu-drive.log
+      - name: Save pictures
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir -p emu-out; cp emu-drive.log emu-out/ 2>/dev/null || true
+          mkdir /tmp/o && cp -r emu-out/. /tmp/o/ && cd /tmp/o && git init -q -b emu-out && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m "emulator pictures" && git push -q -f "https://x-access-token:$GH_TOKEN@github.com/${{ github.repository }}.git" emu-out
