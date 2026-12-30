@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback, Suspense, lazy, useRef} from 'react';
 import { customerHomePath } from '@/lib/customer-home';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Minus, Plus, Trash2, MapPin, ShoppingBag, Tag, CheckCircle2, X, Banknote, CreditCard } from 'lucide-react';
+import { ArrowLeft, Minus, Plus, Trash2, MapPin, ShoppingBag, Tag, CheckCircle2, X, Star, Banknote, CreditCard } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { OftenOrderedWith } from '@/components/customer/OftenOrderedWith';
@@ -11,6 +12,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useCart } from '@/hooks/useCart';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
+import { POINTS_CODE, pointsDiscount, pointsText, usePointsWallet } from '@/lib/points-wallet';
 import { toast } from 'sonner';
 import { SavedAddresses } from '@/components/SavedAddresses';
 import ScheduledDeliveryPicker from '@/components/customer/ScheduledDeliveryPicker';
@@ -44,6 +46,7 @@ interface AppliedPromo {
 }
 
 export default function CheckoutPage() {
+  const wallet = usePointsWallet();
   const navigate = useNavigate();
   const { items, storeId, storeName, total, updateQuantity, clearCart } = useCart();
   const cfg = useCustomerAppConfig();
@@ -204,6 +207,7 @@ export default function CheckoutPage() {
 
   const promoDiscountAmount = (promo: AppliedPromo | null, base: number) => {
     if (!promo || base <= 0) return 0;
+    if (promo.code === POINTS_CODE) return pointsDiscount(wallet, base);
     if (promo.discount_type === 'percentage') {
       return Math.min(base, base * (promo.discount_value / 100));
     }
@@ -312,6 +316,15 @@ export default function CheckoutPage() {
   );
 
   const handleApplyPromo = () => applyPromoCode(promoCode);
+
+  // Points: one switch, no code. Off again when the basket gets too small.
+  const pointsOn = appliedPromo?.code === POINTS_CODE;
+  const pointsReady = pointsDiscount(wallet, total) > 0;
+  const togglePoints = (on: boolean) =>
+    setAppliedPromo(on ? { id: POINTS_CODE, code: POINTS_CODE, discount_type: 'fixed', discount_value: wallet?.balance ?? 0 } : null);
+  useEffect(() => {
+    if (pointsOn && wallet && !pointsReady) setAppliedPromo(null);
+  }, [pointsOn, pointsReady, wallet]);
 
   // The code from a store flyer goes in by itself, but only if this customer can
   // still use it: the server refuses an order with a code used before.
@@ -902,13 +915,26 @@ export default function CheckoutPage() {
         )}
 
         {/* Promo Code */}
+        {wallet && wallet.balance > 0 && (
+          <Card className="rounded-3xl border-border/60 shadow-[0_4px_18px_-8px_hsl(0_0%_0%/0.10)]">
+            <CardContent className="flex items-center gap-3 p-4">
+              <Star className="h-5 w-5 text-primary" />
+              <label htmlFor="use-points" className="flex-1">
+                <span className="block font-heading font-semibold text-foreground">Χρήση πόντων</span>
+                <span className="block text-sm text-muted-foreground">{pointsText(wallet, total)}</span>
+              </label>
+              <Switch id="use-points" checked={pointsOn} disabled={!pointsOn && !pointsReady} onCheckedChange={togglePoints} />
+            </CardContent>
+          </Card>
+        )}
+
         <Card className={`rounded-3xl border-border/60 shadow-[0_4px_18px_-8px_hsl(0_0%_0%/0.10)] ${appliedPromo ? 'border-warning/30' : ''}`}>
           <CardContent className="p-4 space-y-3">
             <div className="flex items-center gap-2">
               <Tag className="h-5 w-5 text-primary" />
               <h2 className="font-heading font-semibold text-foreground">Κωδικός Προσφοράς</h2>
             </div>
-            {appliedPromo ? (
+            {appliedPromo && !pointsOn ? (
               <div className="flex items-center justify-between bg-warning/5 rounded-lg p-3">
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="h-5 w-5 text-warning" />
@@ -958,7 +984,7 @@ export default function CheckoutPage() {
             </div>
             {discount > 0 && (
               <div className="flex justify-between text-sm">
-                <span className="text-warning">Έκπτωση</span>
+                <span className="text-warning">{pointsOn ? 'Πόντοι' : 'Έκπτωση'}</span>
                 <span className="text-warning">-{discount.toFixed(2)}€</span>
               </div>
             )}

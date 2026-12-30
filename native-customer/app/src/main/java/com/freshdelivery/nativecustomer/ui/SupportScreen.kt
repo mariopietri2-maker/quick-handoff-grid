@@ -88,7 +88,7 @@ private data class SupportTopic(
 )
 
 /** Problems about a specific order. */
-private val ORDER_TOPICS = listOf(
+private val ORDER_TOPICS get() = listOf(
     SupportTopic("late_delivery", tr("Αργεί"), tr("Η παραγγελία καθυστερεί"), Color(0xFFFFA000), Icons.Outlined.Schedule),
     SupportTopic("missing_items", tr("Λείπει προϊόν"), tr("Κάτι δεν ήρθε"), Color(0xFFF57C00), Icons.Outlined.ShoppingBag),
     SupportTopic("wrong_order", tr("Λάθος προϊόν"), tr("Ήρθε κάτι άλλο"), Color(0xFFE53935), Icons.Outlined.Warning),
@@ -98,7 +98,7 @@ private val ORDER_TOPICS = listOf(
 )
 
 /** General problems (no order). */
-private val GENERAL_TOPICS = listOf(
+private val GENERAL_TOPICS get() = listOf(
     SupportTopic("payment", tr("Πληρωμή ή κάρτα"), tr("Αποθηκευμένη κάρτα, χρέωση"), Color(0xFF00897B), Icons.Outlined.CreditCard),
     SupportTopic("address_issue", tr("Διεύθυνση"), tr("Δεν βρίσκω ή δεν δέχεται τη διεύθυνση"), Color(0xFF3949AB), Icons.Outlined.LocationOn),
     SupportTopic("account", tr("Λογαριασμός"), tr("Σύνδεση, στοιχεία, διαγραφή"), Color(0xFF1E88E5), Icons.Outlined.SupportAgent),
