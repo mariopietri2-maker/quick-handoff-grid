@@ -73,28 +73,33 @@ def store(name,n=6):
         swipe(1900,1100)
     return False
 def swipeshot(n): swipe(1900,700); shot(n)
+def adds(n):
+    m=[b for t,b in nodes() if t.startswith('Προσθήκη') and 500<b[1]<1900]; print('add buttons',m)
+    for b in m[:n]: sh(f'adb shell input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(4)
+def rewards(tag):
+    for _ in range(7):
+        if any(t=='Χρήση πόντων' and 300<b[1]<1500 for t,b in nodes()): break
+        swipe(1700,1000)
+    shot(tag); texts(tag)
+def flip(name,tag):
+    m=[b for t,b in nodes() if t==name]
+    if not m: print('no',name); return
+    sh(f'adb shell input tap 930 {(m[0][1]+m[0][3])//2+20}'); time.sleep(3); shot(tag); texts(tag)
 def run():
-    link(); start('122720002026.00',30); shot('1_home')
-    tap('Λογαριασμός',last=True); time.sleep(3); shot('2_profile'); texts('2_profile'); swipeshot('3_profile'); swipeshot('4_profile'); swipe(700,1900); swipe(700,1900)
-    tap('Ιστορικό πόντων'); time.sleep(3); shot('5_points'); back()
-    tap('Κάλεσε φίλο'); time.sleep(3); shot('6_invite'); back()
-    tap('Αγαπημένα'); time.sleep(3); shot('7_fav'); back()
-    tap('Διευθύνσεις'); time.sleep(3); shot('8_addr'); back()
-    tap('Λογαριασμός',last=True); time.sleep(2); swipe(1900,900); tap('Αλλαγή κωδικού'); time.sleep(2); shot('9_pass'); back()
-    tap('Εμφάνιση'); time.sleep(2); shot('a_look'); tap('Σκούρα'); time.sleep(6); shot('b_dark'); 
-    swipe(1900,900); tap('Γλώσσα'); time.sleep(2); tap('English'); time.sleep(6); shot('c_english'); swipe(700,1900); shot('d_english')
-    tap('Language'); time.sleep(2); tap('Same as phone'); time.sleep(5); swipe(1900,900); tap('Εμφάνιση'); time.sleep(2); tap('Όπως το κινητό'); time.sleep(5)
-    tap('Αρχική',last=True); time.sleep(4)
+    link(); start('122720002026.00',30)
     if store('MA MAMMA MIA'):
-        for _ in range(8):
-            swipe(1900,900); m=[b for t,b in nodes() if t.startswith('Προσθήκη') and 700<b[1]<1950]
-            if len(m)>=3: break
-        shot('e_menu')
-        for b in m[:3]: sh(f'adb shell input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(4); shot(f'f_{b[1]}')
-        texts('f_after')
-    back(); back(); tap('Καλάθι'); time.sleep(4); shot('g_cart')
-    for k in range(4): swipe(1900,1000); shot(f'h_cart{k}'); texts(f'h_cart{k}')
-    if tap('Χρήση πόντων',tries=1): pass
+        for _ in range(3):
+            if tap('Σαλάτες',tries=1): break
+            sh('adb shell input swipe 900 500 200 500 300'); time.sleep(1)
+        time.sleep(3); shot('1_salads'); adds(2); shot('2_added'); texts('2_added')
+    back(); tap('Καλάθι',part=True,last=True); time.sleep(4); shot('3_cart'); rewards('4_friend_auto')
+    flip('Χρήση πόντων','5_points_on')
+    for _ in range(6): swipe(1900,700)
+    shot('6_total_points'); texts('6_total_points')
+    for _ in range(4): swipe(700,1500)
+    rewards('7_back'); flip('Χρήση πόντων','8_points_off')
+    for _ in range(6): swipe(1900,700)
+    shot('9_total_none'); texts('9_total_none')
 
 ok=False
 for g in MODES:

@@ -22,7 +22,7 @@ a="_state.value = _state.value.copy(bootstrapping = false, signedIn = false)\n  
 s=s.replace(a,"""_state.value = _state.value.copy(bootstrapping = false, signedIn = true, userEmail = "maria@example.com", appConfig = repo.fetchAppConfig(),
   profile = com.freshdelivery.nativecustomer.data.ProfileRow(id = "x", full_name = "Μαρία Παππά", phone = "6900000000"),
   loyalty = LoyaltyStatus(points = 66, balance_euro = 1.98, enabled = true),
-  invite = InviteStatus(enabled = true, code = "F2GAB12CD", completed = 1, invited = 2, earned_euro = 3.0, unused_code = null),
+  invite = InviteStatus(enabled = true, code = "F2GAB12CD", completed = 1, invited = 2, earned_euro = 3.0, unused_code = "FILOS-TEST"),
   pointsHistory = listOf(com.freshdelivery.nativecustomer.data.PointsEntry("2026-12-27T18:00:00+00:00", 44, "order_delivered", "Pizza Pan 1+1"), com.freshdelivery.nativecustomer.data.PointsEntry("2026-12-20T18:00:00+00:00", 22, "order_delivered", "MA MAMMA MIA")),
   favoriteStoreIds = setOf("6f1bd04b-5092-41a7-b68f-e3f40d63d904", "3712ed58-0b5a-45f9-b944-2ba9f4a39a9a"),
   savedAddresses = listOf(SavedAddressRow("1", "Σπίτι", "Δοκιμή 1, Ιωάννινα", 39.665, 20.8537, true), SavedAddressRow("2", "Δουλειά", "Δοκιμή 2, Ιωάννινα", 39.667, 20.85, false)))
@@ -33,3 +33,5 @@ b="""                                    kotlinx.coroutines.delay(1200)
                                     kotlinx.coroutines.delay(2500)"""
 assert s.count(b)==1; s=s.replace(b,""); open(f,'w').write(s)
 
+
+sub('data/CustomerRepository.kt',[('    suspend fun lookupPromoCode(code: String): PromoLookup? {\n','    suspend fun lookupPromoCode(code: String): PromoLookup? {\n        if (code == "FILOS-TEST") return PromoLookup(code, 0.0, false, "FILOS-TEST", 3.0, 10.0)\n')])
