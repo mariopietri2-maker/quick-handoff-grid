@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Same as FreshTealSoft: the start window and the opening are one surface. -->
+    <color name="opening_bg">#FFF7ED</color>
+</resources>

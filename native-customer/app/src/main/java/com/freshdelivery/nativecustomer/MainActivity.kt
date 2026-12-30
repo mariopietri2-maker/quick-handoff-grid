@@ -26,11 +26,15 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.setValue
 import com.freshdelivery.nativecustomer.ui.CustomerShell
 import com.freshdelivery.nativecustomer.ui.CustomerViewModel
 import com.freshdelivery.nativecustomer.ui.LoginScreen
-import com.freshdelivery.nativecustomer.ui.SplashScreen
+import com.freshdelivery.nativecustomer.ui.OpeningSplash
 import com.freshdelivery.nativecustomer.ui.theme.FreshCustomerTheme
 import com.freshdelivery.nativecustomer.update.AppUpdateChecker
 import com.freshdelivery.nativecustomer.update.AppUpdateDialog
@@ -124,11 +128,21 @@ class MainActivity : ComponentActivity() {
                         paymentSheet.presentWithPaymentIntent(req.clientSecret, config)
                     }
                 }
-                var splashMinElapsed by remember { mutableStateOf(false) }
+                // Opening logo: plays once per start of the app (not again when the screen turns).
+                var opened by rememberSaveable { mutableStateOf(false) }
+                var introPlayed by remember { mutableStateOf(false) }
+                val firstToday = remember { firstOpeningToday() }
+                // The home screen arrives with its stores, but nobody waits more than a moment for a slow network.
+                var waitedForStores by remember { mutableStateOf(false) }
+                LaunchedEffect(state.bootstrapping) {
+                    if (!state.bootstrapping) { delay(1_500); waitedForStores = true }
+                }
                 val permissionLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestMultiplePermissions(),
                 ) {}
-                LaunchedEffect(Unit) {
+                // Asked after the opening, so the system question does not cover it.
+                LaunchedEffect(opened) {
+                    if (!opened) return@LaunchedEffect
                     val perms = buildList {
                         add(android.Manifest.permission.ACCESS_FINE_LOCATION)
                         add(android.Manifest.permission.ACCESS_COARSE_LOCATION)
@@ -137,10 +151,6 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     permissionLauncher.launch(perms.toTypedArray())
-                }
-                LaunchedEffect(Unit) {
-                    delay(1_600)
-                    splashMinElapsed = true
                 }
                 // Play Store builds open Play Store. Sideload builds can still download.
                 val updateScope = rememberCoroutineScope()
@@ -154,14 +164,9 @@ class MainActivity : ComponentActivity() {
                     onDownload = { updateScope.launch { updateChecker.download() } },
                     onDismiss = { updateChecker.dismiss() },
                 )
+                Box(Modifier.fillMaxSize()) {
                 when {
-                    state.bootstrapping || !splashMinElapsed -> {
-                        // Fixed brand — one splash only (no flash when remote config loads).
-                        SplashScreen(
-                            appName = "Fresh2GO",
-                            tagline = "Φρέσκο φαγητό. Γρήγορη παράδοση.",
-                        )
-                    }
+                    state.bootstrapping || !(opened || introPlayed) -> Unit // the opening covers the screen
                     !state.signedIn -> {
                         LoginScreen(
                             busy = state.busy,
@@ -301,8 +306,26 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+                if (!opened) {
+                    OpeningSplash(
+                        full = firstToday,
+                        ready = !state.bootstrapping && (!state.signedIn || state.stores.isNotEmpty() || waitedForStores),
+                        onIntro = { introPlayed = true },
+                        onDone = { opened = true },
+                    )
+                }
+                }
             }
         }
+    }
+
+    /** The whole opening plays once a day; later openings show a short one. */
+    private fun firstOpeningToday(): Boolean {
+        val prefs = getSharedPreferences("opening", MODE_PRIVATE)
+        val today = java.time.LocalDate.now().toString()
+        if (prefs.getString("day", null) == today) return false
+        prefs.edit().putString("day", today).apply()
+        return true
     }
 }
 

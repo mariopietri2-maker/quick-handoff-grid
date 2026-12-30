@@ -125,6 +125,8 @@ data class CustomerUiState(
     val profile: ProfileRow? = null,
     val tab: CustomerTab = CustomerTab.Home,
     val stores: List<StoreRow> = emptyList(),
+    /** Until the first answer: home shows a spinner, not "no stores". */
+    val storesLoading: Boolean = true,
     val storeRatings: Map<String, StoreRating> = emptyMap(),
     val favoriteStoreIds: Set<String> = emptySet(),
     val recentStoreIds: List<String> = emptyList(),
@@ -2433,6 +2435,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                 val tags = runCatching { repo.fetchStoreTags().groupBy { it.store_id } }.getOrDefault(_state.value.storeTags)
                 _state.value = _state.value.copy(
                     stores = shown,
+                    storesLoading = false,
                     storeRatings = ratings,
                     activeAds = ads,
                     storeTags = tags,
@@ -2441,6 +2444,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
             }.onFailure { e ->
                 // Background catalogue refresh — never spam Home with a snackbar.
                 android.util.Log.w("CustomerVM", "refreshStores failed", e)
+                _state.value = _state.value.copy(storesLoading = false)
                 if (_state.value.stores.isEmpty() && allStoresCache.isEmpty()) {
                     _state.value = _state.value.copy(
                         error = tr("Δεν ήταν δυνατή η φόρτωση καταστημάτων. Δοκίμασε ξανά."),
