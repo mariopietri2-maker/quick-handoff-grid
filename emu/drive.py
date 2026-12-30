@@ -78,13 +78,21 @@ def demo():
     for c in ('enter','clock -e hhmm 2000','notifications -e visible false','battery -e level 100 -e plugged false','network -e wifi show -e level 4 -e fully true','network -e mobile show -e level 4 -e datatype none','status -e volume hide -e bluetooth hide -e location hide -e alarm hide'): sh(b+c)
 def nav(i): sh(f'adb shell input tap {[135,405,675,945][i]} 2180'); time.sleep(4)
 def cat(names):
-    for _ in range(9):
+    y=[b for t,b in nodes() if t in ('Προσφορές','Ορεκτικά','Σαλάτες','Πίτσες','Κρέπες γλυκές') and b[1]<1400]
+    yy=(y[0][1]+y[0][3])//2 if y else 1264
+    for _ in range(10):
         for n in names:
-            m=[b for t,b in nodes() if t==n and b[1]<1400 and b[0]<800]
-            if m: b=m[0]; sh(f'adb shell input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(4); return True
-        y=[b for t,b in nodes() if t in ('Προσφορές','Ορεκτικά','Σαλάτες','Offers','Πίτσες','Burgers','Sandwiches','Κρέπες γλυκές','Κρέπες αλμυρές','Σάντουιτς φούρνου','Ζυμαρικά','Καλτσόνε') and b[1]<1400]
-        yy=(y[0][1]+y[0][3])//2 if y else 500; sh(f'adb shell input swipe 850 {yy} 350 {yy} 350'); time.sleep(1.2)
+            m=[b for t,b in nodes() if t==n and abs((b[1]+b[3])//2-yy)<60 and b[0]<900]
+            if m: b=m[0]; sh(f'adb shell input tap {(b[0]+min(b[2],1070))//2} {yy}'); time.sleep(5); print('category',n); return True
+        sh(f'adb shell input swipe 800 {yy} 400 {yy} 500'); time.sleep(1.3)
     print('no category',names); return False
+def ostore(name,lang='el-GR'):
+    start('122720002026.00',24); demo(); time.sleep(2)
+    for _ in range(12):
+        m=[b for t,b in nodes() if t.strip()==name and 1000<b[1]<2050 and b[0]<130]
+        if m and any('Los Andreas' in t for t,_ in nodes()): b=m[-1]; sh(f'adb shell input tap {b[0]+200} {b[1]+20}'); time.sleep(8); print('store',name,b); return True
+        swipe(1700,1250,700)
+    print('no store',name,[t for t,_ in nodes()][:40]); return False
 def dishpage(name,p):
     for _ in range(8):
         m=[b for t,b in nodes() if t==name and 500<b[1]<1900]
@@ -95,20 +103,16 @@ def adds(n):
     m=[b for t,b in nodes() if (t.startswith('Προσθήκη') or t.startswith('Add')) and 500<b[1]<1900]; print('add buttons',len(m))
     for b in m[:n]: sh(f'adb shell input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(4)
 def one(p,lang):
-    sh(f'adb shell cmd locale set-app-locales {PKG} --user 0 --locales {lang}'); start('122720002026.00',28); demo(); time.sleep(2)
-    shot(p+'01_home'); swipe(1500,900); shot(p+'02_home'); swipe(1500,900); shot(p+'03_home')
-    if store('Pizza Pan 1+1'):
-        time.sleep(3); shot(p+'04_pan'); cat(['Πίτσες']); shot(p+'05_pan_list'); 
-        if dishpage('Prosciutto',p+'06_dish'): back()
-        back()
-    if store('MA MAMMA MIA'):
-        time.sleep(3); shot(p+'07_mm'); cat(['Burgers']); shot(p+'08_burgers'); cat(['Σαλάτες']); time.sleep(2); shot(p+'09_salads'); adds(2); back()
-    if store('Los Andreas'):
-        time.sleep(3); shot(p+'10_la'); cat(['Κρέπες γλυκές']); shot(p+'11_crepes'); back()
-    top(); tap('Καλάθι' if lang=='el-GR' else 'Cart',part=True,last=True); time.sleep(4); shot(p+'12_cart'); texts(p+'12_cart')
-    for k in range(5): swipe(1600,900); shot(p+f'13_cart{k}')
-    back(); nav(2); shot(p+'14_orders'); tap('Παρακολούθηση' if lang=='el-GR' else 'Track'); time.sleep(14); shot(p+'15_track'); texts(p+'15_track'); swipe(1900,1400); shot(p+'16_track')
-    back(); nav(3); shot(p+'17_account'); nav(1); time.sleep(2); shot(p+'18_search')
+    sh(f'adb shell cmd locale set-app-locales {PKG} --user 0 --locales {lang}'); el=lang=='el-GR'
+    start('122720002026.00',28); demo(); time.sleep(2); shot(p+'01_home')
+    for k in range(5): swipe(1600,1250,700); shot(p+f'02_home{k}')
+    nav(2); shot(p+'14_orders'); tap('Παρακολούθηση' if el else 'Track'); time.sleep(16); shot(p+'15_track')
+    back(); nav(3); shot(p+'17_account')
+    if ostore('Pizza Pan 1+1'): shot(p+'04_pan'); cat(['Πίτσες']); shot(p+'05_pan_list'); dishpage('Prosciutto',p+'06_dish')
+    if ostore('Los Andreas'): cat(['Κρέπες γλυκές']); shot(p+'11_crepes')
+    if ostore('MA MAMMA MIA'):
+        cat(['Πίτσες 30cm']); shot(p+'08_mmpizza'); cat(['Σαλάτες']); shot(p+'09_salads'); adds(2); tap('Καλάθι' if el else 'Cart',last=True); time.sleep(4); shot(p+'12_cart')
+        for k in range(7): swipe(1500,1000,700); shot(p+f'13_cart{k}')
 def maptest():
     import urllib.request, urllib.error
     t=re.search(r'pk\.[A-Za-z0-9._-]+',open('native-customer/app/build.gradle.kts').read()).group(0)
@@ -117,10 +121,14 @@ def maptest():
         except urllib.error.HTTPError as e: print('MAP',e.code,e.read()[:200].decode(errors='replace').replace(t,'<t>'))
         except Exception as e: print('MAP',repr(e)[:200].replace(t,'<t>'))
 def run():
-    maptest()
-    link(); sh('adb shell cmd uimode night no'); one('el_','el-GR'); one('en_','en-US')
-    sh('adb shell cmd uimode night yes'); sh(f'adb shell cmd locale set-app-locales {PKG} --user 0 --locales el-GR'); start('122720002026.00',26); demo(); shot('dk_1'); swipe(1500,900); swipe(1500,900); shot('dk_2')
-    if store('Pizza Pan 1+1'): time.sleep(3); cat(['Πίτσες']); shot('dk_3')
+    maptest(); link(); sh('adb shell cmd uimode night no'); one('el_','el-GR'); one('en_','en-US')
+    sh(f'adb shell cmd locale set-app-locales {PKG} --user 0 --locales el-GR')
+    now=subprocess.run('TZ=Europe/Athens date +%m%d%H%M%Y.%S',shell=True,text=True,capture_output=True).stdout.strip()
+    start(now,24); nav(2); tap('Παρακολούθηση'); time.sleep(20); shot('dk_0_realdate')
+    sh('adb shell cmd uimode night yes'); start('122720002026.00',26); demo(); shot('dk_1')
+    for k in range(5): swipe(1600,1250,700); shot(f'dk_2{k}')
+    nav(3); shot('dk_3')
+    print(sh('adb logcat -d -s EMUMAP:E'))
 
 ok=False
 for g in MODES:

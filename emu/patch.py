@@ -44,3 +44,5 @@ f=B+'data/CustomerRepository.kt'; s=open(f).read(); a='    suspend fun fetchOrde
 s=s.replace(a,'    suspend fun fetchOrderItems(orderId: String): List<OrderItemRow> = if (orderId.startsWith("shot")) listOf(OrderItemRow(name = "Σπέσιαλ 30cm", quantity = 1, unit_price = 10.5, price = 10.5), OrderItemRow(name = "Prosciutto", quantity = 1, unit_price = 7.5, price = 7.5), OrderItemRow(name = "Caprese", quantity = 1, unit_price = 6.0, price = 6.0)) else fetchOrderItemsReal(orderId)\n\n    suspend fun fetchOrderItemsReal(orderId: String): List<OrderItemRow> ='); open(f,'w').write(s)
 
 sub('ui/CustomerShell.kt',[('isStoreOpenNow(it) && it.status_override != "closed" && it.is_active != false } ?: false','isStoreOpenNow(it) && it.is_active != false } ?: false')])
+
+sub('ui/map/MapboxView.kt',[('            contentScale = ContentScale.Crop,\n','            contentScale = ContentScale.Crop,\n            onError = { android.util.Log.e("EMUMAP", "failed " + it.result.throwable.toString().replace(token, "<t>").take(300)) },\n            onSuccess = { android.util.Log.e("EMUMAP", "ok") },\n')])
