@@ -63,6 +63,15 @@ def opening(name,scale,clear,secs,night=False):
     p=subprocess.Popen(f'adb shell screenrecord --time-limit {secs} --bit-rate 16000000 /sdcard/{name}.mp4',shell=True); time.sleep(2)
     sh(f'adb shell am start -W -n {PKG}/com.freshdelivery.nativecustomer.MainActivity'); p.wait(secs+60); time.sleep(2)
     sh(f'adb pull /sdcard/{name}.mp4 {OUT}/{name}.mp4'); print(name,os.path.getsize(f'{OUT}/{name}.mp4') if os.path.exists(f'{OUT}/{name}.mp4') else 'missing',flush=True)
+def back(): sh('adb shell input keyevent 4'); time.sleep(2.5)
+def top():
+    for _ in range(6): swipe(900,2050,220)
+def store(name,n=6):
+    top()
+    for _ in range(n):
+        if tap(name,part=True,last=True,tries=1,min_y=900): time.sleep(6); return True
+        swipe(1900,1100)
+    return False
 def swipeshot(n): swipe(1900,700); shot(n)
 def run():
     link(); start('122720002026.00',30); shot('1_home')
