@@ -119,12 +119,9 @@ def maptest():
         except urllib.error.HTTPError as e: print('MAP',e.code,e.read()[:200].decode(errors='replace').replace(t,'<t>'))
         except Exception as e: print('MAP',repr(e)[:200].replace(t,'<t>'))
 def run():
-    maptest(); link(); sh('adb shell cmd uimode night no'); one('el_','el-GR'); one('en_','en-US')
-    sh(f'adb shell cmd locale set-app-locales {PKG} --user 0 --locales el-GR')
-    sh('adb shell cmd uimode night yes'); start('123020002026.00',26); demo(); shot('dk_1')
-    for k in range(5): swipe(1600,1250,700); shot(f'dk_2{k}')
-    nav(3); shot('dk_3')
-    print(sh('adb logcat -d -s EMUMAP:E'))
+    link(); sh('adb shell cmd uimode night no')
+    for p,lang,w in (('el_','el-GR','Παρακολούθηση'),('en_','en-US','Track')):
+        sh(f'adb shell cmd locale set-app-locales {PKG} --user 0 --locales {lang}'); start('123020002026.00',28); demo(); nav(2); tap(w); time.sleep(18); shot(p+'15_track')
 
 ok=False
 for g in MODES:
