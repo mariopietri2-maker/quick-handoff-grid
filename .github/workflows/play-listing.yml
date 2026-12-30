@@ -1,11 +1,12 @@
 # Google Play store listing. mode=read prints the listing and changes nothing.
+# mode=images replaces the phone pictures and the wide banner with docs/play-listing/images/<lang>/1.png … 8.png and top.png.
 # mode=write sets title / short / full description from docs/play-listing/<lang>.json (only languages present).
 name: Play listing
 on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "read or write"
+        description: "read, write or images"
         default: "read"
 jobs:
   listing:
@@ -29,6 +30,7 @@ jobs:
           h = {"Authorization": f"Bearer {creds.token}"}
           eid = requests.post(f"{base}/edits", headers=h, json={}).json()["id"]
           mode = os.environ.get("MODE") or "read"
+          committed = False
           try:
               d = requests.get(f"{base}/edits/{eid}/details", headers=h).json()
               print("DETAILS", json.dumps(d, ensure_ascii=False))
@@ -52,7 +54,30 @@ jobs:
                   c = requests.post(f"{base}/edits/{eid}:commit", headers=h)
                   print("COMMIT", c.status_code, c.text[:300])
                   sys.exit(0 if c.ok else 1)
+              if mode == "images":
+                  up = f"https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/com.freshdelivery.customer/edits/{eid}/listings"
+                  have = [l["language"] for l in ls]
+                  dirs = sorted(glob.glob("docs/play-listing/images/??-??"))
+                  if not dirs: raise SystemExit("no pictures found")
+                  for d in dirs:
+                      lang = os.path.basename(d)
+                      if lang not in have: raise SystemExit(f"no listing in {lang}")
+                      shots = sorted(glob.glob(d + "/[1-8].png"))
+                      if len(shots) < 2: raise SystemExit(f"too few pictures for {lang}")
+                      for t, files in (("phoneScreenshots", shots), ("featureGraphic", glob.glob(d + "/top.png"))):
+                          if not files: continue
+                          r = requests.delete(f"{base}/edits/{eid}/listings/{lang}/{t}", headers=h)
+                          print("CLEAR", lang, t, r.status_code)
+                          if not r.ok: raise SystemExit(r.text[:300])
+                          for f in files:
+                              r = requests.post(f"{up}/{lang}/{t}?uploadType=media", headers={**h, "Content-Type": "image/png"}, data=open(f, "rb").read())
+                              print("UPLOAD", f, r.status_code)
+                              if not r.ok: raise SystemExit(r.text[:300])
+                  c = requests.post(f"{base}/edits/{eid}:commit", headers=h)
+                  print("COMMIT", c.status_code, c.text[:300])
+                  if not c.ok: raise SystemExit(1)
+                  committed = True
           finally:
-              if mode != "write":
+              if mode != "write" and not committed:
                   requests.delete(f"{base}/edits/{eid}", headers=h)
           PY
