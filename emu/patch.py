@@ -21,11 +21,15 @@ f=B+'ui/CustomerViewModel.kt'; s=open(f).read()
 a="_state.value = _state.value.copy(bootstrapping = false, signedIn = false)\n                                    } else"; assert s.count(a)==1
 s=s.replace(a,"""_state.value = _state.value.copy(bootstrapping = false, signedIn = true, userEmail = "maria@example.com", appConfig = repo.fetchAppConfig(),
   profile = com.freshdelivery.nativecustomer.data.ProfileRow(id = "x", full_name = "Μαρία Παππά", phone = "6900000000"),
-  loyalty = LoyaltyStatus(points = 66, balance_euro = 1.98, enabled = true),
-  invite = InviteStatus(enabled = true, code = "F2GAB12CD", completed = 1, invited = 2, earned_euro = 3.0, unused_code = "FILOS-TEST"),
+  loyalty = LoyaltyStatus(points = 180, balance_euro = 5.40, enabled = true),
+  invite = InviteStatus(enabled = true, code = "F2GAB12CD", completed = 1, invited = 2, earned_euro = 3.0, unused_code = null),
   pointsHistory = listOf(com.freshdelivery.nativecustomer.data.PointsEntry("2026-12-27T18:00:00+00:00", 44, "order_delivered", "Pizza Pan 1+1"), com.freshdelivery.nativecustomer.data.PointsEntry("2026-12-20T18:00:00+00:00", 22, "order_delivered", "MA MAMMA MIA")),
   favoriteStoreIds = setOf("6f1bd04b-5092-41a7-b68f-e3f40d63d904", "3712ed58-0b5a-45f9-b944-2ba9f4a39a9a"),
-  savedAddresses = listOf(SavedAddressRow("1", "Σπίτι", "Δοκιμή 1, Ιωάννινα", 39.665, 20.8537, true), SavedAddressRow("2", "Δουλειά", "Δοκιμή 2, Ιωάννινα", 39.667, 20.85, false)))
+  deliveryAddress = "Πλατεία Πύρρου, Ιωάννινα", deliveryLat = 39.6643, deliveryLng = 20.8528,
+  orders = listOf(
+    com.freshdelivery.nativecustomer.data.OrderUi(com.freshdelivery.nativecustomer.data.OrderRow(id = "shot-1", store_id = "6f1bd04b-5092-41a7-b68f-e3f40d63d904", status = "picked_up", delivery_address = "Πλατεία Πύρρου, Ιωάννινα", delivery_latitude = 39.6643, delivery_longitude = 20.8528, total_amount = 24.0, created_at = "2026-12-27T17:35:00+00:00", accepted_at = "2026-12-27T17:36:00+00:00", estimated_prep_time = 20, store_order_number = 24, payment_method = "card", payment_status = "paid"), "Pizza Pan 1+1", itemCount = 3),
+    com.freshdelivery.nativecustomer.data.OrderUi(com.freshdelivery.nativecustomer.data.OrderRow(id = "shot-2", store_id = "09d86fc1-e82c-4884-8c54-d13fe0701e9e", status = "delivered", delivery_address = "Πλατεία Πύρρου, Ιωάννινα", total_amount = 17.6, created_at = "2026-12-20T18:00:00+00:00", store_order_number = 11, payment_method = "cash", payment_status = "paid"), "MA MAMMA MIA", itemCount = 2)),
+  savedAddresses = listOf(SavedAddressRow("1", "Σπίτι", "Πλατεία Πύρρου, Ιωάννινα", 39.6643, 20.8528, true), SavedAddressRow("2", "Δουλειά", "Πανεπιστήμιο Ιωαννίνων", 39.6185, 20.8388, false)))
                                         refreshStores(force = true)
                                     } else""")
 b="""                                    kotlinx.coroutines.delay(1200)
@@ -35,3 +39,6 @@ assert s.count(b)==1; s=s.replace(b,""); open(f,'w').write(s)
 
 
 sub('data/CustomerRepository.kt',[('    suspend fun lookupPromoCode(code: String): PromoLookup? {\n','    suspend fun lookupPromoCode(code: String): PromoLookup? {\n        if (code == "FILOS-TEST") return PromoLookup(code, 0.0, false, "FILOS-TEST", 3.0, 10.0)\n')])
+
+f=B+'data/CustomerRepository.kt'; s=open(f).read(); a='    suspend fun fetchOrderItems(orderId: String): List<OrderItemRow> ='; assert s.count(a)==1
+s=s.replace(a,'    suspend fun fetchOrderItems(orderId: String): List<OrderItemRow> = if (orderId.startsWith("shot")) listOf(OrderItemRow(name = "Σπέσιαλ 30cm", quantity = 1, unit_price = 10.5, price = 10.5), OrderItemRow(name = "Prosciutto", quantity = 1, unit_price = 7.5, price = 7.5), OrderItemRow(name = "Caprese", quantity = 1, unit_price = 6.0, price = 6.0)) else fetchOrderItemsReal(orderId)\n\n    suspend fun fetchOrderItemsReal(orderId: String): List<OrderItemRow> ='); open(f,'w').write(s)

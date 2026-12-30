@@ -73,33 +73,46 @@ def store(name,n=6):
         swipe(1900,1100)
     return False
 def swipeshot(n): swipe(1900,700); shot(n)
+def demo():
+    sh('adb shell settings put global sysui_demo_allowed 1'); b='adb shell am broadcast -a com.android.systemui.demo -e command '
+    for c in ('enter','clock -e hhmm 2000','notifications -e visible false','battery -e level 100 -e plugged false','network -e wifi show -e level 4 -e fully true','network -e mobile show -e level 4 -e datatype none','status -e volume hide -e bluetooth hide -e location hide -e alarm hide'): sh(b+c)
+def nav(i): sh(f'adb shell input tap {[135,405,675,945][i]} 2180'); time.sleep(4)
+def cat(names):
+    for _ in range(9):
+        for n in names:
+            m=[b for t,b in nodes() if t==n and b[1]<900 and b[0]<800]
+            if m: b=m[0]; sh(f'adb shell input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(4); return True
+        y=[b for t,b in nodes() if t in ('Προσφορές','Ορεκτικά','Σαλάτες','Offers','Πίτσες','Burgers','Sandwiches') and b[1]<900]
+        yy=(y[0][1]+y[0][3])//2 if y else 500; sh(f'adb shell input swipe 850 {yy} 350 {yy} 350'); time.sleep(1.2)
+    print('no category',names); return False
+def dishpage(name,p):
+    for _ in range(8):
+        m=[b for t,b in nodes() if t==name and 500<b[1]<1900]
+        if m: b=m[0]; sh(f'adb shell input tap {b[0]+40} {(b[1]+b[3])//2}'); time.sleep(5); shot(p); texts(p); return True
+        swipe(1700,1100)
+    print('no dish',name); return False
 def adds(n):
-    m=[b for t,b in nodes() if t.startswith('Προσθήκη') and 500<b[1]<1900]; print('add buttons',m)
+    m=[b for t,b in nodes() if (t.startswith('Προσθήκη') or t.startswith('Add')) and 500<b[1]<1900]; print('add buttons',len(m))
     for b in m[:n]: sh(f'adb shell input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(4)
-def rewards(tag):
-    for _ in range(7):
-        if any(t=='Χρήση πόντων' and 300<b[1]<1500 for t,b in nodes()): break
-        swipe(1700,1000)
-    shot(tag); texts(tag)
-def flip(name,tag):
-    m=[b for t,b in nodes() if t==name]
-    if not m: print('no',name); return
-    sh(f'adb shell input tap 930 {(m[0][1]+m[0][3])//2+20}'); time.sleep(3); shot(tag); texts(tag)
-def run():
-    link(); start('122720002026.00',30)
+def one(p,lang):
+    sh(f'adb shell cmd locale set-app-locales {PKG} --user 0 --locales {lang}'); start('122720002026.00',28); demo(); time.sleep(2)
+    shot(p+'01_home'); swipe(1500,900); shot(p+'02_home'); swipe(1500,900); shot(p+'03_home')
+    if store('Pizza Pan 1+1'):
+        time.sleep(3); shot(p+'04_pan'); cat(['Πίτσες']); shot(p+'05_pan_list'); 
+        if dishpage('Prosciutto',p+'06_dish'): back()
+        back()
     if store('MA MAMMA MIA'):
-        for _ in range(3):
-            if tap('Σαλάτες',tries=1): break
-            sh('adb shell input swipe 900 500 200 500 300'); time.sleep(1)
-        time.sleep(3); shot('1_salads'); adds(2); shot('2_added'); texts('2_added')
-    back(); tap('Καλάθι',part=True,last=True); time.sleep(4); shot('3_cart'); rewards('4_friend_auto')
-    flip('Χρήση πόντων','5_points_on')
-    for _ in range(6): swipe(1900,700)
-    shot('6_total_points'); texts('6_total_points')
-    for _ in range(4): swipe(700,1500)
-    rewards('7_back'); flip('Χρήση πόντων','8_points_off')
-    for _ in range(6): swipe(1900,700)
-    shot('9_total_none'); texts('9_total_none')
+        time.sleep(3); shot(p+'07_mm'); cat(['Burgers']); shot(p+'08_burgers'); cat(['Σαλάτες']); time.sleep(2); shot(p+'09_salads'); adds(2); back()
+    if store('Los Andreas'):
+        time.sleep(3); shot(p+'10_la'); cat(['Κρέπες γλυκές']); shot(p+'11_crepes'); back()
+    top(); tap('Καλάθι' if lang=='el-GR' else 'Basket',part=True,last=True) or tap('Cart',part=True,last=True); time.sleep(4); shot(p+'12_cart'); texts(p+'12_cart')
+    for k in range(5): swipe(1600,900); shot(p+f'13_cart{k}')
+    back(); nav(2); shot(p+'14_orders'); tap('Παρακολούθηση' if lang=='el-GR' else 'Track'); time.sleep(14); shot(p+'15_track'); texts(p+'15_track'); swipe(1900,1400); shot(p+'16_track')
+    back(); nav(3); shot(p+'17_account'); nav(1); time.sleep(2); shot(p+'18_search')
+def run():
+    link(); sh('adb shell cmd uimode night no'); one('el_','el-GR'); one('en_','en-US')
+    sh('adb shell cmd uimode night yes'); sh(f'adb shell cmd locale set-app-locales {PKG} --user 0 --locales el-GR'); start('122720002026.00',26); demo(); shot('dk_1'); swipe(1500,900); swipe(1500,900); shot('dk_2')
+    if store('Pizza Pan 1+1'): time.sleep(3); cat(['Πίτσες']); shot('dk_3')
 
 ok=False
 for g in MODES:
