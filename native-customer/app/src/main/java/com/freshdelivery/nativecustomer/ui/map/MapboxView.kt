@@ -76,6 +76,7 @@ private fun buildStaticMapUrl(
     centerLng: Double,
     markers: List<MapMarker>,
 ): String {
+    // Same shape as the map box on the tracking page, so the crop does not cut the pins off.
     // pin-l+HEX(lng,lat) — Mapbox Static Images overlay
     val overlay = markers.joinToString(",") { m ->
         val hex = m.color.removePrefix("#").uppercase().filter { it.isLetterOrDigit() }.take(6)
@@ -85,17 +86,17 @@ private fun buildStaticMapUrl(
 
     val path = when {
         overlay != null && markers.size > 1 ->
-            "https://api.mapbox.com/styles/v1/mapbox/streets-v12/static/$overlay/auto/800x1200@2x"
+            "https://api.mapbox.com/styles/v1/mapbox/streets-v12/static/$overlay/auto/800x680@2x"
         overlay != null ->
-            "https://api.mapbox.com/styles/v1/mapbox/streets-v12/static/$overlay/$centerLng,$centerLat,14.2,0/800x1200@2x"
+            "https://api.mapbox.com/styles/v1/mapbox/streets-v12/static/$overlay/$centerLng,$centerLat,14.2,0/800x680@2x"
         else ->
-            "https://api.mapbox.com/styles/v1/mapbox/streets-v12/static/$centerLng,$centerLat,13.2,0/800x1200@2x"
+            "https://api.mapbox.com/styles/v1/mapbox/streets-v12/static/$centerLng,$centerLat,13.2,0/800x680@2x"
     }
 
     @Suppress("DEPRECATION")
     val encodedToken = URLEncoder.encode(token, "UTF-8")
     return if (markers.size > 1) {
-        "$path?padding=80&access_token=$encodedToken"
+        "$path?padding=110&access_token=$encodedToken"
     } else {
         "$path?access_token=$encodedToken"
     }
