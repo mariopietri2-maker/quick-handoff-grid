@@ -57,7 +57,7 @@ import com.freshdelivery.nativecustomer.ui.theme.FreshGreenSoft
 import com.freshdelivery.nativecustomer.ui.theme.FreshInk
 import com.freshdelivery.nativecustomer.ui.theme.FreshMuted
 
-private val FEEDBACK_KINDS = listOf(
+private val FEEDBACK_KINDS get() = listOf(
     "idea" to tr("💡 Ιδέα"),
     "problem" to tr("🐞 Κάτι δεν δουλεύει"),
     "praise" to tr("❤️ Μου αρέσει"),

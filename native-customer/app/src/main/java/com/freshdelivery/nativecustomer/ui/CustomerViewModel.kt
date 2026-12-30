@@ -211,13 +211,14 @@ data class CustomerUiState(
     val promoPercentOff: Double = 0.0,
     val promoFixedOff: Double = 0.0,
     val promoMinOrder: Double = 0.0,
-    val redeemingPoints: Boolean = false,
     val promoFreeDelivery: Boolean = false,
     /** "delivery" or "pickup" (collect at the store, no delivery fee). */
     val fulfilment: String = "delivery",
     /** Order for later: ISO time, or null for "as soon as possible". */
     val scheduledFor: String? = null,
     val invite: InviteStatus? = null,
+    /** Every change of the points; null until opened. */
+    val pointsHistory: List<com.freshdelivery.nativecustomer.data.PointsEntry>? = null,
     /** Paid placements live now (sponsored stores + home banners). */
     val activeAds: List<com.freshdelivery.nativecustomer.data.ActiveAd> = emptyList(),
     /** Admin-made labels per store id (admin → Διαφημίσεις → Ετικέτες). */
@@ -261,6 +262,11 @@ data class CustomerUiState(
                 return Math.round(cartSubtotal * promoPercentOff / 100.0 * 100.0) / 100.0
             }
             if (promoFixedOff > 0) {
+                // Points: at least €1 stays to pay (same rule as the server).
+                if (promoCodeApplied == POINTS_CODE) {
+                    if (cartSubtotal < promoMinOrder) return 0.0
+                    return minOf(promoFixedOff, Math.floor((cartSubtotal - 1) * 100 + 1e-6) / 100.0)
+                }
                 // Server applies it only from the code's minimum food total.
                 return if (cartSubtotal >= promoMinOrder) minOf(promoFixedOff, cartSubtotal) else 0.0
             }
@@ -333,6 +339,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                     _state.value = _state.value.copy(promoCodeInput = code)
                     applyPromoCode()
                 }
+                syncBasketReward()
             }
         }
         loadAdminState()
@@ -1560,24 +1567,39 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
-    /** 100 points → personal €3 code, then refresh points. */
-    fun redeemPoints() {
-        if (_state.value.redeemingPoints) return
-        _state.value = _state.value.copy(redeemingPoints = true)
-        viewModelScope.launch {
-            runCatching { repo.redeemPointsCoupon() }
-                .onSuccess { code ->
-                    val loyalty = runCatching { repo.fetchLoyaltyStatus() }.getOrNull()
-                    _state.value = _state.value.copy(
-                        redeemingPoints = false,
-                        loyalty = loyalty ?: _state.value.loyalty,
-                        info = trf("Το κουπόνι %s είναι έτοιμο — χρησιμοποίησέ το στο καλάθι.", code),
-                    )
-                }
-                .onFailure { e ->
-                    _state.value = _state.value.copy(redeemingPoints = false, error = e.message ?: "Δεν έγινε η εξαργύρωση")
-                }
+    /** The customer decided about the switches for this basket: don't turn one on for them. */
+    private var rewardTouched = false
+
+    private fun setReward(kind: String?) {
+        val s = _state.value
+        val code = when (kind) {
+            "friend" -> s.invite?.unused_code
+            "coupon" -> s.loyalty?.coupon_code
+            else -> null
         }
+        when {
+            kind == "points" -> _state.value = s.copy(
+                promoCodeInput = "", promoCodeMessage = null, promoCodeApplied = POINTS_CODE,
+                promoFixedOff = s.loyalty?.balance_euro ?: 0.0, promoMinOrder = s.loyalty?.redeem_min_order ?: 10.0,
+                promoPercentOff = 0.0, promoFreeDelivery = false, appliedDeal = null,
+            )
+            code != null -> { _state.value = s.copy(promoCodeInput = code); applyPromoCode() }
+            else -> clearPromoCode()
+        }
+    }
+
+    /** A friend's €3 goes in by itself; a reward that no longer fits the basket comes off. */
+    private fun syncBasketReward() {
+        val s = _state.value
+        if (s.cart.isEmpty()) { rewardTouched = false; return }
+        val friend = s.invite?.unused_code
+        val rewards = setOfNotNull(POINTS_CODE, friend, s.loyalty?.coupon_code)
+        val offer = cartHasOffer(s)
+        if (s.promoCodeApplied in rewards) {
+            if (offer || s.cartSubtotal < s.promoMinOrder) clearPromoCode()
+        } else if (!rewardTouched && !offer && friend != null && s.promoCodeApplied == null && s.promoCodeInput.isBlank() &&
+            s.appliedDeal == null && s.cartSubtotal >= (s.invite?.min_order ?: 10.0)
+        ) setReward("friend")
     }
 
     /** Put a code into the cart's coupon field and apply it: now, or as soon as the cart has something. */
@@ -1879,6 +1901,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                     tab = CustomerTab.Track,
                     trackingOrder = optimisticTrack,
                 )
+                refreshLoyalty() // points or a code may have been spent
                 scheduleBannerClear()
                 if (placed != null) {
                     runCatching {
@@ -2569,6 +2592,31 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                 viewModelScope.launch { runCatching { repo.logAdEvent(action.adId, action.kind, adViewerKey()) } }
             }
             is GrowthAction.UseCode -> usePointsCoupon(action.code)
+            is GrowthAction.UseReward -> { rewardTouched = true; setReward(action.kind) }
+            GrowthAction.LoadPoints -> viewModelScope.launch {
+                refreshLoyalty()
+                runCatching { repo.fetchPointsHistory() }
+                    .onSuccess { _state.value = _state.value.copy(pointsHistory = it) }
+                    .onFailure { _state.value = _state.value.copy(pointsHistory = _state.value.pointsHistory ?: emptyList()) }
+            }
+            is GrowthAction.ChangePassword -> viewModelScope.launch {
+                runCatching { repo.changePassword(action.password) }
+                    .onSuccess {
+                        action.done(null)
+                        _state.value = _state.value.copy(info = tr("Ο κωδικός άλλαξε"))
+                    }
+                    .onFailure { e ->
+                        val m = e.message.orEmpty()
+                        action.done(
+                            when {
+                                "different" in m || "same_password" in m -> tr("Βάλε έναν κωδικό διαφορετικό από τον παλιό")
+                                "weak" in m -> tr("Ο κωδικός είναι εύκολος. Βάλε γράμματα και αριθμούς.")
+                                "reauthentication" in m -> tr("Αποσυνδέσου, μπες ξανά και δοκίμασε πάλι")
+                                else -> tr("Δεν άλλαξε. Έλεγξε τη σύνδεση και δοκίμασε ξανά.")
+                            },
+                        )
+                    }
+            }
             is GrowthAction.ApplyInvite -> {
                 val code = action.code.trim()
                 if (code.isEmpty() || _state.value.applyingInvite) return

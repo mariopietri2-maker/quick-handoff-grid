@@ -257,7 +257,6 @@ fun CustomerShell(
     onOpenPayments: () -> Unit = {},
     onClosePayments: () -> Unit = {},
     onSelectSupportOrder: (String?) -> Unit = {},
-    onRedeemPoints: () -> Unit = {},
     onUsePointsCoupon: (String) -> Unit = {},
     onHelpWithOrder: (String) -> Unit = {},
     onOpenFeedback: () -> Unit = {},
@@ -589,7 +588,7 @@ fun CustomerShell(
                     onLoadItems = onLoadTrackingItems,
                     onHelp = onHelpWithOrder,
                 )
-                CustomerTab.Profile -> ProfileTab(state, onSaveProfile, onSignOut, onOpenSupport, onOpenPayments = onOpenPayments, onBackToHome = { onTab(CustomerTab.Home) }, onDeleteAccount = onDeleteAccount, onOpenFeedback = onOpenFeedback, onGoOrders = { onTab(CustomerTab.Orders) }, onRedeemPoints = onRedeemPoints, onUsePointsCoupon = onUsePointsCoupon)
+                CustomerTab.Profile -> ProfileTab(state, onSaveProfile, onSignOut, onOpenSupport, onOpenPayments = onOpenPayments, onBackToHome = { onTab(CustomerTab.Home) }, onDeleteAccount = onDeleteAccount, onOpenFeedback = onOpenFeedback, onGoOrders = { onTab(CustomerTab.Orders) }, onOpenAddresses = { addressOpen = true; onClearSuggestions() }, onOpenStore = onOpenStore, onUsePointsCoupon = onUsePointsCoupon)
             }
         }
     }
@@ -1255,44 +1254,9 @@ private fun CartCheckoutScreen(
             }
             
             item {
+                BasketRewards(state)
                 Text(tr("Κωδικός κουπονιού"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(8.dp))
-                val pointsCode = state.loyalty?.coupon_code
-                if (pointsCode != null && state.promoCodeApplied == null) {
-                    Surface(
-                        onClick = { onPromoCodeInput(pointsCode); onApplyPromoCode() },
-                        color = FreshWarnBg,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                    ) {
-                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("🎁", fontSize = 20.sp)
-                            Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(tr("Έχεις κουπόνι πόντων −€%.0f").format(state.loyalty?.coupon_euro ?: 3.0), fontWeight = FontWeight.Bold, color = FreshInk)
-                                Text(tr("Για παραγγελία από €%.0f · πάτα για χρήση").format(state.loyalty?.coupon_min_order ?: 10.0), color = FreshMuted, style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                    }
-                }
-                val friendCode = state.invite?.unused_code
-                if (friendCode != null && state.promoCodeApplied == null) {
-                    Surface(
-                        onClick = { onPromoCodeInput(friendCode); onApplyPromoCode() },
-                        color = FreshWarnBg,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                    ) {
-                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("🤝", fontSize = 20.sp)
-                            Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(tr("Κωδικός φίλου −€%.0f").format(state.invite?.reward_euro ?: 3.0), fontWeight = FontWeight.Bold, color = FreshInk)
-                                Text(tr("Για παραγγελία από €%.0f · πάτα για χρήση").format(state.invite?.min_order ?: 10.0), color = FreshMuted, style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                    }
-                }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = state.promoCodeInput,
@@ -1311,7 +1275,7 @@ private fun CartCheckoutScreen(
                         Text("OK")
                     }
                 }
-                if (state.promoCodeApplied != null) {
+                if (state.promoCodeApplied != null && state.promoCodeApplied != POINTS_CODE) {
                     TextButton(onClick = onClearPromoCode) {
                         Text(trf("Αφαίρεση %s", state.promoCodeApplied), color = FreshMuted, style = MaterialTheme.typography.bodySmall)
                     }
@@ -1538,6 +1502,15 @@ item {
                     }
                 }
                 SummaryLine(tr("Φιλοδώρημα"), state.tipAmount)
+                    if (state.promoCodeApplied != null && state.gameDiscount > 0) {
+                        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(
+                                if (state.promoCodeApplied == POINTS_CODE) tr("Πόντοι") else trf("Έκπτωση %s", state.promoCodeApplied),
+                                color = FreshGreenDark, fontWeight = FontWeight.SemiBold,
+                            )
+                            Text("−" + euro(state.gameDiscount), color = FreshGreenDark, fontWeight = FontWeight.Bold)
+                        }
+                    }
                     state.appliedDeal?.let { deal ->
                         Row(
                             Modifier
@@ -1741,70 +1714,6 @@ private fun AddressPickerScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
             if (state.savedAddresses.isNotEmpty()) {
-                Text(tr("Γρήγορη επιλογή"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
-                Spacer(Modifier.height(8.dp))
-                state.savedAddresses.forEach { sa ->
-                    Surface(
-                        onClick = { onSelectSaved(sa); onBack() },
-                        color = if (sa.is_default == true) FreshGreenSoft else FreshSurface,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).shadow(2.dp, RoundedCornerShape(14.dp)),
-                    ) {
-                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Outlined.LocationOn, contentDescription = null, tint = FreshGreen, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(tr((sa.label ?: "Σπίτι").ifBlank { "Σπίτι" }), fontWeight = FontWeight.Bold)
-                                Text(sa.address, color = FreshMuted, style = MaterialTheme.typography.bodySmall, maxLines = 2)
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                Text(tr("Ή νέα διεύθυνση"), color = FreshMuted, style = MaterialTheme.typography.bodySmall)
-                Spacer(Modifier.height(8.dp))
-            }
-            OutlinedTextField(
-                value = address,
-                onValueChange = {
-                    address = it
-                    onAddressQuery(it)
-                },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                label = { Text(tr("Οδός, αριθμός (Ιωάννινα)")) },
-                leadingIcon = { Icon(Icons.Outlined.LocationOn, contentDescription = null, tint = FreshMuted) },
-                shape = RoundedCornerShape(16.dp),
-                colors = fieldColors,
-            )
-            if (state.addressSuggestions.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                Text(tr("Προτάσεις"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
-                state.addressSuggestions.forEach { s ->
-                    Surface(
-                        onClick = {
-                            address = s.label
-                            onPickSuggestion(s)
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        color = FreshSurface,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                    ) {
-                        Row(
-                            Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(Icons.Outlined.LocationOn, contentDescription = null, tint = FreshGreen, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(s.label, style = MaterialTheme.typography.bodyMedium, color = FreshInk)
-                        }
-                    }
-                }
-            }
-            if (state.savedAddresses.isNotEmpty()) {
-                Spacer(Modifier.height(12.dp))
                 Text(tr("Αποθηκευμένες διευθύνσεις"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
                 state.savedAddresses.forEach { sa ->
                     Surface(
@@ -1853,6 +1762,48 @@ private fun AddressPickerScreen(
                             IconButton(onClick = { onDeleteSaved(sa.id) }) {
                                 Icon(Icons.Outlined.Delete, contentDescription = tr("Διαγραφή"), tint = FreshRose)
                             }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+                Text(tr("Νέα διεύθυνση"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(6.dp))
+            }
+            OutlinedTextField(
+                value = address,
+                onValueChange = {
+                    address = it
+                    onAddressQuery(it)
+                },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text(tr("Οδός, αριθμός (Ιωάννινα)")) },
+                leadingIcon = { Icon(Icons.Outlined.LocationOn, contentDescription = null, tint = FreshMuted) },
+                shape = RoundedCornerShape(16.dp),
+                colors = fieldColors,
+            )
+            if (state.addressSuggestions.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text(tr("Προτάσεις"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                state.addressSuggestions.forEach { s ->
+                    Surface(
+                        onClick = {
+                            address = s.label
+                            onPickSuggestion(s)
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        color = FreshSurface,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                    ) {
+                        Row(
+                            Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Outlined.LocationOn, contentDescription = null, tint = FreshGreen, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(s.label, style = MaterialTheme.typography.bodyMedium, color = FreshInk)
                         }
                     }
                 }
@@ -3163,7 +3114,7 @@ private fun UnpaidOrderActions(
 }
 
 // Five short steps so every label fits on a phone (accepted + preparing are one step).
-private val TRACK_STEPS = listOf(
+private val TRACK_STEPS get() = listOf(
     "placed" to tr("Στάλθηκε"),
     "preparing" to tr("Ετοιμασία"),
     "ready" to tr("Έτοιμη"),
@@ -3498,467 +3449,6 @@ private fun estimateEtaMinutes(order: com.freshdelivery.nativecustomer.data.Orde
 /** Total prep minutes the store set (for labels). */
 private fun storePrepMinutes(order: com.freshdelivery.nativecustomer.data.OrderRow): Int? =
     order.estimated_prep_time?.takeIf { it > 0 }
-
-
-@Composable
-private fun ProfileTab(
-    state: CustomerUiState,
-    onSaveProfile: (String, String) -> Unit,
-    onSignOut: () -> Unit,
-    onOpenSupport: () -> Unit = {},
-    onOpenPayments: () -> Unit = {},
-    onBackToHome: () -> Unit = {},
-    onDeleteAccount: () -> Unit = {},
-    onOpenFeedback: () -> Unit = {},
-    onGoOrders: () -> Unit = {},
-    onRedeemPoints: () -> Unit = {},
-    onUsePointsCoupon: (String) -> Unit = {},
-) {
-    var confirmDelete by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf(false) }
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text(tr("Οριστική διαγραφή λογαριασμού;")) },
-            text = { Text(tr("Διαγράφονται μόνιμα ο λογαριασμός και τα προσωπικά σου στοιχεία. Οι παλιές παραγγελίες κρατούνται ανώνυμα για λογιστικούς λόγους. Αυτό δεν αναιρείται.")) },
-            confirmButton = {
-                TextButton(onClick = { confirmDelete = false; onDeleteAccount() }) {
-                    Text(tr("Διαγραφή"), color = FreshRose, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Άκυρο")) } },
-        )
-    }
-    var fullName by remember(state.profile?.full_name) {
-        mutableStateOf(state.profile?.full_name ?: "")
-    }
-    var phone by remember(state.profile?.phone) {
-        mutableStateOf(state.profile?.phone ?: "")
-    }
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = FreshGreen,
-        focusedLabelColor = FreshGreen,
-        cursorColor = FreshGreen,
-        focusedContainerColor = FreshSurface,
-        unfocusedContainerColor = FreshSurface,
-    )
-    val displayName = fullName.trim().ifBlank { state.userEmail?.substringBefore("@") ?: tr("Φίλε του Fresh2GO") }
-    val initials = displayName.split(Regex("\\s+")).filter { it.isNotBlank() }.take(2)
-        .joinToString("") { it.first().uppercase() }.ifBlank { "F" }
-    val phoneOk = (state.profile?.phone?.filter { it.isDigit() }?.length ?: 0) >= 10
-    val delivered = state.orders.count { it.order.status == "delivered" }
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(FreshBg)
-            .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
-            .navigationBarsPadding()
-            .padding(bottom = 24.dp),
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(
-                onClick = onBackToHome,
-                modifier = Modifier
-                    .size(40.dp)
-                    .shadow(3.dp, RoundedCornerShape(14.dp))
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(FreshSurface),
-            ) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = tr("Αρχική"), tint = FreshInk)
-            }
-            Spacer(Modifier.width(10.dp))
-            Text(tr("Λογαριασμός"), style = MaterialTheme.typography.headlineMedium)
-        }
-
-        // Who you are
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .shadow(4.dp, RoundedCornerShape(22.dp))
-                .clip(RoundedCornerShape(22.dp))
-                .background(FreshSurface)
-                .padding(16.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(56.dp).clip(CircleShape).background(FreshGradient),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(initials, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
-                }
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(displayName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    state.userEmail?.let { Text(it, color = FreshMuted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    if (phoneOk) Text(state.profile?.phone.orEmpty(), color = FreshMuted, style = MaterialTheme.typography.bodySmall)
-                }
-                TextButton(onClick = { editing = !editing }) {
-                    Text(if (editing) tr("Κλείσιμο") else tr("Επεξεργασία"), color = FreshGreen, fontWeight = FontWeight.Bold)
-                }
-            }
-            if (!phoneOk && !editing) {
-                Spacer(Modifier.height(8.dp))
-                Surface(onClick = { editing = true }, color = FreshTealSoft, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        tr("Πρόσθεσε το κινητό σου, για να σε βρίσκει το κατάστημα στην παράδοση →"),
-                        modifier = Modifier.padding(10.dp),
-                        color = FreshInk,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
-            if (editing) {
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = fullName,
-                    onValueChange = { fullName = it },
-                    label = { Text(tr("Ονοματεπώνυμο")) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = fieldColors,
-                )
-                Spacer(Modifier.height(10.dp))
-                OutlinedTextField(
-                    value = phone,
-                    onValueChange = { phone = it },
-                    label = { Text(tr("Κινητό τηλέφωνο")) },
-                    placeholder = { Text("69xxxxxxxx") },
-                    singleLine = true,
-                    isError = phone.isNotBlank() && phone.filter { it.isDigit() }.length < 10,
-                    supportingText = if (phone.isNotBlank() && phone.filter { it.isDigit() }.length < 10) {
-                        { Text(tr("Γράψε όλο το κινητό (10 ψηφία)")) }
-                    } else null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = fieldColors,
-                )
-                Spacer(Modifier.height(12.dp))
-                Button(
-                    onClick = { onSaveProfile(fullName.trim(), phone.trim()); editing = false },
-                    enabled = !state.savingProfile && fullName.isNotBlank() &&
-                        (phone.isBlank() || phone.filter { it.isDigit() }.length >= 10),
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = FreshGreen),
-                ) {
-                    if (state.savingProfile) CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp))
-                    else Text(tr("Αποθήκευση"), fontWeight = FontWeight.Bold)
-                }
-            }
-            Spacer(Modifier.height(14.dp))
-            HorizontalDivider(color = FreshDivider)
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth()) {
-                ProfileStat("$delivered", if (delivered == 1) "παραγγελία" else "παραγγελίες", Modifier.weight(1f))
-                ProfileStat("${state.loyalty?.points ?: 0}", tr("πόντοι"), Modifier.weight(1f))
-                ProfileStat("${state.favoriteStoreIds.size}", tr("αγαπημένα"), Modifier.weight(1f))
-            }
-        }
-
-        Spacer(Modifier.height(8.dp))
-        ProfileSectionTitle(tr("Ανταμοιβές"))
-        val loyalty = state.loyalty?.takeIf { it.enabled }
-        val invite = state.invite?.takeIf { it.enabled }
-        var showPoints by remember { mutableStateOf(false) }
-        var showInvite by remember { mutableStateOf(false) }
-        ProfileGroup {
-            if (loyalty != null) {
-                val sub = when {
-                    loyalty.coupon_code != null -> trf("Έχεις κουπόνι −€%s · πάτα για χρήση", "%.0f".format(loyalty.coupon_euro ?: loyalty.redeem_euro))
-                    loyalty.points >= loyalty.redeem_points -> trf("%s πόντοι · εξαργύρωσε για €%s", loyalty.points, "%.0f".format(loyalty.redeem_euro))
-                    else -> trf("%s πόντοι · %s = €%s", loyalty.points, loyalty.redeem_points, "%.0f".format(loyalty.redeem_euro))
-                }
-                ProfileRow(Icons.Outlined.Star, tr("Πόντοι Fresh2GO"), sub) { showPoints = true }
-            }
-            if (invite != null) {
-                if (loyalty != null) HorizontalDivider(color = FreshDivider, modifier = Modifier.padding(start = 68.dp))
-                val sub = if (invite.unused_code != null)
-                    trf("Έχεις κωδικό φίλου −€%s · πάτα για χρήση", "%.0f".format(invite.reward_euro))
-                else trf("Εσύ και ο φίλος σου παίρνετε €%s", "%.0f".format(invite.reward_euro))
-                ProfileRow(Icons.Outlined.LocalOffer, tr("Κάλεσε φίλους"), sub) { showInvite = true }
-            }
-        }
-
-        // Friend's code: only for new customers who can still use one.
-        if (invite != null && invite.can_apply) {
-            val act = LocalGrowth.current
-            var friend by remember { mutableStateOf("") }
-            Spacer(Modifier.height(10.dp))
-            Surface(color = FreshSurface, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(14.dp)) {
-                    Text(tr("Σε κάλεσε φίλος; Βάλε τον κωδικό του"), fontWeight = FontWeight.SemiBold, color = FreshInk)
-                    Text(
-                        trf("Παίρνεις €%s έκπτωση στην πρώτη σου παραγγελία", "%.0f".format(invite.reward_euro)),
-                        color = FreshMuted,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(
-                            value = friend,
-                            onValueChange = { friend = it.uppercase().filter { ch -> ch.isLetterOrDigit() || ch == '-' }.take(16) },
-                            singleLine = true,
-                            placeholder = { Text(tr("π.χ. F2GAB12CD")) },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Button(
-                            onClick = { act(com.freshdelivery.nativecustomer.data.GrowthAction.ApplyInvite(friend)) },
-                            enabled = !state.applyingInvite && friend.length >= 5,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = FreshGreen),
-                        ) {
-                            if (state.applyingInvite) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-                            else Text("OK")
-                        }
-                    }
-                }
-            }
-        }
-
-        if (showPoints && loyalty != null) {
-            ModalBottomSheet(onDismissRequest = { showPoints = false }, containerColor = FreshBg) {
-                Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 28.dp)) {
-                    PointsCard(
-                        loyalty,
-                        redeeming = state.redeemingPoints,
-                        onRedeem = onRedeemPoints,
-                        onUse = { code -> showPoints = false; onUsePointsCoupon(code) },
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        trf("Κερδίζεις 1 πόντο για κάθε €1 που πληρώνεις. %s πόντοι = κωδικός €%s για παραγγελία από €%s.", loyalty.redeem_points, "%.0f".format(loyalty.redeem_euro), "%.0f".format(loyalty.redeem_min_order)),
-                        color = FreshMuted,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-            }
-        }
-        if (showInvite && invite != null) {
-            ModalBottomSheet(onDismissRequest = { showInvite = false }, containerColor = FreshBg) {
-                Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 28.dp)) {
-                    InviteCard(
-                        invite.copy(can_apply = false),
-                        applying = state.applyingInvite,
-                        onUseCode = { code -> showInvite = false; onUsePointsCoupon(code) },
-                    )
-                }
-            }
-        }
-
-        Spacer(Modifier.height(18.dp))
-        ProfileSectionTitle(tr("Βοήθεια"))
-        ProfileGroup {
-            ProfileRow(Icons.Outlined.Headset, tr("Βοήθεια με παραγγελία"), tr("Γράψε μας — σου απαντάμε εδώ, με ειδοποίηση"), onOpenSupport)
-            HorizontalDivider(color = FreshDivider, modifier = Modifier.padding(start = 68.dp))
-            ProfileRow(Icons.Outlined.RateReview, tr("Πες μας τη γνώμη σου"), tr("Ιδέες, προβλήματα, μαγαζιά που θες να δεις"), onOpenFeedback)
-        }
-
-        Spacer(Modifier.height(18.dp))
-        ProfileSectionTitle(tr("Ο λογαριασμός μου"))
-        ProfileGroup {
-            ProfileRow(Icons.Outlined.Receipt, tr("Οι παραγγελίες μου"), tr("Ιστορικό και παρακολούθηση"), onGoOrders)
-            HorizontalDivider(color = FreshDivider, modifier = Modifier.padding(start = 68.dp))
-            ProfileRow(Icons.Outlined.CreditCard, tr("Τρόποι πληρωμής"), tr("Αποθηκευμένες κάρτες"), onOpenPayments)
-            HorizontalDivider(color = FreshDivider, modifier = Modifier.padding(start = 68.dp))
-            ProfileRow(Icons.Outlined.Description, tr("Όροι & απόρρητο"), tr("Όροι χρήσης, απόρρητο, επιστροφές")) {
-                runCatching {
-                    ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://fresh2go.gr/legal/terms")))
-                }
-            }
-        }
-
-        Spacer(Modifier.height(22.dp))
-        OutlinedButton(
-            onClick = onSignOut,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            shape = RoundedCornerShape(24.dp),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = FreshRose),
-            border = androidx.compose.foundation.BorderStroke(1.5.dp, FreshRose),
-        ) {
-            Icon(Icons.Outlined.Logout, contentDescription = null, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(tr("Αποσύνδεση"), fontWeight = FontWeight.Bold)
-        }
-        Spacer(Modifier.height(6.dp))
-        TextButton(onClick = { confirmDelete = true }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
-            Text(tr("Διαγραφή λογαριασμού"), color = FreshMuted)
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "Fresh2GO · v${com.freshdelivery.nativecustomer.BuildConfig.VERSION_NAME}",
-            color = FreshMuted,
-            style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
-    }
-}
-
-@Composable
-private fun ProfileStat(value: String, label: String, modifier: Modifier = Modifier) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, fontWeight = FontWeight.ExtraBold, color = FreshInk, style = MaterialTheme.typography.titleLarge)
-        Text(label, color = FreshMuted, style = MaterialTheme.typography.labelMedium)
-    }
-}
-
-@Composable
-private fun ProfileSectionTitle(text: String) {
-    Text(
-        text,
-        color = FreshMuted,
-        fontWeight = FontWeight.Bold,
-        style = MaterialTheme.typography.labelLarge,
-        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
-    )
-}
-
-@Composable
-private fun ProfileGroup(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .shadow(3.dp, RoundedCornerShape(20.dp))
-            .clip(RoundedCornerShape(20.dp))
-            .background(FreshSurface),
-        content = content,
-    )
-}
-
-@Composable
-private fun ProfileRow(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit,
-) {
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(40.dp).background(FreshGreenSoft, RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = FreshGreen, modifier = Modifier.size(20.dp))
-        }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.Bold, color = FreshInk)
-            Text(subtitle, color = FreshMuted, style = MaterialTheme.typography.bodySmall)
-        }
-        Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = FreshMuted)
-    }
-}
-
-/** Points → €3 codes. 1 point per €1 of food; 100 points = €3. */
-@Composable
-private fun PointsCard(
-    loyalty: com.freshdelivery.nativecustomer.data.LoyaltyStatus,
-    redeeming: Boolean,
-    onRedeem: () -> Unit,
-    onUse: (String) -> Unit,
-) {
-    val need = loyalty.redeem_points.coerceAtLeast(1)
-    val euro = loyalty.redeem_euro
-    val pts = loyalty.points
-    val progress = (pts.toFloat() / need).coerceIn(0f, 1f)
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .shadow(4.dp, RoundedCornerShape(22.dp))
-            .clip(RoundedCornerShape(22.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFFEA580C), Color(0xFFF97316))))
-            .padding(16.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(tr("Πόντοι Fresh2GO"), color = Color(0xFFF0C9A5), style = MaterialTheme.typography.labelMedium)
-                Text(
-                    "1 πόντος για κάθε €1 · $need πόντοι = €%.0f".format(euro),
-                    color = Color.White,
-                    fontWeight = FontWeight.SemiBold,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            Text("$pts", color = Color(0xFFF7B955), fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.headlineMedium)
-        }
-
-        val coupon = loyalty.coupon_code
-        if (coupon != null) {
-            Spacer(Modifier.height(12.dp))
-            Surface(color = FreshSurface.copy(alpha = 0.12f), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(coupon, color = Color.White, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
-                        Text("−€%.0f".format(loyalty.coupon_euro ?: euro), color = Color(0xFFF7B955), fontWeight = FontWeight.ExtraBold)
-                    }
-                    val exp = loyalty.coupon_expires_at?.let { iso ->
-                        runCatching {
-                            val t = java.time.OffsetDateTime.parse(iso)
-                            "%02d/%02d".format(t.dayOfMonth, t.monthValue)
-                        }.getOrNull()
-                    }
-                    Text(
-                        listOfNotNull(
-                            tr("Για παραγγελία από €%.0f").format(loyalty.coupon_min_order ?: loyalty.redeem_min_order),
-                            exp?.let { trf("λήγει %s", it) },
-                            tr("δεν συνδυάζεται με άλλες προσφορές"),
-                        ).joinToString(" · "),
-                        color = Color(0xFFF0C9A5),
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = { onUse(coupon) },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF7B955), contentColor = Color(0xFF3B1A0B)),
-                            shape = RoundedCornerShape(12.dp),
-                        ) { Text(tr("Χρήση στο καλάθι"), fontWeight = FontWeight.Bold) }
-                        TextButton(onClick = {
-                            runCatching {
-                                val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
-                                cm.setPrimaryClip(android.content.ClipData.newPlainText("Fresh2GO", coupon))
-                            }
-                        }) { Text(tr("Αντιγραφή"), color = Color.White) }
-                    }
-                }
-            }
-        } else {
-            Spacer(Modifier.height(12.dp))
-            Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.15f))) {
-                Box(Modifier.fillMaxWidth(progress).height(8.dp).clip(RoundedCornerShape(99.dp)).background(Color(0xFFF7B955)))
-            }
-            Spacer(Modifier.height(8.dp))
-            if (pts >= need) {
-                Button(
-                    onClick = onRedeem,
-                    enabled = !redeeming,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF7B955), contentColor = Color(0xFF3B1A0B)),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(if (redeeming) "…" else "Εξαργύρωσε $need πόντους → €%.0f έκπτωση".format(euro), fontWeight = FontWeight.Bold)
-                }
-            } else {
-                Text(
-                    "${need - pts} πόντοι ακόμα για κουπόνι €%.0f".format(euro),
-                    color = Color(0xFFF0C9A5),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-        }
-    }
-}
 
 
 @Composable

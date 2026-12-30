@@ -112,6 +112,10 @@ data class StoreTag(
     val color: String = "orange",
 )
 
+/** One change of the customer's points (my_points_history RPC). */
+@Serializable
+data class PointsEntry(val created_at: String, val points: Int, val reason: String, val store: String? = null)
+
 /** Invite-a-friend status from the get_my_invite RPC. */
 @Serializable
 data class InviteStatus(
@@ -133,6 +137,11 @@ sealed interface GrowthAction {
     data class SetSchedule(val iso: String?) : GrowthAction
     data class ApplyInvite(val code: String) : GrowthAction
     data object RefreshInvite : GrowthAction
+    /** Basket switch: "points", "coupon", "friend", or null = off. */
+    data class UseReward(val kind: String?) : GrowthAction
+    data object LoadPoints : GrowthAction
+    /** [done] gets an error text, or null when the password changed. */
+    data class ChangePassword(val password: String, val done: (String?) -> Unit) : GrowthAction
     /** Offer card with a code: put it in the cart. */
     data class UseCode(val code: String) : GrowthAction
     /** kind = "view" | "click" */
@@ -492,7 +501,15 @@ data class LoyaltyStatus(
     val coupon_euro: Double? = null,
     val coupon_min_order: Double? = null,
     val coupon_expires_at: String? = null,
+    /** What the points are worth now; spent with the switch in the basket. */
+    val balance_euro: Double = 0.0,
+    val point_euro: Double = 0.03,
+    val points_per_euro: Double = 1.0,
+    val min_use_euro: Double = 1.0,
 ) {
+    /** Reward for €10 of food. */
+    val per10: Double get() = point_euro * points_per_euro * 10
+
     companion object {
         /** Defensive parse of the RPC's JSONB object (handles missing/malformed fields). */
         fun fromJson(el: JsonElement): LoyaltyStatus {
@@ -520,6 +537,10 @@ data class LoyaltyStatus(
                 coupon_euro = str("coupon_euro")?.toDoubleOrNull(),
                 coupon_min_order = str("coupon_min_order")?.toDoubleOrNull(),
                 coupon_expires_at = str("coupon_expires_at"),
+                balance_euro = str("balance_euro")?.toDoubleOrNull() ?: 0.0,
+                point_euro = str("point_euro")?.toDoubleOrNull() ?: 0.03,
+                points_per_euro = str("points_per_euro")?.toDoubleOrNull() ?: 1.0,
+                min_use_euro = str("min_use_euro")?.toDoubleOrNull() ?: 1.0,
             )
         }
 

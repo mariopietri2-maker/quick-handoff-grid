@@ -198,11 +198,10 @@ private fun TimeChip(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Account screen: your code, share, progress; and (for new customers) "I have a friend's code". */
+/** Account screen: your code, share, progress. */
 @Composable
-internal fun InviteCard(invite: InviteStatus, applying: Boolean, onUseCode: (String) -> Unit) {
+internal fun InviteCard(invite: InviteStatus, onUseCode: (String) -> Unit) {
     if (!invite.enabled) return
-    val act = LocalGrowth.current
     val ctx = LocalContext.current
     val euro = "%.0f".format(invite.reward_euro)
     val code = invite.code
@@ -277,32 +276,6 @@ internal fun InviteCard(invite: InviteStatus, applying: Boolean, onUseCode: (Str
                 }
             }
         }
-        // Always show code entry so friends can apply a referral easily (like Wolt / efood)
-        var friend by remember { mutableStateOf("") }
-        Spacer(Modifier.height(12.dp))
-        Surface(color = FreshSurface, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(12.dp)) {
-                Text(tr("Σε κάλεσε φίλος; Βάλε τον κωδικό του"), fontWeight = FontWeight.Bold, color = FreshInk)
-                Spacer(Modifier.height(6.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = friend,
-                        onValueChange = { friend = it.uppercase().filter { ch -> ch.isLetterOrDigit() || ch == '-' }.take(16) },
-                        singleLine = true,
-                        placeholder = { Text(tr("π.χ. F2GAB12CD")) },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Button(
-                        onClick = { act(GrowthAction.ApplyInvite(friend)) },
-                        enabled = !applying && friend.length >= 5,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = FreshGreen),
-                    ) { Text(if (applying) "…" else "OK") }
-                }
-            }
-        }
     }
 }
 
@@ -314,7 +287,7 @@ private fun copyText(ctx: Context, text: String) {
     }
 }
 
-private val ALLERGEN_EL = mapOf(
+private val ALLERGEN_EL get() = mapOf(
     "gluten" to tr("Γλουτένη"), "dairy" to tr("Γαλακτοκομικά"), "milk" to tr("Γαλακτοκομικά"), "eggs" to tr("Αυγά"), "egg" to tr("Αυγά"),
     "nuts" to tr("Ξηροί καρποί"), "peanuts" to tr("Φιστίκια"), "soy" to tr("Σόγια"), "fish" to tr("Ψάρι"), "shellfish" to tr("Οστρακοειδή"),
     "sesame" to tr("Σουσάμι"), "mustard" to tr("Μουστάρδα"), "celery" to tr("Σέλινο"), "sulphites" to tr("Θειώδη"), "lupin" to tr("Λούπινο"),

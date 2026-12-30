@@ -723,21 +723,28 @@ class CustomerRepository(
         })
     }
 
-    /** 100 points → one personal €3 code. Returns the code. */
     suspend fun fetchInvite(): InviteStatus =
         client.postgrest.rpc("get_my_invite").decodeAs<InviteStatus>()
+
+    suspend fun fetchPointsHistory(): List<PointsEntry> =
+        client.postgrest.rpc("my_points_history").decodeList<JsonObject>().mapNotNull { o ->
+            PointsEntry(
+                created_at = o["created_at"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null,
+                points = o["points"]?.jsonPrimitive?.contentOrNull?.toDoubleOrNull()?.toInt() ?: return@mapNotNull null,
+                reason = o["reason"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                store = o["store"]?.jsonPrimitive?.contentOrNull,
+            )
+        }
+
+    suspend fun changePassword(new: String) {
+        client.auth.updateUser { password = new }
+    }
 
     /** Friend's invite code → returns the new customer's €3 code. */
     suspend fun applyInviteCode(code: String): String {
         val resp = client.postgrest.rpc("apply_invite_code", buildJsonObject { put("p_code", code.trim()) })
         val obj = resp.decodeAs<kotlinx.serialization.json.JsonObject>()
         return obj["code"]?.jsonPrimitive?.contentOrNull ?: error("Δεν δημιουργήθηκε κωδικός")
-    }
-
-    suspend fun redeemPointsCoupon(): String {
-        val resp = client.postgrest.rpc("redeem_points_coupon")
-        val obj = resp.decodeAs<kotlinx.serialization.json.JsonObject>()
-        return obj["code"]?.jsonPrimitive?.contentOrNull ?: error("Δεν δημιουργήθηκε κουπόνι")
     }
 
     suspend fun lookupPromoCode(code: String): PromoLookup? {

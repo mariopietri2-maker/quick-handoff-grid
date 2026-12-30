@@ -78,13 +78,10 @@ class MainActivity : ComponentActivity() {
             }
             PaymentSheetBridge.onResult(ok, msg)
         }
-        // English when the phone isn't set to Greek.
-        com.freshdelivery.nativecustomer.i18n.L.en = !java.util.Locale.getDefault().language.equals("el", ignoreCase = true)
-        // Dark mode follows the phone setting (the activity restarts when it changes).
-        com.freshdelivery.nativecustomer.ui.theme.FreshPalette.dark =
-            (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
-                android.content.res.Configuration.UI_MODE_NIGHT_YES
-        enableEdgeToEdge()
+        com.freshdelivery.nativecustomer.AppPrefs.apply(this)
+        val dark = com.freshdelivery.nativecustomer.ui.theme.FreshPalette.dark
+        val bars = androidx.activity.SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT) { dark }
+        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         setContent {
             FreshCustomerTheme {
                 val state by vm.state.collectAsState()
@@ -288,7 +285,6 @@ class MainActivity : ComponentActivity() {
                             onCloseSupport = vm::closeSupport,
                             onSelectSupportTopic = vm::selectSupportTopic,
                             onSelectSupportOrder = vm::setSupportOrder,
-                            onRedeemPoints = vm::redeemPoints,
                             onUsePointsCoupon = { vm.usePointsCoupon(it) },
                             onHelpWithOrder = vm::openSupportForOrder,
                             onOpenFeedback = vm::openFeedback,
