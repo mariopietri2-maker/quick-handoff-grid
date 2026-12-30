@@ -80,9 +80,9 @@ def nav(i): sh(f'adb shell input tap {[135,405,675,945][i]} 2180'); time.sleep(4
 def cat(names):
     for _ in range(9):
         for n in names:
-            m=[b for t,b in nodes() if t==n and b[1]<900 and b[0]<800]
+            m=[b for t,b in nodes() if t==n and b[1]<1400 and b[0]<800]
             if m: b=m[0]; sh(f'adb shell input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(4); return True
-        y=[b for t,b in nodes() if t in ('Προσφορές','Ορεκτικά','Σαλάτες','Offers','Πίτσες','Burgers','Sandwiches') and b[1]<900]
+        y=[b for t,b in nodes() if t in ('Προσφορές','Ορεκτικά','Σαλάτες','Offers','Πίτσες','Burgers','Sandwiches','Κρέπες γλυκές','Κρέπες αλμυρές','Σάντουιτς φούρνου','Ζυμαρικά','Καλτσόνε') and b[1]<1400]
         yy=(y[0][1]+y[0][3])//2 if y else 500; sh(f'adb shell input swipe 850 {yy} 350 {yy} 350'); time.sleep(1.2)
     print('no category',names); return False
 def dishpage(name,p):
@@ -105,11 +105,19 @@ def one(p,lang):
         time.sleep(3); shot(p+'07_mm'); cat(['Burgers']); shot(p+'08_burgers'); cat(['Σαλάτες']); time.sleep(2); shot(p+'09_salads'); adds(2); back()
     if store('Los Andreas'):
         time.sleep(3); shot(p+'10_la'); cat(['Κρέπες γλυκές']); shot(p+'11_crepes'); back()
-    top(); tap('Καλάθι' if lang=='el-GR' else 'Basket',part=True,last=True) or tap('Cart',part=True,last=True); time.sleep(4); shot(p+'12_cart'); texts(p+'12_cart')
+    top(); tap('Καλάθι' if lang=='el-GR' else 'Cart',part=True,last=True); time.sleep(4); shot(p+'12_cart'); texts(p+'12_cart')
     for k in range(5): swipe(1600,900); shot(p+f'13_cart{k}')
     back(); nav(2); shot(p+'14_orders'); tap('Παρακολούθηση' if lang=='el-GR' else 'Track'); time.sleep(14); shot(p+'15_track'); texts(p+'15_track'); swipe(1900,1400); shot(p+'16_track')
     back(); nav(3); shot(p+'17_account'); nav(1); time.sleep(2); shot(p+'18_search')
+def maptest():
+    import urllib.request, urllib.error
+    t=re.search(r'pk\.[A-Za-z0-9._-]+',open('native-customer/app/build.gradle.kts').read()).group(0)
+    for u in ('pin-l+F97316(20.8528,39.6643),pin-l+10B981(20.8580,39.6680)/auto/800x1200@2x?padding=80&','20.8528,39.6643,14/600x600?'):
+        try: r=urllib.request.urlopen('https://api.mapbox.com/styles/v1/mapbox/streets-v12/static/'+u+'access_token='+t,timeout=30); print('MAP',r.status,r.headers.get('content-type'),len(r.read()))
+        except urllib.error.HTTPError as e: print('MAP',e.code,e.read()[:200].decode(errors='replace').replace(t,'<t>'))
+        except Exception as e: print('MAP',repr(e)[:200].replace(t,'<t>'))
 def run():
+    maptest()
     link(); sh('adb shell cmd uimode night no'); one('el_','el-GR'); one('en_','en-US')
     sh('adb shell cmd uimode night yes'); sh(f'adb shell cmd locale set-app-locales {PKG} --user 0 --locales el-GR'); start('122720002026.00',26); demo(); shot('dk_1'); swipe(1500,900); swipe(1500,900); shot('dk_2')
     if store('Pizza Pan 1+1'): time.sleep(3); cat(['Πίτσες']); shot('dk_3')
