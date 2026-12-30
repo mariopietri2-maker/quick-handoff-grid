@@ -141,7 +141,7 @@ internal fun FulfilmentAndTimeSection(
             Spacer(Modifier.height(8.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 item {
-                    TimeChip("Τώρα", selected = scheduledFor == null) { act(GrowthAction.SetSchedule(null)) }
+                    TimeChip(tr("Τώρα"), selected = scheduledFor == null) { act(GrowthAction.SetSchedule(null)) }
                 }
                 items(slots, key = { it.toEpochSecond() }) { t ->
                     val iso = t.toOffsetDateTime().toString()

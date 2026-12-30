@@ -91,7 +91,7 @@ internal fun paymentStatusLabel(method: String?, status: String?, orderStatus: S
         return if (ps in setOf("paid", "succeeded", "complete", "completed", "refunded")) null else "Χωρίς χρέωση"
     }
     return when {
-        ps in setOf("paid", "succeeded", "complete", "completed") -> "Πληρώθηκε με κάρτα ✓"
+        ps in setOf("paid", "succeeded", "complete", "completed") -> tr("Πληρώθηκε με κάρτα ✓")
         orderStatus != null && orderStatus !in setOf("pending", "placed") && ps !in setOf("failed", "unpaid") ->
             tr("Πληρώθηκε με κάρτα ✓")
         ps in setOf("failed", "canceled", "cancelled") -> "Πληρωμή απέτυχε"

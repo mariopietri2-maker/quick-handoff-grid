@@ -989,7 +989,7 @@ private fun CartCheckoutScreen(
             Column(Modifier.weight(1f)) {
                 Text(tr("Καλάθι"), style = MaterialTheme.typography.titleLarge)
                 Text(
-                    trf("%s προϊόντα", state.cartCount),
+                    if (state.cartCount == 1) tr("1 προϊόν") else trf("%s προϊόντα", state.cartCount),
                     color = FreshMuted,
                     style = MaterialTheme.typography.labelSmall,
                 )
@@ -1349,7 +1349,7 @@ item {
                                 shape = RoundedCornerShape(12.dp),
                             ) {
                                 Text(
-                                    if (tip == 0.0) "Χωρίς" else if (tip == 0.5) "€0,50" else "€${tip.toInt()}",
+                                    if (tip == 0.0) tr("Χωρίς") else if (tip == 0.5) "€0,50" else "€${tip.toInt()}",
                                     color = if (sel) Color.White else FreshInk,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                                     fontWeight = FontWeight.SemiBold,
@@ -1474,7 +1474,7 @@ item {
                         tr("βάση €") + "%.2f".format(state.feeBase) + " + €" + "%.2f".format(state.feePerKm) + "/km"
                     } else null
                     SummaryLine(
-                        "Παράδοση" + (if (feeNote != null) " ($feeNote)" else ""),
+                        tr("Παράδοση") + (if (feeNote != null) " ($feeNote)" else ""),
                         state.effectiveDeliveryFee,
                     )
                     run {
@@ -2943,7 +2943,7 @@ private fun TrackTab(state: CustomerUiState, onRefresh: () -> Unit = {}, onPay: 
                                     order.order.status in listOf("ready", "picked_up", "on_the_way", "in_transit", "arrived") -> {
                                         val store = state.stores.firstOrNull { it.id == order.order.store_id }
                                         if (store != null && !isPlatformFulfilment(store))
-                                            tr("Το κατάστημα παραδίδει με τον δικό του διανομέα — δεν περιμένεις οδηγό συστήματος.")
+                                            tr("Η παράδοση γίνεται από τον διανομέα του καταστήματος.")
                                         else if (order.order.status == "ready")
                                             tr("Έτοιμη — αναζητούμε οδηγό Fresh2GO.")
                                         else
@@ -3319,7 +3319,7 @@ private fun OrderSummaryCard(
         Column(Modifier.clickable { open = !open }.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (count > 0) "Η παραγγελία σου · $count ${if (count == 1) "προϊόν" else "προϊόντα"}" else "Η παραγγελία σου",
+                    if (count > 0) (if (count == 1) tr("Η παραγγελία σου · 1 προϊόν") else trf("Η παραγγελία σου · %s προϊόντα", count)) else "Η παραγγελία σου",
                     fontWeight = FontWeight.Bold,
                     color = FreshInk,
                     modifier = Modifier.weight(1f),
@@ -3399,7 +3399,7 @@ private fun trackHeadline(
         if (platformDelivery)
             tr("Καθ' οδόν") to (if (hasDriverLoc) tr("Ο οδηγός είναι στο δρόμο") else tr("Παράδοση Fresh2GO"))
         else
-            tr("Καθ' οδόν από το κατάστημα") to tr("Παράδοση από το κατάστημα — ολοκληρώνεται χωρίς οδηγό συστήματος")
+            tr("Καθ' οδόν από το κατάστημα") to tr("Ο διανομέας του καταστήματος έρχεται σε σένα")
     }
     "delivered" -> tr("Παραδόθηκε") to tr("Καλή όρεξη!")
     "cancelled" -> tr("Ακυρώθηκε") to tr("Η παραγγελία ακυρώθηκε")
