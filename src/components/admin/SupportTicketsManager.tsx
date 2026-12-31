@@ -129,13 +129,14 @@ export default function SupportTicketsManager() {
   const liveChats = useQuery({
     queryKey: ['admin-live-chats'],
     queryFn: async () => {
-      const { data, error } = await supabase
+      // live_chat_sessions is not in the generated Supabase types yet; untyped access like the other live-chat readers.
+      const { data, error } = await (supabase as any)
         .from('live_chat_sessions')
         .select('id, customer_id, status, topic, created_at, closed_at')
         .order('created_at', { ascending: false })
         .limit(12);
       if (error) throw error;
-      return data ?? [];
+      return (data ?? []) as any[];
     },
   });
 
