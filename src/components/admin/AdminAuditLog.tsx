@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Loader2, Search, Activity, Filter } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { format, formatDistanceToNow } from 'date-fns';
+import { el } from 'date-fns/locale';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 interface AuditEntry {
@@ -110,7 +111,7 @@ export default function AdminAuditLog() {
                       {e.description && <p className="text-sm text-muted-foreground mt-1">{e.description}</p>}
                     </div>
                     <div className="text-right shrink-0">
-                      <p className="text-xs text-muted-foreground">{formatDistanceToNow(new Date(e.created_at), { addSuffix: true })}</p>
+                      <p className="text-xs text-muted-foreground">{formatDistanceToNow(new Date(e.created_at), { addSuffix: true, locale: el })}</p>
                       <p className="text-[10px] text-muted-foreground/60">{format(new Date(e.created_at), 'dd MMM, HH:mm:ss')}</p>
                     </div>
                   </div>
