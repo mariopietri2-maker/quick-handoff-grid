@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { formatDistanceToNow, format } from 'date-fns';
+import { el } from 'date-fns/locale';
 import { AlertCircle, AlertTriangle, BellRing, CheckCircle2, Info, Loader2, RefreshCw, Send, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -109,7 +110,7 @@ export default function AdminAlertsPanel() {
                       <span className="font-mono">{a.event_type}</span>
                       <span>·</span>
                       <span title={a.created_at ? format(new Date(a.created_at), 'dd/MM HH:mm') : ''}>
-                        {a.created_at ? formatDistanceToNow(new Date(a.created_at), { addSuffix: true }) : ''}
+                        {a.created_at ? formatDistanceToNow(new Date(a.created_at), { addSuffix: true, locale: el }) : ''}
                       </span>
                       {a.error && a.error !== 'sending' && (
                         <>

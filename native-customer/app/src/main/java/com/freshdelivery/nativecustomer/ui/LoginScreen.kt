@@ -84,7 +84,7 @@ fun LoginScreen(
     signupMode: Boolean = false,
     onToggleSignup: (Boolean) -> Unit = {},
     onLogin: (String, String) -> Unit,
-    onSignUp: (String, String, String, String) -> Unit = { _, _, _, _ -> },
+    onSignUp: (String, String, String, String, String) -> Unit = { _, _, _, _, _ -> },
     onGoogleSignIn: () -> Unit = {},
     onRequestReset: (String, (String?, String?) -> Unit) -> Unit = { _, cb -> cb(null, tr("Μη διαθέσιμο")) },
     onConfirmReset: (String, String, String, (String?) -> Unit) -> Unit = { _, _, _, cb -> cb(tr("Μη διαθέσιμο")) },
@@ -93,6 +93,7 @@ fun LoginScreen(
     var password by remember { mutableStateOf("") }
     var fullName by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
+    var friendCode by remember { mutableStateOf("") }
     var acceptTerms by remember { mutableStateOf(false) }
     var acceptPrivacy by remember { mutableStateOf(false) }
     var rememberMe by remember { mutableStateOf(true) }
@@ -342,6 +343,17 @@ fun LoginScreen(
         
         if (signupMode) {
             Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                value = friendCode,
+                onValueChange = { v -> friendCode = v.uppercase().filter { it.isLetterOrDigit() }.take(16) },
+                label = { Text(tr("Κωδικός φίλου (προαιρετικό)")) },
+                supportingText = { Text(tr("Σε κάλεσε φίλος; Παίρνεις €3 στην πρώτη σου παραγγελία από €10.")) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = fieldColors,
+            )
+            Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Checkbox(checked = acceptTerms, onCheckedChange = { acceptTerms = it }, colors = CheckboxDefaults.colors(checkedColor = FreshGreen, checkmarkColor = Color.White))
                 Text(text = tr("Αποδέχομαι τους "), color = FreshInk, style = MaterialTheme.typography.bodySmall)
@@ -371,7 +383,7 @@ fun LoginScreen(
                     val digits = phone.filter { it.isDigit() }
                     if (digits.length < 10) return@Button
                     if (!acceptTerms || !acceptPrivacy) return@Button
-                    onSignUp(email, password, fullName.trim(), phone.trim())
+                    onSignUp(email, password, fullName.trim(), phone.trim(), friendCode.trim())
                 } else onLogin(email, password)
             },
             enabled = !busy && email.isNotBlank() && password.length >= 6 &&

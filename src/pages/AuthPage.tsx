@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { customerHomePath } from '@/lib/customer-home';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
-import { rememberInviteFromUrl } from '@/hooks/useCustomerReferral';
+import { pendingInvite, redeemInvite, rememberInviteFromUrl } from '@/hooks/useCustomerReferral';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input';
@@ -53,10 +53,11 @@ function clearResetQuery() {
 }
 
 export default function AuthPage() {
-  useEffect(() => { rememberInviteFromUrl(); }, []);
+  useEffect(() => { rememberInviteFromUrl(); setFriendCode(pendingInvite()); }, []);
   const [mode, setMode] = useState<AuthMode>('login');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [friendCode, setFriendCode] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -333,6 +334,11 @@ export default function AuthPage() {
             toast.success('Η αίτηση οδηγού καταχωρήθηκε. Αναμονή έγκρισης.');
           } else {
             toast.success('Καλώς ήρθες στο Fresh2GO!');
+            if (friendCode.trim()) {
+              const r = await redeemInvite(friendCode);
+              if (r.error) toast.error(`Ο κωδικός φίλου δεν μπήκε: ${r.error}. Μπορείς να τον ξαναβάλεις στο καλάθι.`);
+              else toast.success('Έχεις €3 από τον φίλο σου για την πρώτη σου παραγγελία από €10.');
+            }
           }
           // SMS verification is off until an SMS provider is set up — the step used to ask for a
           // code that never arrived. The phone is still saved on the profile.
@@ -490,6 +496,13 @@ export default function AuthPage() {
                   <div className="space-y-2">
                     <Label className="text-[hsl(220,14%,96%)]">Τηλέφωνο</Label>
                     <Input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="69xxxxxxxx" className="bg-[hsl(220,20%,14%)] border-[hsl(220,20%,20%)] text-[hsl(220,14%,96%)]" required minLength={10} />
+                  </div>
+                )}
+                {isSignup && !driverIntent && (
+                  <div className="space-y-2">
+                    <Label htmlFor="friend-code" className="text-[hsl(220,14%,96%)]">Κωδικός φίλου (προαιρετικό)</Label>
+                    <Input id="friend-code" value={friendCode} onChange={(e) => setFriendCode(e.target.value.toUpperCase().trim())} maxLength={16} placeholder="π.χ. F2GAB12CD" autoComplete="off" className="bg-[hsl(220,20%,14%)] border-[hsl(220,20%,20%)] text-[hsl(220,14%,96%)]" />
+                    <p className="text-xs text-[hsl(220,10%,65%)]">Σε κάλεσε φίλος; Παίρνεις €3 στην πρώτη σου παραγγελία από €10.</p>
                   </div>
                 )}
                 <div className="space-y-2">
