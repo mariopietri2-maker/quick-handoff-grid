@@ -589,7 +589,7 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         _state.value = _state.value.copy(signupMode = on, error = null, info = null)
     }
 
-    fun signUp(email: String, password: String, fullName: String, phone: String) {
+    fun signUp(email: String, password: String, fullName: String, phone: String, friendCode: String = "") {
         viewModelScope.launch {
             _state.value = _state.value.copy(busy = true, error = null, info = null)
             val emailNorm = email.trim()
@@ -633,6 +633,12 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                         error = null,
                         info = tr("Ο λογαριασμός δημιουργήθηκε. Καλώς ήρθες στο Fresh2GO!"),
                     )
+                    if (friendCode.isNotBlank()) {
+                        // The account is made either way; a wrong friend's code can be typed again in the basket.
+                        useInvite(friendCode)
+                            .onSuccess { _state.value = _state.value.copy(info = trf("Καλώς ήρθες! Έχεις %s από τον φίλο σου για την πρώτη σου παραγγελία.", inviteEuro())) }
+                            .onFailure { e -> _state.value = _state.value.copy(info = trf("Ο λογαριασμός έγινε, αλλά όχι ο κωδικός φίλου: %s. Μπορείς να τον ξαναβάλεις στο καλάθι.", inviteError(e))) }
+                    }
                 }
         }
     }
@@ -1614,8 +1620,50 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private fun inviteEuro(): String = euroShort(_state.value.invite?.reward_euro ?: 3.0)
+
+    private fun inviteError(e: Throwable): String =
+        e.message?.substringBefore("\n")?.trim()?.trimEnd('.')?.take(160)?.ifBlank { null }?.let { tr(it) } ?: tr("Ο κωδικός δεν έγινε δεκτός")
+
+    /** A friend's invite code becomes this customer's own gift; the basket then switches it on by itself. */
+    private suspend fun useInvite(code: String): Result<String> =
+        runCatching { repo.applyInviteCode(code) }.onSuccess { mine ->
+            val inv = runCatching { repo.fetchInvite() }.getOrNull() ?: _state.value.invite?.copy(can_apply = false, unused_code = mine)
+            rewardTouched = false
+            _state.value = _state.value.copy(invite = inv, promoCodeInput = "")
+            syncBasketReward()
+        }
+
+    private fun applyFriendCode(code: String) {
+        if (_state.value.userId == null) {
+            _state.value = _state.value.copy(promoCodeMessage = tr("Συνδέσου πρώτα για να βάλεις κωδικό φίλου"))
+            return
+        }
+        if (_state.value.applyingInvite) return
+        _state.value = _state.value.copy(applyingInvite = true)
+        viewModelScope.launch {
+            val res = useInvite(code)
+            val s = _state.value
+            _state.value = s.copy(
+                applyingInvite = false,
+                promoCodeMessage = res.fold(
+                    onSuccess = {
+                        when {
+                            cartHasOffer(s) -> trf("Έχεις %s από τον φίλο σου. Δεν συνδυάζεται με προσφορές.", inviteEuro())
+                            s.cartSubtotal < (s.invite?.min_order ?: 10.0) ->
+                                trf("Έχεις %s από τον φίλο σου. Μπαίνει μόνο του από %s φαγητό.", inviteEuro(), euroShort(s.invite?.min_order ?: 10.0))
+                            else -> s.promoCodeMessage
+                        }
+                    },
+                    onFailure = { inviteError(it) },
+                ),
+            )
+        }
+    }
+
     fun applyPromoCode() {
         val raw = _state.value.promoCodeInput.trim()
+        if (INVITE_CODE.matches(raw)) { applyFriendCode(raw); return }
         if (raw.isEmpty()) {
             _state.value = _state.value.copy(promoCodeMessage = tr("Γράψε κωδικό κουπονιού"))
             return
@@ -2622,21 +2670,17 @@ class CustomerViewModel(app: Application) : AndroidViewModel(app) {
                 if (code.isEmpty() || _state.value.applyingInvite) return
                 _state.value = _state.value.copy(applyingInvite = true)
                 viewModelScope.launch {
-                    runCatching { repo.applyInviteCode(code) }
-                        .onSuccess { mine ->
-                            val inv = runCatching { repo.fetchInvite() }.getOrNull()
+                    useInvite(code)
+                        .onSuccess {
                             _state.value = _state.value.copy(
                                 applyingInvite = false,
-                                invite = inv ?: _state.value.invite,
-                                promoCodeInput = mine,
-                                info = trf("Τέλεια! Ο κωδικός %s (−€3) σε περιμένει στο καλάθι.", mine),
+                                info = trf("Τέλεια! Τα %s μπαίνουν μόνα τους στο καλάθι, από %s φαγητό.", inviteEuro(), euroShort(_state.value.invite?.min_order ?: 10.0)),
                             )
-                            if (_state.value.cart.isNotEmpty()) applyPromoCode()
                         }
                         .onFailure { e ->
                             _state.value = _state.value.copy(
                                 applyingInvite = false,
-                                error = e.message?.substringBefore("\n")?.take(160) ?: "Ο κωδικός δεν έγινε δεκτός",
+                                error = inviteError(e),
                             )
                             scheduleBannerClear()
                         }

@@ -17,6 +17,24 @@ export interface InviteStatus {
 
 const PENDING_KEY = 'f2g_pending_invite';
 
+/** Invite codes the server makes: F2G and six letters or digits. */
+export const isInviteCode = (code: string) => /^F2G[A-Z0-9]{6}$/i.test(code.trim());
+
+export function pendingInvite(): string {
+  try { return localStorage.getItem(PENDING_KEY) ?? ''; } catch { return ''; }
+}
+
+/** A friend's code → the new customer's own gift code, or why the server refused it. */
+export async function redeemInvite(code: string): Promise<{ code?: string; error?: string }> {
+  const { data, error } = await (supabase as any).rpc('apply_invite_code', { p_code: code.trim() });
+  // Used or refused for good: don't try the same link again.
+  if (!error || error.code === 'P0001') {
+    try { localStorage.removeItem(PENDING_KEY); } catch { /* ignore */ }
+  }
+  if (error) return { error: error.message };
+  return { code: (data as { code?: string })?.code };
+}
+
 /** Remember ?ref=CODE from an invite link until the visitor has an account. */
 export function rememberInviteFromUrl() {
   try {
@@ -40,12 +58,10 @@ export function useCustomerReferral() {
 
   const apply = useCallback(async (code: string): Promise<{ code?: string; error?: string }> => {
     setApplying(true);
-    const { data, error } = await (supabase as any).rpc('apply_invite_code', { p_code: code.trim() });
+    const res = await redeemInvite(code);
     setApplying(false);
-    if (error) return { error: error.message };
-    try { localStorage.removeItem(PENDING_KEY); } catch { /* ignore */ }
-    await refresh();
-    return { code: (data as { code?: string })?.code };
+    if (!res.error) await refresh();
+    return res;
   }, [refresh]);
 
   useEffect(() => { refresh(); }, [refresh]);
@@ -53,8 +69,7 @@ export function useCustomerReferral() {
   // Invite link opened before sign-up → apply it once the new customer is signed in.
   useEffect(() => {
     if (!invite?.can_apply) return;
-    let pending: string | null = null;
-    try { pending = localStorage.getItem(PENDING_KEY); } catch { /* ignore */ }
+    const pending = pendingInvite();
     if (pending && pending !== invite.code) {
       apply(pending).catch(() => undefined);
     }

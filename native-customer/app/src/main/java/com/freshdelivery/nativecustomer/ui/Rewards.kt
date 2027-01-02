@@ -45,6 +45,9 @@ import com.freshdelivery.nativecustomer.ui.theme.FreshSurface
 /** Reserved code: the server takes the discount from the customer's points. */
 internal const val POINTS_CODE = "ΠΟΝΤΟΙ"
 
+/** Invite codes the server makes: F2G and six letters or digits. */
+internal val INVITE_CODE = Regex("F2G[A-Z0-9]{6}", RegexOption.IGNORE_CASE)
+
 internal fun euro(v: Double): String = "€" + "%.2f".format(java.util.Locale.US, v).replace('.', ',')
 
 /** €3 instead of €3,00 for round amounts. */

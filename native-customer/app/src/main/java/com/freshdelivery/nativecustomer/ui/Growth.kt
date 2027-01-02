@@ -241,8 +241,10 @@ internal fun InviteCard(invite: InviteStatus, onUseCode: (String) -> Unit) {
             Spacer(Modifier.height(8.dp))
             Button(
                 onClick = {
-                    val msg = trf("Παράγγειλε φαγητό στα Γιάννενα με το Fresh2GO και πάρε €%s έκπτωση στην πρώτη σου παραγγελία ", euro) +
-                        "με τον κωδικό μου $code (από €%.0f). $PLAY_URL".format(invite.min_order)
+                    val msg = trf("Παράγγειλε φαγητό στα Γιάννενα με το Fresh2GO και πάρε €%s έκπτωση στην πρώτη σου παραγγελία από €%s.", euro, "%.0f".format(invite.min_order)) +
+                        "\n\n" + trf("Ο κωδικός μου: %s", code) +
+                        "\n" + tr("Βάλ' τον όταν φτιάξεις λογαριασμό ή στο καλάθι, στο «Κωδικός κουπονιού ή φίλου».") +
+                        "\n\n$PLAY_URL"
                     val send = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
                         putExtra(Intent.EXTRA_TEXT, msg)

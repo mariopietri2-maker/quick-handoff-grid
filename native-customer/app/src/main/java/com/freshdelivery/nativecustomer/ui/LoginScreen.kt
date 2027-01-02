@@ -10,6 +10,8 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -84,7 +87,7 @@ fun LoginScreen(
     signupMode: Boolean = false,
     onToggleSignup: (Boolean) -> Unit = {},
     onLogin: (String, String) -> Unit,
-    onSignUp: (String, String, String, String) -> Unit = { _, _, _, _ -> },
+    onSignUp: (String, String, String, String, String) -> Unit = { _, _, _, _, _ -> },
     onGoogleSignIn: () -> Unit = {},
     onRequestReset: (String, (String?, String?) -> Unit) -> Unit = { _, cb -> cb(null, tr("Μη διαθέσιμο")) },
     onConfirmReset: (String, String, String, (String?) -> Unit) -> Unit = { _, _, _, cb -> cb(tr("Μη διαθέσιμο")) },
@@ -93,6 +96,7 @@ fun LoginScreen(
     var password by remember { mutableStateOf("") }
     var fullName by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
+    var friendCode by remember { mutableStateOf("") }
     var acceptTerms by remember { mutableStateOf(false) }
     var acceptPrivacy by remember { mutableStateOf(false) }
     var rememberMe by remember { mutableStateOf(true) }
@@ -212,24 +216,27 @@ fun LoginScreen(
             .fillMaxSize()
             .background(FreshBg)
             .statusBarsPadding()
-            .navigationBarsPadding(),
+            .navigationBarsPadding()
+            .imePadding(),
     ) {
     Column(
         Modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp),
+            .verticalScroll(rememberScrollState()) // small phones, big letters, open keyboard
+            .padding(horizontal = 24.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        val logo = if (signupMode) 56.dp else 88.dp
         Box(
             Modifier
                 .launchLogoTarget()
-                .size(88.dp)
-                .shadow(18.dp, RoundedCornerShape(22.dp))
-                .clip(RoundedCornerShape(22.dp)),
+                .size(logo)
+                .shadow(18.dp, RoundedCornerShape(logo / 4))
+                .clip(RoundedCornerShape(logo / 4)),
             contentAlignment = Alignment.Center,
         ) {
-            Fresh2GoBagMark(size = 88.dp)
+            Fresh2GoBagMark(size = logo)
         }
         Spacer(Modifier.height(18.dp))
         Text(
@@ -342,6 +349,17 @@ fun LoginScreen(
         
         if (signupMode) {
             Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                value = friendCode,
+                onValueChange = { v -> friendCode = v.uppercase().filter { it.isLetterOrDigit() }.take(16) },
+                label = { Text(tr("Κωδικός φίλου (προαιρετικό)")) },
+                supportingText = { Text(tr("Σε κάλεσε φίλος; Παίρνεις €3 στην πρώτη σου παραγγελία από €10.")) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = fieldColors,
+            )
+            Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Checkbox(checked = acceptTerms, onCheckedChange = { acceptTerms = it }, colors = CheckboxDefaults.colors(checkedColor = FreshGreen, checkmarkColor = Color.White))
                 Text(text = tr("Αποδέχομαι τους "), color = FreshInk, style = MaterialTheme.typography.bodySmall)
@@ -371,7 +389,7 @@ fun LoginScreen(
                     val digits = phone.filter { it.isDigit() }
                     if (digits.length < 10) return@Button
                     if (!acceptTerms || !acceptPrivacy) return@Button
-                    onSignUp(email, password, fullName.trim(), phone.trim())
+                    onSignUp(email, password, fullName.trim(), phone.trim(), friendCode.trim())
                 } else onLogin(email, password)
             },
             enabled = !busy && email.isNotBlank() && password.length >= 6 &&
