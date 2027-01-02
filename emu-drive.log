@@ -1,0 +1,22 @@
+booted swangle_indirect 24 s
+Sat Jan  2 20:00:00 EET 2027
+shot a_1_login
+a_ toggle [[170, 1821, 911, 1868]]
+shot a_2_signup
+shot a_3_bottom
+a_ button [[309, 1937, 772, 1984]] have account [[288, 2087, 793, 2134]]
+a_ friend [[115, 1393, 740, 1447]]
+shot a_4_keyboard
+shot a_5_keyboard_end
+a_ with keyboard [[309, 1221, 772, 1268]]
+Sat Jan  2 20:00:00 EET 2027
+shot b_1_login
+b_ toggle [[102, 1062, 619, 1095]]
+shot b_2_signup
+shot b_3_bottom
+b_ button [[200, 959, 521, 992]] have account [[185, 1063, 536, 1096]]
+b_ friend [[80, 580, 512, 618]]
+shot b_4_keyboard
+shot b_5_keyboard_end
+b_ with keyboard [[200, 486, 521, 519]]
+DONE True
