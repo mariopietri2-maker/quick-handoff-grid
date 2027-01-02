@@ -140,29 +140,30 @@ def total(p):
         if has('Σύνολο'): break
         swipe(1500,900,700)
     swipe(1500,1100,700); shot(p); texts(p)
+def out():
+    start('010220002027.00',26); demo(); m=[b for t,b in nodes() if t=='Λογαριασμός' and b[1]>900]; H=int(sh('adb shell wm size').split('x')[-1])
+    if m: sh(f'adb shell input tap {(m[-1][0]+m[-1][2])//2} {(m[-1][1]+m[-1][3])//2}')
+    time.sleep(4)
+    for _ in range(12):
+        if has('Νέος χρήστης'): return
+        k=[b for t,b in nodes() if t=='Αποσύνδεση']
+        if k: sh(f'adb shell input tap {(k[-1][0]+k[-1][2])//2} {(k[-1][1]+k[-1][3])//2}'); time.sleep(3)
+        else: sh(f'adb shell input swipe 300 {int(H*.7)} 300 {int(H*.35)} 500'); time.sleep(1.5)
 def run():
     link(); sh('adb shell cmd uimode night no')
-    if basket(2): typecode('F2GZZZZ99','a1_wrong'); typecode('f2gfrnd22','a2_right'); total('a3_total')
-    if basket(1):
-        typecode('F2GFRND22','b1_small'); back(); cat(['Σαλάτες']); adds(2); tap('Καλάθι',last=True); time.sleep(4); field(); shot('b2_grown'); texts('b2_grown')
-    start('010220002027.00',26); demo(); nav(3); tap('Κάλεσε φίλο'); time.sleep(3); shot('c1_invite'); tap('Στείλε σε φίλους',part=True); time.sleep(4); shot('c2_message'); texts('c2_message'); back(); back()
-    start('010220002027.00',26); demo(); nav(3); m=has('Βάλε τον κωδικό του'); print('account box',m)
-    if m:
-        sh(f'adb shell input tap 300 {m[0][3]+170}'); time.sleep(1.5); sh('adb shell input text F2GFRND22'); time.sleep(1); back(); k=[x for t,x in nodes() if t=='OK']
-        if k: sh(f'adb shell input tap {(k[0][0]+k[0][2])//2} {(k[0][1]+k[0][3])//2}')
-        time.sleep(3); shot('d1_account'); nav(0); 
-        for _ in range(12):
-            z=[b for t,b in nodes() if t.strip()=='MA MAMMA MIA' and 1000<b[1]<2130 and b[0]<130]
-            if z and _>=4: sh(f'adb shell input tap {z[-1][0]+200} {z[-1][1]+20}'); break
-            swipe(1700,1250,700)
-        time.sleep(8); cat(['Σαλάτες']); adds(2); tap('Καλάθι',last=True); time.sleep(4); field(); shot('d2_auto'); texts('d2_auto')
-    start('010220002027.00',26); demo(); nav(3)
-    for _ in range(8):
-        if tap('Αποσύνδεση',tries=1): break
-        swipe(1700,900)
-    time.sleep(2); shot('e0_logout'); m=[b for t,b in nodes() if t=='Αποσύνδεση']
-    if m and not has('Νέος χρήστης'): sh(f'adb shell input tap {(m[-1][0]+m[-1][2])//2} {(m[-1][1]+m[-1][3])//2}')
-    time.sleep(5); shot('e1_login'); tap('Νέος χρήστης',part=True) or (tap('Σύνδεση',part=True) and time.sleep(3)) ; time.sleep(3); shot('e2_signup'); swipe(1600,800); shot('e3_signup'); texts('e3_signup')
+    for p,size,dens,x,lo,hi in (('a_',"1080x2400",461,540,1900,700),('b_',"720x1280",320,360,900,350)):
+        sh(f'adb shell wm size {size}'); sh(f'adb shell wm density {dens}'); time.sleep(5); out(); shot(p+'1_login')
+        k=has('Νέος χρήστης'); print(p,'toggle',k)
+        if not k: sh(f'adb shell input swipe {x} {lo} {x} {hi} 400'); time.sleep(1.5); k=has('Νέος χρήστης')
+        if not k: continue
+        sh(f'adb shell input tap {(k[0][0]+k[0][2])//2} {(k[0][1]+k[0][3])//2}'); time.sleep(3); shot(p+'2_signup')
+        for _ in range(3): sh(f'adb shell input swipe {x} {lo} {x} {hi} 400'); time.sleep(1.2)
+        shot(p+'3_bottom'); print(p,'button',has('Δημιουργία λογαριασμού'),'have account',has('Έχεις λογαριασμό'))
+        f=has('Κωδικός φίλου'); print(p,'friend',f)
+        if f:
+            sh(f'adb shell input tap {x} {(f[0][1]+f[0][3])//2}'); time.sleep(3); shot(p+'4_keyboard'); sh('adb shell input text F2GFRND22'); time.sleep(1)
+            for _ in range(3): sh(f'adb shell input swipe {x} {int(lo*.45)} {x} {int(lo*.2)} 300'); time.sleep(1)
+            shot(p+'5_keyboard_end'); print(p,'with keyboard',has('Δημιουργία λογαριασμού')); back()
 
 ok=False
 for g in MODES:
