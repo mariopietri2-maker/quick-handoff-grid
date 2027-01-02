@@ -10,6 +10,8 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -213,24 +216,27 @@ fun LoginScreen(
             .fillMaxSize()
             .background(FreshBg)
             .statusBarsPadding()
-            .navigationBarsPadding(),
+            .navigationBarsPadding()
+            .imePadding(),
     ) {
     Column(
         Modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp),
+            .verticalScroll(rememberScrollState()) // small phones, big letters, open keyboard
+            .padding(horizontal = 24.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        val logo = if (signupMode) 56.dp else 88.dp
         Box(
             Modifier
                 .launchLogoTarget()
-                .size(88.dp)
-                .shadow(18.dp, RoundedCornerShape(22.dp))
-                .clip(RoundedCornerShape(22.dp)),
+                .size(logo)
+                .shadow(18.dp, RoundedCornerShape(logo / 4))
+                .clip(RoundedCornerShape(logo / 4)),
             contentAlignment = Alignment.Center,
         ) {
-            Fresh2GoBagMark(size = 88.dp)
+            Fresh2GoBagMark(size = logo)
         }
         Spacer(Modifier.height(18.dp))
         Text(
