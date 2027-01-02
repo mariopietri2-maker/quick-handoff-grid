@@ -16,7 +16,7 @@ export function CustomerReferralCard() {
   const euro = Number(invite.reward_euro ?? 3).toFixed(0);
   const min = Number(invite.min_order ?? 10).toFixed(0);
   const shareUrl = `${window.location.origin}/auth?ref=${invite.code}`;
-  const shareText = `Παράγγειλε φαγητό στα Γιάννενα με το Fresh2GO και πάρε €${euro} έκπτωση στην πρώτη σου παραγγελία (από €${min}) με τον κωδικό μου ${invite.code}.`;
+  const shareText = `Παράγγειλε φαγητό στα Γιάννενα με το Fresh2GO και πάρε €${euro} έκπτωση στην πρώτη σου παραγγελία (από €${min}) με τον κωδικό μου ${invite.code}. Βάλ' τον όταν φτιάξεις λογαριασμό ή στο καλάθι.`;
 
   const copy = () => {
     navigator.clipboard.writeText(`${shareText} ${shareUrl}`);
@@ -40,7 +40,7 @@ export function CustomerReferralCard() {
   const useFriend = async () => {
     const r = await apply(friend);
     if (r.error) toast.error(r.error);
-    else toast.success(`Ο κωδικός ${r.code} (−€${euro}) είναι δικός σου — βάλ' τον στο καλάθι.`);
+    else toast.success(`Ο κωδικός ${r.code} (−€${euro}) είναι δικός σου και μπαίνει μόνος του στο καλάθι, από €${min}.`);
   };
 
   return (
@@ -66,7 +66,7 @@ export function CustomerReferralCard() {
         </div>
         {invite.unused_code && (
           <p className="text-xs font-semibold text-primary">
-            🎁 Έχεις κωδικό {invite.unused_code} (−€{euro}, από €{min}) — βάλ' τον στο καλάθι.
+            🎁 Έχεις κωδικό {invite.unused_code} (−€{euro}, από €{min}) · μπαίνει μόνος του στο καλάθι.
           </p>
         )}
         {invite.can_apply && (

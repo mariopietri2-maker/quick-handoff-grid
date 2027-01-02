@@ -1,3 +1,4 @@
+import { isInviteCode, pendingInvite, redeemInvite } from '@/hooks/useCustomerReferral';
 import { useState, useEffect, useCallback, Suspense, lazy, useRef} from 'react';
 import { customerHomePath } from '@/lib/customer-home';
 import { useNavigate } from 'react-router-dom';
@@ -261,9 +262,25 @@ export default function CheckoutPage() {
 
   const applyPromoCode = useCallback(
     async (code: string) => {
-      const trimmed = code.trim();
+      let trimmed = code.trim();
       if (!trimmed) return;
+      if (isInviteCode(trimmed) && !user) {
+        toast.error('Συνδέσου πρώτα για να βάλεις κωδικό φίλου');
+        return;
+      }
       setPromoLoading(true);
+
+      // A friend's code turns into the customer's own €3 code.
+      if (isInviteCode(trimmed)) {
+        const friend = await redeemInvite(trimmed);
+        if (!friend.code) {
+          toast.error(friend.error || 'Ο κωδικός φίλου δεν έγινε δεκτός');
+          setPromoLoading(false);
+          return;
+        }
+        trimmed = friend.code;
+        setPromoCode(trimmed);
+      }
 
       const { data, error } = await supabase
         .from('promo_codes')
@@ -312,7 +329,7 @@ export default function CheckoutPage() {
       toast.success('Ο κωδικός εφαρμόστηκε! 🎉');
       setPromoLoading(false);
     },
-    [total, storeId],
+    [total, storeId, user],
   );
 
   const handleApplyPromo = () => applyPromoCode(promoCode);
@@ -346,6 +363,35 @@ export default function CheckoutPage() {
       void applyPromoCode(code);
     })();
   }, [user, authLoading, total, appliedPromo, applyPromoCode]);
+
+  // The €3 from a friend goes in by itself once the food reaches its minimum,
+  // also when the customer came from an invite link. Only once: taking it out is respected.
+  const friendTried = useRef(false);
+  const [friendGift, setFriendGift] = useState<{ code: string; min: number } | null>(null);
+  useEffect(() => {
+    if (!user) { setFriendGift(null); return; }
+    let alive = true;
+    (async () => {
+      const pending = pendingInvite();
+      if (isInviteCode(pending)) await redeemInvite(pending);
+      const { data } = await (supabase as any).rpc('get_my_invite');
+      if (alive && data?.unused_code) setFriendGift({ code: data.unused_code, min: Number(data.min_order ?? 10) });
+    })();
+    return () => { alive = false; };
+  }, [user]);
+  useEffect(() => {
+    if (!friendGift || friendTried.current || appliedPromo || flyerCode() || getWonDeal()?.code || total < friendGift.min) return;
+    // Offers and the free drink take no code (same rule as place_order).
+    if (items.some((i) => i.modifiers?.some((m) => m.groupName.startsWith('Δώρο αναψυκτικό')))) return;
+    let alive = true;
+    (async () => {
+      const { data, error } = await supabase.from('menu_items').select('category').in('id', items.map((i) => i.menuItemId));
+      if (!alive || error || friendTried.current || (data ?? []).some((m) => (m.category ?? '').trim().startsWith('!'))) return;
+      friendTried.current = true;
+      void applyPromoCode(friendGift.code);
+    })();
+    return () => { alive = false; };
+  }, [friendGift, appliedPromo, total, items, applyPromoCode]);
 
   // Load roulette prize into its own slot so loyalty coupons are not overwritten
   useEffect(() => {
@@ -932,7 +978,7 @@ export default function CheckoutPage() {
           <CardContent className="p-4 space-y-3">
             <div className="flex items-center gap-2">
               <Tag className="h-5 w-5 text-primary" />
-              <h2 className="font-heading font-semibold text-foreground">Κωδικός Προσφοράς</h2>
+              <h2 className="font-heading font-semibold text-foreground">Κωδικός προσφοράς ή φίλου</h2>
             </div>
             {appliedPromo && !pointsOn ? (
               <div className="flex items-center justify-between bg-warning/5 rounded-lg p-3">

@@ -1255,7 +1255,7 @@ private fun CartCheckoutScreen(
             
             item {
                 BasketRewards(state)
-                Text(tr("Κωδικός κουπονιού"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                Text(tr("Κωδικός κουπονιού ή φίλου"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
