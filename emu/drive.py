@@ -87,7 +87,7 @@ def cat(names):
         sh(f'adb shell input swipe 800 {yy} 400 {yy} 500'); time.sleep(1.3)
     print('no category',names); return False
 def ostore(name,skip=0):
-    start('123020002026.00',24); demo(); time.sleep(2)
+    start('010220002027.00',24); demo(); time.sleep(2)
     for k in range(12):
         m=[b for t,b in nodes() if t.strip()==name and 1000<b[1]<2130 and b[0]<130]
         if m and k>=skip: b=m[-1]; sh(f'adb shell input tap {b[0]+200} {b[1]+20}'); time.sleep(8); print('store',name,b); return True
@@ -104,7 +104,7 @@ def adds(n):
     for b in m[:n]: sh(f'adb shell input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(4)
 def one(p,lang):
     sh(f'adb shell cmd locale set-app-locales {PKG} --user 0 --locales {lang}'); el=lang=='el-GR'
-    start('123020002026.00',28); demo(); time.sleep(2); shot(p+'01_home')
+    start('010220002027.00',28); demo(); time.sleep(2); shot(p+'01_home')
     for k in range(5): swipe(1600,1250,700); shot(p+f'02_home{k}')
     nav(2); shot(p+'14_orders'); tap('Παρακολούθηση' if el else 'Track'); time.sleep(16); shot(p+'15_track')
     back(); nav(3); shot(p+'17_account')
@@ -118,10 +118,51 @@ def maptest():
         try: r=urllib.request.urlopen('https://api.mapbox.com/styles/v1/mapbox/streets-v12/static/'+u+'access_token='+t,timeout=30); print('MAP',r.status,r.headers.get('content-type'),len(r.read()))
         except urllib.error.HTTPError as e: print('MAP',e.code,e.read()[:200].decode(errors='replace').replace(t,'<t>'))
         except Exception as e: print('MAP',repr(e)[:200].replace(t,'<t>'))
+def has(t,part=True): return [b for x,b in nodes() if (t in x if part else t==x)]
+def field():
+    for _ in range(9):
+        m=[b for b in has('Κωδικός κουπονιού ή φίλου') if 300<b[1]<1500]
+        if m: return m[0]
+        swipe(1500,1000,700)
+    print('no coupon field'); return None
+def typecode(c,p):
+    b=field()
+    if not b: return
+    y=b[3]+110; sh(f'adb shell input tap 300 {y}'); time.sleep(1.5); sh('adb shell input keyevent KEYCODE_MOVE_END'); sh('adb shell input keyevent --longpress '+' '.join(['67']*14)); sh(f'adb shell input text {c}'); time.sleep(1); back(); b=field() or b
+    m=[x for t,x in nodes() if t=='OK' and x[1]>b[1]-50]; print('OK',m)
+    if m: sh(f'adb shell input tap {(m[0][0]+m[0][2])//2} {(m[0][1]+m[0][3])//2}')
+    time.sleep(3.5); shot(p); texts(p)
+def basket(n):
+    if not ostore('MA MAMMA MIA',4): return False
+    cat(['Σαλάτες']); adds(n); tap('Καλάθι',last=True); time.sleep(4); return True
+def total(p):
+    for _ in range(9):
+        if has('Σύνολο'): break
+        swipe(1500,900,700)
+    swipe(1500,1100,700); shot(p); texts(p)
 def run():
     link(); sh('adb shell cmd uimode night no')
-    for p,lang,w in (('el_','el-GR','Παρακολούθηση'),('en_','en-US','Track')):
-        sh(f'adb shell cmd locale set-app-locales {PKG} --user 0 --locales {lang}'); start('123020002026.00',28); demo(); nav(2); tap(w); time.sleep(18); shot(p+'15_track')
+    if basket(2): typecode('F2GZZZZ99','a1_wrong'); typecode('f2gfrnd22','a2_right'); total('a3_total')
+    if basket(1):
+        typecode('F2GFRND22','b1_small'); back(); cat(['Σαλάτες']); adds(2); tap('Καλάθι',last=True); time.sleep(4); field(); shot('b2_grown'); texts('b2_grown')
+    start('010220002027.00',26); demo(); nav(3); tap('Κάλεσε φίλο'); time.sleep(3); shot('c1_invite'); tap('Στείλε σε φίλους',part=True); time.sleep(4); shot('c2_message'); texts('c2_message'); back(); back()
+    start('010220002027.00',26); demo(); nav(3); m=has('Βάλε τον κωδικό του'); print('account box',m)
+    if m:
+        sh(f'adb shell input tap 300 {m[0][3]+170}'); time.sleep(1.5); sh('adb shell input text F2GFRND22'); time.sleep(1); back(); k=[x for t,x in nodes() if t=='OK']
+        if k: sh(f'adb shell input tap {(k[0][0]+k[0][2])//2} {(k[0][1]+k[0][3])//2}')
+        time.sleep(3); shot('d1_account'); nav(0); 
+        for _ in range(12):
+            z=[b for t,b in nodes() if t.strip()=='MA MAMMA MIA' and 1000<b[1]<2130 and b[0]<130]
+            if z and _>=4: sh(f'adb shell input tap {z[-1][0]+200} {z[-1][1]+20}'); break
+            swipe(1700,1250,700)
+        time.sleep(8); cat(['Σαλάτες']); adds(2); tap('Καλάθι',last=True); time.sleep(4); field(); shot('d2_auto'); texts('d2_auto')
+    start('010220002027.00',26); demo(); nav(3)
+    for _ in range(8):
+        if tap('Αποσύνδεση',tries=1): break
+        swipe(1700,900)
+    time.sleep(2); shot('e0_logout'); m=[b for t,b in nodes() if t=='Αποσύνδεση']
+    if m and not has('Νέος χρήστης'): sh(f'adb shell input tap {(m[-1][0]+m[-1][2])//2} {(m[-1][1]+m[-1][3])//2}')
+    time.sleep(5); shot('e1_login'); tap('Νέος χρήστης',part=True) or (tap('Σύνδεση',part=True) and time.sleep(3)) ; time.sleep(3); shot('e2_signup'); swipe(1600,800); shot('e3_signup'); texts('e3_signup')
 
 ok=False
 for g in MODES:

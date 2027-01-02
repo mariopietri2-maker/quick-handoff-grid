@@ -21,8 +21,8 @@ f=B+'ui/CustomerViewModel.kt'; s=open(f).read()
 a="_state.value = _state.value.copy(bootstrapping = false, signedIn = false)\n                                    } else"; assert s.count(a)==1
 s=s.replace(a,"""_state.value = _state.value.copy(bootstrapping = false, signedIn = true, userEmail = "maria@example.com", appConfig = repo.fetchAppConfig(),
   profile = com.freshdelivery.nativecustomer.data.ProfileRow(id = "x", full_name = "Μαρία Παππά", phone = "6900000000"),
-  loyalty = LoyaltyStatus(points = 180, balance_euro = 5.40, enabled = true),
-  invite = InviteStatus(enabled = true, code = "F2GAB12CD", completed = 1, invited = 2, earned_euro = 3.0, unused_code = null),
+  loyalty = LoyaltyStatus(points = 0, balance_euro = 0.0, enabled = true),
+  invite = InviteStatus(enabled = true, code = "F2GAB12CD", can_apply = true, unused_code = null),
   pointsHistory = listOf(com.freshdelivery.nativecustomer.data.PointsEntry("2026-12-27T18:00:00+00:00", 44, "order_delivered", "Pizza Pan 1+1"), com.freshdelivery.nativecustomer.data.PointsEntry("2026-12-20T18:00:00+00:00", 22, "order_delivered", "MA MAMMA MIA")),
   favoriteStoreIds = setOf("6f1bd04b-5092-41a7-b68f-e3f40d63d904", "3712ed58-0b5a-45f9-b944-2ba9f4a39a9a"),
   deliveryAddress = "Πλατεία Πύρρου, Ιωάννινα", deliveryLat = 39.6643, deliveryLng = 20.8528,
@@ -46,3 +46,10 @@ s=s.replace(a,'    suspend fun fetchOrderItems(orderId: String): List<OrderItemR
 sub('ui/CustomerShell.kt',[('isStoreOpenNow(it) && it.status_override != "closed" && it.is_active != false } ?: false','isStoreOpenNow(it) && it.is_active != false } ?: false')])
 
 sub('ui/map/MapboxView.kt',[('            contentScale = ContentScale.Crop,\n','            contentScale = ContentScale.Crop,\n            onError = { android.util.Log.e("EMUMAP", "failed " + it.result.throwable.toString().replace(token, "<t>").take(300)) },\n            onSuccess = { android.util.Log.e("EMUMAP", "ok") },\n')])
+
+f=B+'data/CustomerRepository.kt'; s=open(f).read()
+a='    suspend fun applyInviteCode(code: String): String {\n'; assert s.count(a)==1
+s=s.replace(a,'    private var emuUsed = false\n'+a+'        kotlinx.coroutines.delay(300); if (code.trim().uppercase() != "F2GFRND22") error("Ο κωδικός πρόσκλησης δεν υπάρχει\\nCode: P0001"); emuUsed = true; if (emuUsed) return "FILOS-TEST"\n')
+a='    suspend fun fetchInvite(): InviteStatus =\n'; assert s.count(a)==1
+s=s.replace(a,'    suspend fun fetchInvite(): InviteStatus = if (emuUsed) InviteStatus(enabled = true, code = "F2GAB12CD", can_apply = false, unused_code = "FILOS-TEST") else fetchInviteReal()\n\n    suspend fun fetchInviteReal(): InviteStatus =\n'); open(f,'w').write(s)
+sub('ui/CustomerViewModel.kt',[('        if (_state.value.userId == null) {\n            _state.value = _state.value.copy(promoCodeMessage = tr("Συνδέσου','        if (!_state.value.signedIn) {\n            _state.value = _state.value.copy(promoCodeMessage = tr("Συνδέσου')])
